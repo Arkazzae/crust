@@ -103,22 +103,37 @@ export function mountDevices(session: Session) {
   new ResizeObserver(redraw).observe(canvas)
   reduce.addEventListener('change', redraw)
 
-  function show(device: Device) {
+  function show(device?: Device) {
     binding?.cancel()
     binding = undefined
     token = undefined
     const track = session.project.tracks[selected]
-    current = device
-    get('device-hint').textContent = device === prism ? 'Drag Cutoff' : 'Preview'
-    get('device').innerHTML = `<svg viewBox="0 0 34 24">${device.mark}</svg>${device.name}`
-    get('devices').style.setProperty('--accent', device.color)
-    for (const item of choices.querySelectorAll('button')) pressed(item, item.textContent === device.name)
     const details = get('readings')
     const expression = get('expression')
     details.replaceChildren()
     expression.replaceChildren()
+    canvas.hidden = !device
+    if (!device) {
+      values = []
+      get('device').textContent = track.synth
+      get('device-hint').textContent = 'No mapped controls'
+      expression.textContent = '.s("' + track.synth + '")'
+      return
+    }
+    current = device
+    get('device-hint').textContent = device === prism && track.controls.lpf ? 'Drag Cutoff' : 'Preview'
+    get('device').innerHTML = `<svg viewBox="0 0 34 24">${device.mark}</svg>${device.name}`
+    get('devices').style.setProperty('--accent', device.color)
+    for (const item of choices.querySelectorAll('button')) pressed(item, item.textContent === device.name)
     values = device.fields.map(([key, label, min, max]) => {
-      const n = track.controls[key]!.value
+      const control = track.controls[key]
+      if (!control) {
+        const empty = create('div', 'unmapped')
+        empty.append(create('dt', '', label), create('dd', '', '—'))
+        details.append(empty)
+        return 0
+      }
+      const n = control.value
       const ratio = key === 'lpf' ? cutoff.fraction(n)
         : key === 'hpf' ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
       const part = Math.max(0, Math.min(1, ratio))
@@ -130,7 +145,7 @@ export function mountDevices(session: Session) {
       expression.append('.' + key + '(', argument, ')')
       if (key === 'lpf') {
         token = argument
-        binding = bindCutoff(item, session, selected, initial[selected]!)
+        binding = bindCutoff(item, session, selected, initial[selected] ?? n)
       }
       return part
     })
@@ -139,6 +154,8 @@ export function mountDevices(session: Session) {
 
   return {
     cancel() { binding?.cancel() },
+    resetSelection() { selected = -1 },
+    get parameter() { return current.fields.find(([key]) => session.project.tracks[selected].controls[key])?.[0] },
     refresh() {
       if (!binding || !token) return
       binding.paint()
@@ -152,18 +169,18 @@ export function mountDevices(session: Session) {
       binding?.cancel()
       selected = index
       const track = session.project.tracks[index]
-      const available = devices.filter(device => device.fields.every(([key]) => track.controls[key]))
+      const available = devices.filter(device => device.fields.some(([key]) => track.controls[key]))
       choices.replaceChildren()
       for (const device of available) {
         const item = button(device.name, device.name, () => show(device))
         item.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 34 24" style="color:${device.color}">${device.mark}</svg>`)
         choices.append(item)
       }
-      if (focusCutoff) current = prism
+      if (focusCutoff || (!available.includes(current) && available.includes(prism))) current = prism
       show(available.includes(current) ? current : available[0])
     },
     render(time: number, position: number) {
-      if (reduce.matches || current.name === 'Prism' || time - lastFrame < 50 || get('devices').hidden) return
+      if (!values.length || reduce.matches || current.name === 'Prism' || time - lastFrame < 50 || get('devices').hidden) return
       phase = position * Math.PI / 2
       lastFrame = time
       redraw()

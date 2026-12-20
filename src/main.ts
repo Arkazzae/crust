@@ -6,6 +6,7 @@ import { createOutput } from './audio/output.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
+import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
 function report(error: unknown) {
@@ -18,12 +19,11 @@ function report(error: unknown) {
 function openStudio() {
   let frame = 0
   const session = createSession(source, syncEdit)
-  const project = session.project
-  const mix = monitorMix(project)
-  const audio = createOutput(project.cps, () => mix.pattern(session.audibleTracks), report)
+  const mix = monitorMix(session.project)
+  const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
   const devices = mountDevices(session)
-  const timeline = mountTimeline(project, mix, transport.seek, audio.refresh, devices.select, invalidate)
+  const timeline = mountTimeline(session, mix, transport.seek, audio.refresh, devices.select, invalidate)
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -37,11 +37,29 @@ function openStudio() {
   get('history-keys').textContent = shortcut + ' Z / ' + shortcut + ' Shift Z'
   get('export-keys').textContent = shortcut + ' S'
   get('export').querySelector('kbd')!.textContent = shortcut + ' S'
+  get('apply-keys').textContent = shortcut + ' ↵'
+  get('apply-shortcut').textContent = shortcut + ' Enter'
   let muted = false
+  const code = mountCode(session, {
+    enter() {
+      devices.cancel()
+      return devices.parameter
+    },
+    leave() { timeline.select(session.selected) },
+    download: exportProject,
+  })
 
-  function syncEdit() {
-    audio.refresh()
-    devices.refresh()
+  function syncEdit(change: 'preview' | 'cutoff' | 'code') {
+    if (change === 'code') {
+      labelProject()
+      mix.update(session.project)
+      audio.setTempo(session.project.cps)
+      devices.resetSelection()
+      timeline.rebuild()
+    } else {
+      audio.refresh()
+      devices.refresh()
+    }
     undo.disabled = !session.canUndo
     redo.disabled = !session.canRedo
   }
@@ -54,9 +72,14 @@ function openStudio() {
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
 
-  get('title').textContent = project.title
-  get('bpm').textContent = String(project.bpm)
-  get('length').textContent = `${bars} bars · ${timeLabel(bars, project.bpm, true)}`
+  function labelProject() {
+    const { title, bpm } = session.project
+    document.title = title + ' · Crust Studio'
+    get('title').textContent = title
+    get('bpm').textContent = String(Number(bpm.toFixed(2)))
+    get('length').textContent = `${bars} bars · ${timeLabel(bars, bpm, true)}`
+  }
+  labelProject()
   if (import.meta.env.PROD) {
     const link = get<HTMLAnchorElement>('source')
     link.href = './crust-source.zip'
@@ -71,8 +94,8 @@ function openStudio() {
   function render(now: number) {
     frame = 0
     const playing = transport.state === 'playing'
-    const at = timeline.render(transport.position())
-    const label = timeLabel(at, project.bpm, elapsed.checked)
+    const at = code.open ? transport.position() : timeline.render(transport.position())
+    const label = timeLabel(at, session.project.bpm, elapsed.checked)
     if (position.textContent !== label) position.textContent = label
     const action = transport.state === 'idle' ? 'Play' : 'Pause'
     if (play.ariaLabel !== action) {
@@ -83,7 +106,7 @@ function openStudio() {
       bar.style.transform = `scaleX(${playing ? audio.level(i) : 0})`
     })
     if (playing) {
-      devices.render(now, at)
+      if (!code.open) devices.render(now, at)
       invalidate()
     }
   }
@@ -126,17 +149,17 @@ function openStudio() {
     settings.open = false
     settings.querySelector('summary')!.focus()
   }
-  function exportProject() {
+  function exportProject(draft = false) {
     const { source, title } = session.project
-    const file = new Blob([source], { type: 'text/plain;charset=utf-8' })
+    const file = new Blob([draft ? session.draft : source], { type: 'text/plain;charset=utf-8' })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(file)
-    link.download = title.replace(/[^\w -]/g, '_') + '.strudel'
+    link.download = title.replace(/[^\w -]/g, '_') + (draft ? '.draft.strudel' : '.strudel')
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 2000)
     if (settings.open) closeMenu()
   }
-  get('export').onclick = exportProject
+  get('export').onclick = () => exportProject()
   get('reset-mix').onclick = () => {
     level.value = '72'
     muted = false
@@ -169,7 +192,8 @@ function openStudio() {
     if (!settings.contains(event.target as Node)) settings.open = false
   })
   document.addEventListener('keydown', event => {
-    if (info.open || event.altKey || event.isComposing) return
+    if (info.open || event.altKey || event.isComposing || event.defaultPrevented) return
+    if (event.target instanceof Node && get('editor').contains(event.target)) return
     const typing = event.target instanceof HTMLInputElement && event.target.type === 'number'
     if (event.metaKey || event.ctrlKey) {
       const key = event.key.toLowerCase()
@@ -177,7 +201,7 @@ function openStudio() {
         event.preventDefault()
         if (typing) (event.target as HTMLInputElement).blur()
         if (!event.repeat) exportProject()
-      } else if (!typing && (key === 'z' || key === 'y')) {
+      } else if (!typing && !code.open && (key === 'z' || key === 'y')) {
         event.preventDefault()
         history(key === 'y' || event.shiftKey)
       }
@@ -188,7 +212,7 @@ function openStudio() {
       if (event.key === 'Escape') closeMenu()
       return
     }
-    if (event.code === 'Space') {
+    if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()
       if (!event.repeat) event.shiftKey ? transport.stop() : toggle()
     }

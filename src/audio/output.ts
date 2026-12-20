@@ -63,6 +63,11 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     connect()
   }
 
+  function setTempo(next: number) {
+    cps = next
+    clock?.setCps(cps)
+  }
+
   function refresh() {
     if (clock) void clock.setPattern(mix().early(origin)).catch(report)
   }
@@ -97,5 +102,5 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     setEnd(cycle) { end = cycle },
   }
 
-  return { engine, refresh, setVolume, level }
+  return { engine, refresh, setTempo, setVolume, level }
 }

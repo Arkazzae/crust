@@ -33,6 +33,10 @@ for (const name of [...engines, '@phosphor-icons/core', '@fontsource-variable/ar
   '@fontsource/ibm-plex-mono', 'acorn', 'fraction.js', 'nanostores']) {
   add('node_modules/' + name + '/LICENSE', 'upstream/' + name + '/LICENSE')
 }
+for (const file of ['monaco-editor/LICENSE', 'monaco-editor/ThirdPartyNotices.txt', '@vscode/diff/LICENSE',
+  'dompurify/LICENSE', 'dompurify/LICENSE-MPL', 'marked/LICENSE.md', '@types/trusted-types/LICENSE']) {
+  add('node_modules/' + file, 'upstream/' + file)
+}
 archive['README.md'] = strToU8(`# Crust Studio
 
 Use Node.js 24 or newer. Run npm ci, npm test and npm run build in this
@@ -43,6 +47,9 @@ The combined build with Strudel and SuperDough is provided under
 AGPL-3.0-or-later, without warranty. See upstream/@strudel/core/LICENSE.
 The pinned engine sources and runtime license notices are in upstream/.
 https://codeberg.org/uzu/strudel
+
+Code uses Microsoft Monaco Editor (MIT), installed by npm ci with the other
+pinned dependencies. Its notices are in upstream/monaco-editor/.
 
 Glass Prelude adapts bars 1–8 of J. S. Bach's Prelude in C major, BWV 846,
 from the public-domain Bach-Gesellschaft edition, volume XIV, edited by

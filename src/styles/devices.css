@@ -78,7 +78,9 @@
 }
 #readings input::-webkit-inner-spin-button, #readings input::-webkit-outer-spin-button { appearance: none }
 #readings input:focus { outline-offset: 2px }
-#readings input:invalid { color: #ff915c }
+#readings input:focus:invalid { color: #ff915c }
+#readings .unmapped { opacity: 0.4 }
+#readings .unmapped::after { background: #292a2c }
 #readings dt { font-weight: 570; font-size: 15px }
 #readings dd { font: 13px var(--mono); color: var(--soft) }
 @media (min-width: 901px) and (max-width: 1060px) {

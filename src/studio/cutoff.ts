@@ -12,8 +12,6 @@ export function bindCutoff(item: HTMLElement, session: Session, index: number, o
   dial.role = 'slider'
   dial.ariaLabel = 'Prism Cutoff'
   dial.ariaOrientation = 'vertical'
-  dial.ariaValueMin = String(cutoff.min)
-  dial.ariaValueMax = String(cutoff.max)
   dial.title = 'Drag up or down. Hold Shift for fine control. Double-click to reset.'
   item.classList.add('editable')
   item.querySelector('dt')!.append(dial)
@@ -30,6 +28,8 @@ export function bindCutoff(item: HTMLElement, session: Session, index: number, o
 
   function paint() {
     const value = session.cutoffAt(index)
+    dial.ariaValueMin = String(Math.min(value, cutoff.min))
+    dial.ariaValueMax = String(Math.max(value, cutoff.max))
     dial.ariaValueNow = String(value)
     dial.ariaValueText = value + ' Hz'
     field.value = String(value)
@@ -81,7 +81,7 @@ export function bindCutoff(item: HTMLElement, session: Session, index: number, o
     if (drag?.id === event.pointerId) end()
   }
   dial.onblur = () => end()
-  dial.ondblclick = () => session.setCutoff(index, original)
+  dial.ondblclick = () => session.setCutoff(index, cutoff.fromFraction(cutoff.fraction(original)))
   dial.onkeydown = event => {
     if (event.key === 'Escape') end()
     if (drag || event.metaKey || event.ctrlKey || event.altKey) return
@@ -91,7 +91,7 @@ export function bindCutoff(item: HTMLElement, session: Session, index: number, o
     if (event.key === 'Home') next = cutoff.min
     else if (event.key === 'End') next = cutoff.max
     else if (delta) next = event.shiftKey
-      ? Math.min(cutoff.max, Math.max(cutoff.min, current + delta))
+      ? Math.min(cutoff.max, Math.max(cutoff.min, Math.round(current) + delta))
       : cutoff.fromFraction(cutoff.fraction(current) + delta * 0.025)
     else return
     event.preventDefault()
