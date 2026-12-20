@@ -127,7 +127,11 @@ test('applying a different track list updates Studio, device availability and te
   await page.locator('#studio-tab').click()
   await expect(page.locator('.track')).toHaveCount(1)
   await expect(page.locator('#bpm')).toHaveText('120')
-  await expect(page.locator('#device-hint')).toHaveText('No mapped controls')
+  for (const name of ['Aura', 'Prism', 'Rust', 'Orbit']) {
+    await expect(page.getByRole('button', { name: name + ' power' })).toHaveAttribute('aria-pressed', 'false')
+  }
+  await expect(page.locator('#expression')).toHaveText('Off')
+  await expect(page.getByRole('slider', { name: 'Prism Cutoff' })).toHaveAttribute('aria-disabled', 'true')
   await expect(page.locator('#rule code')).toHaveText('"~"')
   await expect(page.locator('#steps')).toBeHidden()
   await page.locator('#undo').click()

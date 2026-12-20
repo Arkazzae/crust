@@ -10,14 +10,14 @@ const at = (hz: number) => source.replace('.lpf(3400)', `.lpf(${hz})`)
 
 test('a dial gesture and a Code apply share history and exact source ranges', () => {
   const session = createSession(source)
-  session.setCutoff(2, 3030)
+  session.setControl(2, 'lpf', 3030)
   const applied = session.project
   assert.equal(session.draft, at(3030))
   const next = at(1200).replace('// Glass Keys', '// Glass Keys\n  /* keep .lpf(3030) */')
   session.setDraft(next)
   assert.equal(session.project, applied)
   assert.equal(session.canUndo, false)
-  assert.throws(() => session.setCutoff(2, 3000), /draft/)
+  assert.throws(() => session.setControl(2, 'lpf', 3000), /draft/)
   session.undo()
   assert.equal(session.draft, next)
   session.applyDraft(next.indexOf('1200'))
@@ -28,19 +28,19 @@ test('a dial gesture and a Code apply share history and exact source ranges', ()
   assert.equal(events.length, 128)
   assert.ok(events.every(e => e.value.cutoff === 1200))
   assert.equal(session.undo()?.index, 2)
-  assert.equal(session.cutoffAt(2), 3030)
+  assert.equal(session.controlAt(2, 'lpf'), 3030)
   session.undo()
   assert.equal(session.project.source, source)
   session.redo()
   session.redo()
   assert.equal(session.draft, next)
-  session.setCutoff(2, 725)
+  session.setControl(2, 'lpf', 725)
   assert.equal(session.draft, next.replace('.lpf(1200)', '.lpf(725)'))
 })
 
 test('failed drafts preserve the audible revision, selection and redo branch', () => {
   const session = createSession(source)
-  session.setCutoff(2, 3030)
+  session.setControl(2, 'lpf', 3030)
   session.undo()
   const original = session.project
   for (const draft of [source.trimEnd().slice(0, -1), at(99999), source + '\nalert(0)']) {
@@ -109,7 +109,7 @@ test('tempo and gain edits preserve local monitoring and reject stale gestures',
   const mix = monitorMix(session.project)
   mix.channels[0].muted = true
   mix.channels[2].gain = 0.2
-  const drag = session.beginCutoff(2)
+  const drag = session.beginControl(2, 'lpf')
   drag.move(2000)
   const next = at(1200).replace('setcpm(26)', 'setcpm(28)').replace('.gain(0.77)', '.gain(0.67)')
   session.setDraft(next)

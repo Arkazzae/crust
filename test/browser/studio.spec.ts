@@ -98,7 +98,7 @@ test('a loop wraps and one-shot playback stops at the eighth bar', async ({ page
 
 test('device preview, mix reset, shortcuts and source archive', async ({ page }) => {
   const check = await open(page)
-  await page.getByRole('button', { name: 'Prism' }).click()
+  await page.getByRole('button', { name: 'Prism', exact: true }).click()
   await expect(page.locator('#expression')).toContainText('.lpf(3400)')
   await page.getByRole('button', { name: 'Solo Glass Keys' }).click()
   await expect(page.locator('.lane.quiet')).toHaveCount(4)

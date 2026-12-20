@@ -14,7 +14,8 @@ export const ranges = {
 
 export type Parameter = keyof typeof ranges
 export type Span = { start: number, end: number }
-export type Argument = Span & { value: number }
+/** A literal argument and its whole `.key(value)` call, from the dot to the closing parenthesis. */
+export type Argument = Span & { value: number, call: Span }
 export type Track = Span & {
   name: string
   notes: string
@@ -84,7 +85,19 @@ function checkNotes(notes: string, literal: Span) {
   check(!stack.length && cost, literal, 'Check the notes and close all pattern brackets.')
 }
 
-function track(expr: Expression, name: string): Track {
+// The dot of a member call follows its object after any whitespace or comments.
+function dotAfter(source: string, from: number) {
+  let i = from
+  while (i < source.length) {
+    if (/\s/.test(source[i])) i++
+    else if (source.startsWith('//', i)) i = source.indexOf('\n', i) < 0 ? source.length : source.indexOf('\n', i)
+    else if (source.startsWith('/*', i)) i = source.indexOf('*/', i) + 2
+    else break
+  }
+  return i
+}
+
+function track(source: string, expr: Expression, name: string): Track {
   const controls: Track['controls'] = {}
   let synth = ''
   let node = expr
@@ -108,7 +121,7 @@ function track(expr: Expression, name: string): Track {
       const integer = key === 'orbit' || key === 'crush'
       check(typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value)),
         arg, `.${key}() needs ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`)
-      controls[key] = { value, start: arg.start, end: arg.end }
+      controls[key] = { value, start: arg.start, end: arg.end, call: { start: dotAfter(source, member.object.end), end: node.end } }
     }
     node = member.object
   }
@@ -178,7 +191,7 @@ export function readProject(source: string) {
     check(part.type !== 'SpreadElement', part, 'Use a note track here.')
     const label = source.slice(previous, part.start).trim().split('\n').at(-1)?.trim().match(/^\/\/[ \t]*(.+)$/)?.[1]
     previous = part.end
-    return track(part, label?.trim().slice(0, 64) || `Track ${i + 1}`)
+    return track(source, part, label?.trim().slice(0, 64) || `Track ${i + 1}`)
   })
   const title = source.match(/^\uFEFF?\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
   return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks }

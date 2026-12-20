@@ -1,6 +1,6 @@
-import { bars, steps, type Span } from '../project/read.ts'
+import { bars, steps, type Parameter, type Span } from '../project/read.ts'
 import { rest } from '../project/grid.ts'
-import type { Session, Slot } from '../session/session.ts'
+import type { Restored, Session, Slot } from '../session/session.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { mountKeys, type BarEditor } from './keys.ts'
@@ -129,7 +129,7 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
 interface Actions {
   seek(at: number): void
   refresh(): void
-  selectDevice(index: number, focusCutoff: boolean): void
+  selectDevice(index: number, control?: Parameter): void
   invalidate(): void
   playing(): boolean
   code(range: Span): void
@@ -271,7 +271,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     actions.invalidate()
   }
 
-  function select(index: number, focusCutoff = false) {
+  function select(index: number, control?: Parameter) {
     selected = index
     session.select(index)
     const track = current()
@@ -282,7 +282,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       pressed(item.name, i === selected)
       item.header.classList.toggle('selected', i === selected)
     })
-    actions.selectDevice(index, focusCutoff)
+    actions.selectDevice(index, control)
     showBar()
   }
 
@@ -528,9 +528,9 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     select, rebuild, refresh, copy, paste,
     openRoll: () => roll.open(),
     // Undo and redo show the changed track. A note edit also holds its bar while playing.
-    restored(index: number, cutoff: boolean) {
-      select(index, cutoff)
-      if (!cutoff) editor.engage()
+    restored(index: number, kind: Restored['kind'], control?: Parameter) {
+      select(index, control)
+      if (kind === 'notes') editor.engage()
     },
     cancel() {
       endDrag()

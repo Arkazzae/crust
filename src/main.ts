@@ -42,7 +42,7 @@ async function openStudio() {
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
-  const devices = mountDevices(session, 'Prism', saveView)
+  const devices = mountDevices(session, 'Prism', { pick: saveView, code: range => code.edit(range), report: warn })
   const timeline = mountTimeline(session, mix, {
     seek, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
     playing: () => transport.state === 'playing',
@@ -121,7 +121,7 @@ async function openStudio() {
     devices.cancel()
     timeline.cancel()
     const restored = forward ? session.redo() : session.undo()
-    if (restored) timeline.restored(restored.index, restored.kind !== 'notes')
+    if (restored) timeline.restored(restored.index, restored.kind, restored.control)
   }
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
@@ -283,6 +283,8 @@ async function openStudio() {
     if (document.querySelector('dialog[open]') || event.altKey || event.isComposing || event.defaultPrevented) return
     if (event.target instanceof Node && get('editor').contains(event.target)) return
     const typing = event.target instanceof HTMLInputElement && event.target.type === 'number'
+    // A focused menu keeps Space and Home for choosing an option.
+    const choosing = event.target instanceof HTMLSelectElement
     if (event.metaKey || event.ctrlKey) {
       const key = event.key.toLowerCase()
       if (key === 's' && !event.shiftKey) {
@@ -304,6 +306,7 @@ async function openStudio() {
       if (event.key === 'Escape') closeMenu()
       return
     }
+    if (choosing) return
     if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()
       if (!event.repeat) event.shiftKey ? rewind() : toggle()

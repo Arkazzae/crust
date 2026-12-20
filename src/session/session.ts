@@ -1,8 +1,8 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
-import { cutoff } from '../devices/cutoff.ts'
-import { applyPatches, barPatches, checkNotes } from '../project/grid.ts'
+import { control, format, quantize, validate } from '../devices/controls.ts'
+import { applyPatches, barPatches, checkNotes, type Patch } from '../project/grid.ts'
 import { identity, type Identity } from '../project/identity.ts'
-import { bars, steps } from '../project/read.ts'
+import { bars, steps, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -15,11 +15,13 @@ export interface SessionData {
 }
 
 type Revision = { source: string, index: number, bar: number, ids: Identity[] }
-type Edit = { kind: 'cutoff' | 'code' | 'notes', before: Revision, after: Revision }
+type Edit = { kind: 'control' | 'code' | 'notes', control?: Parameter, before: Revision, after: Revision }
 // A gesture auditions temporary voices. Only its release changes the applied source.
-type Preview = { index: number, tracks: Voice[], cutoff?: number, bar?: number, notes?: string[] }
+type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[] }
 export type Slot = { track: number, bar: number }
-export type Restored = { index: number, bar: number, kind: Edit['kind'] }
+/** New values for a track's controls. Null removes the call. */
+export type Controls = Partial<Record<Parameter, number | null>>
+export type Restored = { index: number, bar: number, kind: Edit['kind'], control?: Parameter }
 export type Change = Edit['kind'] | 'preview' | 'draft' | 'view'
 const historyLimit = 80
 
@@ -75,10 +77,10 @@ export function createSession(source: string, changed: (change: Change) => void 
     past.length = future.length = 0
   }
 
-  function argument(index: number) {
-    const arg = project.tracks[index]?.controls.lpf
-    if (!arg) throw new RangeError('This track has no cutoff argument.')
-    return arg
+  function track(index: number) {
+    const found = project.tracks[index]
+    if (!found) throw new RangeError('Choose a track in this project.')
+    return found
   }
 
   function cancel() {
@@ -104,13 +106,14 @@ export function createSession(source: string, changed: (change: Change) => void 
     selected = index
   }
 
-  function commit(next: Score, index: number, kind: Edit['kind'], from?: Slot, at?: number) {
+  type Details = { from?: Slot, at?: number, control?: Parameter }
+  function commit(next: Score, index: number, kind: Edit['kind'], { from, at, control }: Details = {}) {
     const before = {
       source: project.source, index: from?.track ?? (kind === 'code' ? selected : index),
       bar: from?.bar ?? bar, ids: project.tracks.map(identity),
     }
     publish(next, index, kind, at)
-    past.push({ kind, before, after: { source: project.source, index, bar, ids: project.tracks.map(identity) } })
+    past.push({ kind, control, before, after: { source: project.source, index, bar, ids: project.tracks.map(identity) } })
     if (past.length > historyLimit) past.shift()
     future.length = 0
     changed(kind)
@@ -178,7 +181,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     requireClean()
     const next = candidate([{ track: index, bar: at, notes }], project.tracks.map(identity))
     if (!next) return cancel()
-    commit(next, index, 'notes', { track: index, bar: at }, at)
+    commit(next, index, 'notes', { from: { track: index, bar: at }, at })
   }
 
   // Move swaps the two bars and their clip IDs. Copy replaces the target and keeps its ID.
@@ -196,7 +199,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     }
     const next = candidate(edits, ids)
     if (!next) return cancel()
-    commit(next, to.track, 'notes', from, to.bar)
+    commit(next, to.track, 'notes', { from, at: to.bar })
   }
 
   function beginNotes(index: number, at: number) {
@@ -232,38 +235,106 @@ export function createSession(source: string, changed: (change: Change) => void 
     }
   }
 
-  function setCutoff(index: number, hz: number) {
-    requireClean()
-    cutoff.validate(hz)
-    const { start, end, value } = argument(index)
-    if (value === hz) return cancel()
-    const after = project.source.slice(0, start) + hz + project.source.slice(end)
-    commit(score(after, project), index, 'cutoff')
+  // A removed call takes its line with it when nothing else is on that line.
+  function removal(source: string, span: Span, tidy: boolean): Patch {
+    if (!tidy) return { ...span, text: '' }
+    const line = source.lastIndexOf('\n', span.start - 1) + 1
+    if (source.slice(line, span.start).trim()) return { ...span, text: '' }
+    let start = span.start
+    while (start > 0 && /\s/.test(source[start - 1])) start--
+    return { start, end: span.end, text: '' }
   }
 
-  function beginCutoff(index: number) {
+  // Every control edit replaces, adds or removes literal calls in one track.
+  function controlText(index: number, changes: Controls, tidy: boolean) {
+    const source = project.source
+    const voice = track(index)
+    const patches: Patch[] = []
+    const removed: Span[] = []
+    let added = ''
+    for (const [key, value] of Object.entries(changes) as [Parameter, number | null][]) {
+      const arg = voice.controls[key]
+      if (value === null) {
+        if (arg) removed.push(arg.call)
+        continue
+      }
+      const item = control(key)
+      validate(item, value)
+      if (arg?.value === quantize(item, value)) continue
+      if (arg) patches.push({ start: arg.start, end: arg.end, text: format(item, value) })
+      else added += `.${key}(${format(item, value)})`
+    }
+    // Calls side by side leave together, so a device on its own line disappears with the line.
+    removed.sort((a, b) => a.start - b.start)
+    const merged: Span[] = []
+    for (const span of removed) {
+      const last = merged.at(-1)
+      if (last && !source.slice(last.end, span.start).trim()) last.end = span.end
+      else merged.push({ ...span })
+    }
+    patches.push(...merged.map(span => removal(source, span, tidy)))
+    if (added) {
+      const text = source.slice(voice.start, voice.end)
+      const lastLine = text.slice(text.lastIndexOf('\n') + 1)
+      const indent = text.includes('\n') ? '\n' + lastLine.match(/^\s*/)![0] : ''
+      patches.push({ start: voice.end, end: voice.end, text: indent + added })
+    }
+    return patches.length ? applyPatches(source, patches) : undefined
+  }
+
+  function setControls(index: number, changes: Controls, focus?: Parameter) {
+    requireClean()
+    const ids = project.tracks.map(identity)
+    let next: Score | undefined
+    for (const tidy of [true, false]) {
+      const text = controlText(index, changes, tidy)
+      if (text === undefined) return cancel()
+      try {
+        next = score(text, project, ids)
+        break
+      } catch (error) {
+        // Joining a line can pull punctuation into a comment. Keep the plain removal then.
+        if (!tidy) throw error
+      }
+    }
+    commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
+  }
+
+  function setControl(index: number, key: Parameter, value: number) {
+    setControls(index, { [key]: value }, key)
+  }
+
+  function controlAt(index: number, key: Parameter) {
+    return preview?.index === index && preview.control === key ? preview.value : project.tracks[index]?.controls[key]?.value
+  }
+
+  // A missing control starts from the given value. Release writes the call if the dial moved.
+  function beginControl(index: number, key: Parameter, start?: number) {
     requireClean()
     cancel()
-    const initial = argument(index).value
-    const original = project.tracks[index]
-    const gesture: Preview = { index, cutoff: initial, tracks: [...project.tracks] }
+    const item = control(key)
+    const original = track(index)
+    const initial = original.controls[key]?.value ?? start
+    if (initial === undefined) throw new RangeError(`This track has no .${key}() call.`)
+    const gesture: Preview = { index, control: key, value: initial, tracks: [...project.tracks] }
     preview = gesture
     return {
       initial,
-      move(hz: number) {
-        if (preview !== gesture || gesture.cutoff === hz) return
-        cutoff.validate(hz)
+      move(value: number) {
+        const next = quantize(item, value)
+        if (preview !== gesture || gesture.value === next) return
+        validate(item, next)
         // Always start from the applied pattern. A long drag never grows the chain.
-        gesture.tracks[index] = hz === initial ? original : {
-          ...original, pattern: original.pattern.lpf(hz),
+        gesture.tracks[index] = next === original.controls[key]?.value ? original : {
+          ...original, pattern: original.pattern[key](next),
         }
-        gesture.cutoff = hz
+        gesture.value = next
         changed('preview')
       },
       finish() {
         if (preview !== gesture) return
         try {
-          if (gesture.cutoff !== initial) setCutoff(index, gesture.cutoff!)
+          if (gesture.value !== initial) setControl(index, key, gesture.value!)
         } finally {
           if (preview === gesture) cancel()
         }
@@ -287,7 +358,9 @@ export function createSession(source: string, changed: (change: Change) => void 
     to.push(edit)
     publish(next, revision.index, edit.kind, revision.bar)
     changed(edit.kind)
-    return { index: revision.index, bar: revision.bar, kind: edit.kind }
+    const restored: Restored = { index: revision.index, bar: revision.bar, kind: edit.kind }
+    if (edit.control) restored.control = edit.control
+    return restored
   }
 
   return {
@@ -298,9 +371,8 @@ export function createSession(source: string, changed: (change: Change) => void 
     get audibleTracks() { return preview?.tracks ?? project.tracks },
     get canUndo() { return !dirty() && past.length > 0 },
     get canRedo() { return !dirty() && future.length > 0 },
-    cutoffAt(index: number) {
-      return preview?.index === index && preview.cutoff !== undefined ? preview.cutoff : argument(index).value
-    },
+    /** A control's applied value, or the value a gesture is auditioning. */
+    controlAt,
     /** The notes of one bar, including a pending audition. */
     notesAt(index: number, at: number) {
       return preview?.notes && preview.index === index && preview.bar === at ? preview.notes : stepsAt(index, at)
@@ -312,7 +384,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < bars) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setCutoff, beginCutoff, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, beginControl, setNotes, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }
