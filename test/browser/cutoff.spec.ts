@@ -110,17 +110,23 @@ test.describe('touch', () => {
     const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const client = await page.context().newCDPSession(page)
     const undo = page.getByRole('button', { name: 'Undo' })
+    // Give each drag a half-second on the input clock. A fast synthetic flick
+    // can swallow the following tap on Linux even when scrolling is disabled.
+    const start = Date.now() / 1000 - 2
     for (const type of ['touchCancel', 'touchEnd'] as const) {
-      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
+      const down = type === 'touchCancel' ? start : start + 1
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart', touchPoints: [finger], timestamp: down,
+      })
       // Chromium can coalesce moves. Wait for each preview before lifting the finger.
-      for (const [distance, hz] of [[12, '4914'], [24, '7104'], [35, '9957']] as const) {
+      for (const [time, distance, hz] of [[0.1, 12, '4914'], [0.2, 24, '7104'], [0.3, 35, '9957']] as const) {
         await client.send('Input.dispatchTouchEvent', {
-          type: 'touchMove', touchPoints: [{ ...finger, y: finger.y - distance }],
+          type: 'touchMove', touchPoints: [{ ...finger, y: finger.y - distance }], timestamp: down + time,
         })
         await expect(input(page)).toHaveValue(hz)
         await expect(undo).toBeDisabled()
       }
-      await client.send('Input.dispatchTouchEvent', { type, touchPoints: [] })
+      await client.send('Input.dispatchTouchEvent', { type, touchPoints: [], timestamp: down + 0.5 })
       if (type === 'touchCancel') {
         await expect(input(page)).toHaveValue('3400')
         await expect(undo).toBeDisabled()
