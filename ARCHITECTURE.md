@@ -1,6 +1,6 @@
 # Design notes
 
-This is a proposal for the first working version of Crust. Each section gives a behavior we can check in a browser.
+Crust will run in the browser as a static site built with TypeScript, HTML, CSS and Vite. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
@@ -20,11 +20,17 @@ If the REPL needs a spoonful of our own runtime to play the file, the feature fa
 
 A project opens locally without an account. Tracks, clips and devices have stable IDs so a rename or reorder can keep the current selection. Save the music as a plain `.strudel` file. Keep optional layout hints in comments or local preferences. A browser cache alone is an unreliable way to move work to another computer.
 
+The session owns one applied source revision. It derives the track list, source ranges and playable patterns from that revision. Studio and Code submit changes to the same session. A successful edit updates the source, selection and undo history together. A delayed result can only update the revision it was prepared for.
+
+Keep the playback clock, meters, monitor mix and panel visibility out of the project text. Keep a recoverable editor draft separate from the last applied revision in IndexedDB. A fresh import works from the text alone.
+
 **Try it.** Rename a track, save, reopen and inspect the same clip and device settings.
 
 ## Studio and Code
 
 Studio edits the selected clip or device. Code opens the corresponding source range in Monaco. A dial changes one parameter and its source range. A complete drag is one undo step. Keep a draft separate from the last valid session until the user applies it.
+
+The dial previews a value on the selected track while the pointer moves. On release the session patches the original argument, validates the result and commits once. Escape or a cancelled pointer restores the previous sound. A failed edit leaves the applied source and the running pattern intact.
 
 **Try it.** Change a parameter, switch views, introduce an error and apply. The editor should show where the edit failed. Playback and the saved session should stay intact.
 
@@ -37,6 +43,8 @@ Store the source of a repeating clip once. A change to a single occurrence must 
 ## Playback
 
 The transport belongs to the session. Opening an editor or resizing the timeline should leave its clock running. Schedule sound against the audio clock. Draw playheads and meters separately, and pause visual updates when the page is hidden.
+
+Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels.
 
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 

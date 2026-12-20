@@ -40,6 +40,7 @@ In **Studio**, pick a sound, place a clip on the timeline and turn a dial while 
 When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 
 - [Design notes](ARCHITECTURE.md) cover the session, editor and playback boundaries.
+- [Implementation plan](docs/implementation-plan.md) follows the first working control from Studio to Strudel and breaks the web app into milestones.
 - [Contributing](CONTRIBUTING.md) explains how to check a change locally.
 - [Security](SECURITY.md) explains how to report a vulnerability privately.
 
