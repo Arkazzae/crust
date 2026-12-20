@@ -76,7 +76,7 @@ function track(expr: Expression, name: string): Track {
   return { name, notes, synth, controls: Object.fromEntries(Object.entries(controls).reverse()) }
 }
 
-// Stage 1 reads only the bundled, fixed-grid demo. Never execute the input.
+// Read the fixed-grid demo and its edits without executing the input.
 export function readProject(source: string) {
   requireShape(source.length < 32000, 'Source too large')
   const body = parse(source, { ecmaVersion: 2022 }).body

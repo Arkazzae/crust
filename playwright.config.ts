@@ -8,7 +8,8 @@ export default defineConfig({
     viewport: { width: 1440, height: 900 },
   },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4183 --strictPort',
+    // The test server reads dist/ on its own port alongside a local preview.
+    command: 'npm run preview -- --host 127.0.0.1 --port 4183 --strictPort --bypass-lock',
     port: 4183,
   },
 })

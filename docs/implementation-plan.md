@@ -71,13 +71,15 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 1. Open Studio and play
 
-[Run the playback preview](../README.md#stage-1-playback) or [inspect the browser checks](../test/browser/studio.spec.ts).
+[Run Studio](../README.md#run-studio) or [inspect the browser checks](../test/browser/studio.spec.ts).
 
 - Set up the Vite entry point, type check, unit tests and static build. Keep the mockup dependencies and build independent.
 - Bring over the existing demo, Studio shell and transport. Start Strudel audio from the user's Play action. Draw the playhead from the audio clock.
 - **Check** that Play, Pause, Stop and seeking work after a resize. A fresh visit loads no Monaco code or editor worker.
 
 ### 2. Edit one parameter
+
+[Try Cutoff and export](../README.md#run-studio), [inspect the session](../src/session/session.ts) or [read the gesture tests](../test/browser/cutoff.spec.ts).
 
 - Implement the session, exact source edits and undo/redo. Connect Prism Cutoff to pointer, touch and keyboard input. Add plain source export to Project settings.
 - **Check** that a long drag creates one undo step. Cancel restores the original value. The exported text differs only at the selected argument.

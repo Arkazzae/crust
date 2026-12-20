@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { monitorMix } from '../src/audio/score.ts'
+import { createSession } from '../src/session/session.ts'
+
+const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+const keys = 2
+
+test('a gesture auditions just one voice, then publishes one precise edit', () => {
+  const session = createSession(source)
+  const project = session.project
+  const mix = monitorMix(project)
+  const drag = session.beginCutoff(keys)
+  for (let hz = 3400; hz >= 1200; hz -= 10) drag.move(hz)
+  assert.equal(session.project, project)
+  assert.equal(session.canUndo, false)
+  assert.equal(session.audibleTracks[0], project.tracks[0])
+  assert.equal(session.audibleTracks[keys].events, project.tracks[keys].events)
+  assert.equal(project.tracks[keys].pattern.queryArc(0, 1)[0].value.cutoff, 3400)
+  const preview = mix.pattern(session.audibleTracks).queryArc(0, 8)
+  const changed = preview.filter(hap => hap.value.orbit === keys)
+  assert.equal(changed.length, 128)
+  assert.ok(changed.every(hap => hap.value.cutoff === 1200))
+  drag.finish()
+  assert.equal(session.project.source, source.replace('.lpf(3400)', '.lpf(1200)'))
+  assert.equal(session.project.tracks[0].pattern, project.tracks[0].pattern)
+  assert.equal(session.project.tracks[keys].events, project.tracks[keys].events)
+  assert.equal(session.undo(), keys)
+  assert.equal(session.project.source, source)
+  assert.equal(session.canUndo, false)
+  assert.equal(session.redo(), keys)
+  assert.equal(session.cutoffAt(keys), 1200)
+})
+
+test('cancellation, no-op drags and stale input preserve revision and redo', () => {
+  const session = createSession(source)
+  session.setCutoff(keys, 1200)
+  session.undo()
+  const original = session.project
+  const first = session.beginCutoff(keys)
+  first.move(450)
+  first.cancel()
+  first.finish()
+  assert.equal(session.audibleTracks, original.tracks)
+  const second = session.beginCutoff(keys)
+  second.move(980)
+  second.move(3400)
+  second.finish()
+  assert.equal(session.project, original)
+  assert.equal(session.canUndo, false)
+  assert.equal(session.canRedo, true)
+  const stale = session.beginCutoff(1)
+  stale.move(160)
+  session.redo()
+  stale.move(170)
+  stale.finish()
+  assert.equal(session.project.source, source.replace('.lpf(3400)', '.lpf(1200)'))
+})
+
+test('edits rebase later ranges and leave equal literals, comments and spacing untouched', () => {
+  const text = source.replace('.lpf(1700)', '.lpf(  3400 /* keep 3400 */  )')
+  const session = createSession(text)
+  session.setCutoff(1, 160)
+  session.setCutoff(keys, 16000)
+  session.setCutoff(4, 420)
+  const expected = text.replace('  3400 ', '  160 ').replace('.lpf(3400)', '.lpf(16000)').replace('.lpf(4400)', '.lpf(420)')
+  assert.equal(session.project.source, expected)
+  assert.equal(session.undo(), 4)
+  assert.equal(session.undo(), keys)
+  assert.equal(session.cutoffAt(keys), 3400)
+  session.setCutoff(keys, 2000)
+  assert.equal(session.canRedo, false)
+  session.undo()
+  session.undo()
+  assert.equal(session.project.source, text)
+})
+
+test('invalid edits leave the running project intact and monitoring stays local', () => {
+  const session = createSession(source)
+  const mix = monitorMix(session.project)
+  const initial = session.project
+  for (const value of [NaN, Infinity, 0, 159, 1200.5, 16001]) {
+    assert.throws(() => session.setCutoff(keys, value), RangeError)
+  }
+  assert.throws(() => session.setCutoff(99, 1200), RangeError)
+  assert.equal(session.project, initial)
+  assert.equal(session.canUndo, false)
+  mix.channels[keys].muted = true
+  mix.channels[keys].gain = 0.1
+  session.setCutoff(keys, 1200)
+  assert.equal(session.project.source, source.replace('.lpf(3400)', '.lpf(1200)'))
+  session.undo()
+  assert.equal(session.project.source, source)
+  assert.equal(mix.audible(keys), false)
+  assert.equal(mix.channels[keys].gain, 0.1)
+})

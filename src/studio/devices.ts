@@ -1,4 +1,6 @@
-import type { Voice } from '../audio/score.ts'
+import type { Session } from '../session/session.ts'
+import { cutoff } from '../devices/cutoff.ts'
+import { bindCutoff } from './cutoff.ts'
 import type { Parameter } from '../project/read.ts'
 import { button, create, get, pressed } from './dom.ts'
 
@@ -20,7 +22,7 @@ const devices: Device[] = [
   {
     name: 'Prism', color: '#ba9bff',
     mark: [0, 7, 14].map(x => `<path d="M${x+1} 21l9 -19 9 19Z"/>`).join(''),
-    fields: [['lpf', 'Cutoff', 160, 16000], ['lpq', 'Resonance', 0, 12], ['hpf', 'Low cut', 20, 1200]],
+    fields: [['lpf', 'Cutoff', cutoff.min, cutoff.max], ['lpq', 'Resonance', 0, 12], ['hpf', 'Low cut', 20, 1200]],
   },
   {
     name: 'Rust', color: '#71dbbe',
@@ -82,11 +84,16 @@ function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], pha
   }
 }
 
-export function mountDevices() {
+export function mountDevices(session: Session) {
+  const initial = session.project.tracks.map(track => track.controls.lpf?.value)
+  let selected = -1
+  let binding: ReturnType<typeof bindCutoff> | undefined
+  let token: HTMLElement | undefined
   const choices = get('choices')
   const canvas = document.querySelector<HTMLCanvasElement>('.scope canvas')!
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  let current = devices[0]
+  const prism = devices.find(device => device.name === 'Prism')!
+  let current = prism
   let values: number[] = []
   let phase = 0
   let lastFrame = 0
@@ -96,8 +103,13 @@ export function mountDevices() {
   new ResizeObserver(redraw).observe(canvas)
   reduce.addEventListener('change', redraw)
 
-  function show(track: Voice, device: Device) {
+  function show(device: Device) {
+    binding?.cancel()
+    binding = undefined
+    token = undefined
+    const track = session.project.tracks[selected]
     current = device
+    get('device-hint').textContent = device === prism ? 'Drag Cutoff' : 'Preview'
     get('device').innerHTML = `<svg viewBox="0 0 34 24">${device.mark}</svg>${device.name}`
     get('devices').style.setProperty('--accent', device.color)
     for (const item of choices.querySelectorAll('button')) pressed(item, item.textContent === device.name)
@@ -107,28 +119,48 @@ export function mountDevices() {
     expression.replaceChildren()
     values = device.fields.map(([key, label, min, max]) => {
       const n = track.controls[key]!.value
-      const ratio = min >= 20 ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
+      const ratio = key === 'lpf' ? cutoff.fraction(n)
+        : key === 'hpf' ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
       const part = Math.max(0, Math.min(1, ratio))
       const item = create('div')
       item.style.setProperty('--angle', part * 270 + 'deg')
       item.append(create('dt', '', label), create('dd', '', reading(key, n)))
       details.append(item)
-      expression.append('.' + key + '(', create('b', '', String(n)), ')')
+      const argument = create('b', '', String(n))
+      expression.append('.' + key + '(', argument, ')')
+      if (key === 'lpf') {
+        token = argument
+        binding = bindCutoff(item, session, selected, initial[selected]!)
+      }
       return part
     })
     redraw()
   }
 
   return {
-    select(track: Voice) {
+    cancel() { binding?.cancel() },
+    refresh() {
+      if (!binding || !token) return
+      binding.paint()
+      const value = session.cutoffAt(selected)
+      token.textContent = String(value)
+      values[0] = cutoff.fraction(value)
+      redraw()
+    },
+    select(index: number, focusCutoff = false) {
+      if (index === selected && (!focusCutoff || current === prism)) return
+      binding?.cancel()
+      selected = index
+      const track = session.project.tracks[index]
       const available = devices.filter(device => device.fields.every(([key]) => track.controls[key]))
       choices.replaceChildren()
       for (const device of available) {
-        const item = button(device.name, 'Preview ' + device.name, () => show(track, device))
+        const item = button(device.name, device.name, () => show(device))
         item.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 34 24" style="color:${device.color}">${device.mark}</svg>`)
         choices.append(item)
       }
-      show(track, available.includes(current) ? current : available[0])
+      if (focusCutoff) current = prism
+      show(available.includes(current) ? current : available[0])
     },
     render(time: number, position: number) {
       if (reduce.matches || current.name === 'Prism' || time - lastFrame < 50 || get('devices').hidden) return
