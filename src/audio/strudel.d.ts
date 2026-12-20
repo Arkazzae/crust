@@ -4,7 +4,8 @@ declare module '@strudel/core' {
     whole: { begin: number }
     duration: number
     hasOnset(): boolean
-    value: { note: string, s: string, cutoff?: number, orbit: number }
+    value: { note: string, s: string, cutoff?: number, orbit: number } &
+      Partial<Record<import('../project/read.ts').Parameter | 'resonance' | 'hcutoff', number>>
   }
   export type Pattern = {
     queryArc(start: number, end: number): Hap[]

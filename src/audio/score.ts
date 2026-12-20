@@ -1,7 +1,7 @@
 import { note, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { readGrid, type Bar } from '../project/grid.ts'
-import { assignIdentities, type Identity } from '../project/identity.ts'
+import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { bars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 function toPattern(track: Track) {
@@ -57,7 +57,7 @@ function voice(track: Track & Identity, previous?: Voice): Voice {
 
 export function score(source: string, previous?: Score, ids?: Identity[]): Score {
   const project = readProject(source)
-  const identities = ids ?? assignIdentities(project.tracks, previous?.tracks)
+  const identities = ids?.map(identity) ?? assignIdentities(project.tracks, previous?.tracks)
   if (identities.length !== project.tracks.length) throw new Error('Track data does not match the saved source.')
   const tracks = project.tracks.map((data, i) => {
     const track = { ...data, ...identities[i] }

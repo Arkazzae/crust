@@ -1,14 +1,22 @@
-import { bars, type Track } from './read.ts'
+import { bars, type Parameter, type Track } from './read.ts'
 
-export type Identity = { id: string, clips: string[], initialCutoff?: number }
+export type Initial = Partial<Record<Parameter, number>>
+/** Track and clip IDs, and the control values a track opened with. A double-click on a dial restores them. */
+export type Identity = { id: string, clips: string[], initial?: Initial }
+type Stored = Identity & { initialCutoff?: number }
 
 // Development previews on a LAN may lack randomUUID outside a secure context.
 export function newId(): string {
   return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
 }
 
-export function identity({ id, clips, initialCutoff }: Identity): Identity {
-  return { id, clips, initialCutoff }
+// Projects saved before Stage 6 remember only the starting cutoff.
+export function identity({ id, clips, initial, initialCutoff }: Stored): Identity {
+  return { id, clips, initial: initial ?? (initialCutoff === undefined ? undefined : { lpf: initialCutoff }) }
+}
+
+export function initialValues(track: Track): Initial {
+  return Object.fromEntries(Object.entries(track.controls).map(([key, arg]) => [key, arg.value]))
 }
 
 // Match unchanged material first. An edited slot can then keep its prior ID
@@ -50,7 +58,7 @@ export function assignIdentities(tracks: Track[], previous: (Track & Identity)[]
     const old = previous[order[i]]
     if (!old) return {
       id: newId(), clips: Array.from({ length: bars }, newId),
-      initialCutoff: track.controls.lpf?.value,
+      initial: initialValues(track),
     }
     if (old.notes === track.notes) return identity(old)
     const positions = match(groups(old.notes), groups(track.notes), [(a, b) => a === b, () => true])

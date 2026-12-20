@@ -1,47 +1,25 @@
 import type { Session } from '../session/session.ts'
-import { cutoff } from '../devices/cutoff.ts'
-import { bindCutoff } from './cutoff.ts'
-import type { Parameter } from '../project/read.ts'
-import { button, create, get, pressed } from './dom.ts'
+import { fraction } from '../devices/controls.ts'
+import { deviceOf, devices, isOn, presetOf, type Device, type DeviceId } from '../devices/devices.ts'
+import type { Parameter, Span } from '../project/read.ts'
+import { bindDial } from './dial.ts'
+import { create, get, icon, pressed } from './dom.ts'
 
-type Field = [Parameter, string, number, number]
-interface Device {
-  name: string
-  color: string
-  mark: string
-  fields: Field[]
+export interface DeviceActions {
+  /** The device on show changed, so the view can be saved. */
+  pick(): void
+  code(range: Span): void
+  report(error: unknown): void
 }
 
-// The rack displays the exact parameters in the selected Strudel voice.
-const devices: Device[] = [
-  {
-    name: 'Aura', color: '#ff9258',
-    mark: [10, 17, 24].map(x => `<ellipse cx="${x}" cy="12" rx="8" ry="11" transform="rotate(25 ${x} 12)"/>`).join(''),
-    fields: [['delay', 'Echo', 0, 0.8], ['delaytime', 'Time', 0.05, 0.8], ['room', 'Space', 0, 0.95]],
-  },
-  {
-    name: 'Prism', color: '#ba9bff',
-    mark: [0, 7, 14].map(x => `<path d="M${x+1} 21l9 -19 9 19Z"/>`).join(''),
-    fields: [['lpf', 'Cutoff', cutoff.min, cutoff.max], ['lpq', 'Resonance', 0, 12], ['hpf', 'Low cut', 20, 1200]],
-  },
-  {
-    name: 'Rust', color: '#71dbbe',
-    mark: [0, 8, 16].map(x => `<path d="M${x+1} 20l5 -16h11l-5 16Z"/>`).join(''),
-    fields: [['distort', 'Drive', 0, 1], ['crush', 'Bits', 3, 16], ['postgain', 'Level', 0, 1.3]],
-  },
-]
-
-function reading(key: Parameter, value: number) {
-  switch (key) {
-    case 'lpf': case 'hpf': return value >= 1000 ? value / 1000 + ' kHz' : value + ' Hz'
-    case 'delaytime': return Math.round(value * 1000) + ' ms'
-    case 'lpq': return value + ' Q'
-    case 'crush': return value + ' bit'
-    default: return Math.round(value * 100) + '%'
-  }
+const colors: Record<DeviceId, string[]> = {
+  aura: ['#ff8046', '#ffb973', '#fa7559', '#e696ae', '#bc91ff'],
+  prism: ['#917bd4', '#e1c0ff'],
+  rust: ['#7acaff', '#5adaba', '#a9f3c1'],
+  orbit: ['#508bff', '#91e6f4'],
 }
 
-function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], phase: number) {
+function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d]: number[], phase: number) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   if (!w || !h) return
@@ -54,11 +32,9 @@ function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], pha
   c.setTransform(scale, 0, 0, scale, 0, 0)
   c.clearRect(0, 0, w, h)
   const gradient = c.createLinearGradient(0, 0, w, 0)
-  const colors = name === 'Aura' ? ['#ff8046', '#ffb973', '#fa7559', '#e696ae', '#bc91ff']
-    : name === 'Prism' ? ['#917bd4', '#e1c0ff'] : ['#7acaff', '#5adaba', '#a9f3c1']
-  colors.forEach((value, i) => gradient.addColorStop(i / (colors.length - 1), value))
+  colors[id].forEach((value, i, all) => gradient.addColorStop(i / (all.length - 1), value))
   c.strokeStyle = gradient
-  const { sin, PI } = Math
+  const { sin, cos, PI } = Math
   for (let j = 0; j < 20; j++) {
     const f = j / 19
     c.globalAlpha = 0.4 + f * 0.5
@@ -66,17 +42,21 @@ function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], pha
     for (let i = 0; i <= w; i++) {
       const x = i / w
       let v: number
-      if (name === 'Aura') {
+      if (id === 'aura') {
         v = (1 + a * 0.3) * Math.pow(Math.abs(sin(x * PI)), 0.68) * (1.23 - 0.67 * x)
           * sin((5.6 + b * 1.6) * PI * x + f * 2.7 + phase) * sin(3.2 * PI * x + f * (0.92 + d) + 0.17)
-      } else if (name === 'Prism') {
+      } else if (id === 'prism') {
         const delta = x - (0.14 + a * 0.74) + f * 0.08
         v = 1.4 / (1 + Math.exp(-delta * 27)) - (0.4 + b) * Math.exp(-((delta + 0.04) ** 2) * 560)
           + 1 / (1 + Math.exp((x - d * 0.23) * 45)) - 0.6
-      } else {
+      } else if (id === 'rust') {
         const resolution = Math.round(10 + b * 26)
         const wave = Math.tanh(sin(PI * (x * 6.6 - 1.6) + phase + f) * (1 + a * 6))
         v = Math.round(wave * resolution) / resolution * (0.4 + d) * (0.5 + f * 0.42)
+      } else {
+        // Vibrato bends a steady wave. Rate sets the wobble, depth its width and tail the fade.
+        const bend = b * 3 * sin((1 + a * 10) * PI * x + phase)
+        v = (0.3 + d * 0.5) * sin(8 * PI * x + bend + f * 0.5) * cos((x - 0.5) * PI * 0.8) * (0.55 + f * 0.4)
       }
       c.lineTo(i, h * (0.5 + 0.37 * v))
     }
@@ -84,106 +64,221 @@ function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], pha
   }
 }
 
-export function mountDevices(session: Session, preference: string, onPick: () => void) {
-  let selected = -1
-  let binding: ReturnType<typeof bindCutoff> | undefined
-  let token: HTMLElement | undefined
-  const choices = get('choices')
-  const canvas = document.querySelector<HTMLCanvasElement>('.scope canvas')!
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  const prism = devices.find(device => device.name === 'Prism')!
+export function mountDevices(session: Session, preference: string, actions: DeviceActions) {
+  const prism = devices.find(item => item.id === 'prism')!
   let current = devices.find(item => item.name === preference) ?? prism
-  let values: number[] = []
+  let selected = -1
+  let focus: Parameter | undefined
+  let shape = ''
+  let bindings: ReturnType<typeof bindDial>[] = []
+  // Values of a switched-off device, by track ID, so switching it on again restores the sound.
+  const memory = new Map<string, Map<DeviceId, number[]>>()
+  const root = get('devices')
+  const choices = get('choices')
+  const readings = get('readings')
+  const expression = get('expression')
+  const heading = get('device')
+  const preset = get<HTMLSelectElement>('preset')
+  const showCode = get<HTMLButtonElement>('device-code')
+  const canvas = root.querySelector('canvas')!
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   let phase = 0
   let lastFrame = 0
+
+  const track = () => session.project.tracks[selected]
+  const active = (item: Device) => isOn(item, track().controls)
+  function fallback(item: Device, i: number) {
+    return memory.get(track().id)?.get(item.id)?.[i] ?? Object.values(item.presets)[0][i]
+  }
+  const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
+
   function redraw() {
-    if (values.length) graph(canvas, current.name, values, reduce.matches ? 0 : phase)
+    if (selected >= 0 && track()) {
+      graph(canvas, current.id, current.controls.map((c, i) => fraction(c, values(current)[i])), reduce.matches ? 0 : phase)
+    }
   }
   new ResizeObserver(redraw).observe(canvas)
   reduce.addEventListener('change', redraw)
 
-  function show(device?: Device) {
-    binding?.cancel()
-    binding = undefined
-    token = undefined
-    const track = session.project.tracks[selected]
-    const details = get('readings')
-    const expression = get('expression')
-    details.replaceChildren()
+  function attempt(change: () => void) {
+    try {
+      change()
+    } catch (error) {
+      actions.report(error)
+    }
+  }
+
+  // Switching a device off removes its calls. Its values wait here until it comes back.
+  function toggle(item: Device) {
+    const voice = track()
+    current = item
+    focus = item.owns[0]
+    if (active(item)) {
+      const kept = memory.get(voice.id) ?? new Map<DeviceId, number[]>()
+      kept.set(item.id, values(item))
+      memory.set(voice.id, kept)
+      attempt(() => session.setControls(selected, Object.fromEntries(item.owns.map(key => [key, null])), item.owns[0]))
+    } else {
+      const next = values(item)
+      attempt(() => session.setControls(selected, Object.fromEntries(item.controls.map((c, i) => [c.key, next[i]])), item.owns[0]))
+      if (active(item)) memory.get(voice.id)?.delete(item.id)
+    }
+    render()
+    actions.pick()
+  }
+
+  const items = devices.map(item => {
+    const row = create('div', 'insert')
+    row.style.setProperty('--accent', item.color)
+    const pick = create('button', 'pick')
+    pick.setAttribute('aria-label', item.name)
+    pick.title = `Show ${item.name}`
+    pick.innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${item.mark}</svg>`
+    const label = create('span')
+    label.append(create('strong', '', item.name), create('small', '', item.kind))
+    pick.append(label)
+    pick.onclick = () => {
+      current = item
+      render()
+      actions.pick()
+    }
+    const power = create('button', 'power')
+    power.append(icon('power'))
+    power.setAttribute('aria-label', item.name + ' power')
+    power.onclick = () => toggle(item)
+    row.append(pick, power)
+    choices.append(row)
+    return { item, row, pick, power }
+  })
+
+  preset.onchange = () => {
+    const values = current.presets[preset.value]
+    if (!values) return
+    focus = current.owns[0]
+    memory.get(track().id)?.delete(current.id)
+    attempt(() => session.setControls(selected, Object.fromEntries(current.controls.map((c, i) => [c.key, values[i]])), focus))
+    render()
+  }
+
+  showCode.onclick = () => {
+    const arg = track().controls[parameter() ?? current.owns[0]]
+    if (arg) actions.code({ start: arg.start, end: arg.end })
+  }
+
+  function parameter() {
+    const controls = track()?.controls
+    if (!controls) return undefined
+    if (focus && controls[focus] && current.controls.some(c => c.key === focus)) return focus
+    return current.controls.find(c => controls[c.key])?.key
+  }
+
+  function writeExpression() {
+    const voice = track()
     expression.replaceChildren()
-    canvas.hidden = !device
-    if (!device) {
-      values = []
-      get('device').textContent = track.synth
-      get('device-hint').textContent = 'No mapped controls'
-      expression.textContent = '.s("' + track.synth + '")'
+    showCode.disabled = !active(current)
+    if (!active(current)) {
+      expression.textContent = 'Off'
       return
     }
-    current = device
-    get('device-hint').textContent = device === prism && track.controls.lpf ? 'Drag Cutoff' : 'Preview'
-    get('device').innerHTML = `<svg viewBox="0 0 34 24">${device.mark}</svg>${device.name}`
-    get('devices').style.setProperty('--accent', device.color)
-    for (const item of choices.querySelectorAll('button')) pressed(item, item.textContent === device.name)
-    values = device.fields.map(([key, label, min, max]) => {
-      const control = track.controls[key]
-      if (!control) {
-        const empty = create('div', 'unmapped')
-        empty.append(create('dt', '', label), create('dd', '', '—'))
-        details.append(empty)
-        return 0
-      }
-      const n = control.value
-      const ratio = key === 'lpf' ? cutoff.fraction(n)
-        : key === 'hpf' ? Math.log(n / min) / Math.log(max / min) : (n - min) / (max - min)
-      const part = Math.max(0, Math.min(1, ratio))
+    const chosen = parameter()
+    for (const c of current.controls) {
+      const arg = voice.controls[c.key]
+      if (!arg) continue
+      const now = session.controlAt(selected, c.key)
+      const text = now !== arg.value ? String(now) : session.project.source.slice(arg.start, arg.end)
+      expression.append(`.${c.key}(`, create('b', c.key === chosen ? 'chosen' : '', text), ')')
+    }
+  }
+
+  function writePreset() {
+    const names = Object.keys(current.presets)
+    if (preset.dataset.device !== current.id) {
+      preset.replaceChildren(...[...names, 'Custom'].map(name => {
+        const option = create('option', '', name)
+        option.disabled = name === 'Custom'
+        return option
+      }))
+      preset.dataset.device = current.id
+      preset.ariaLabel = current.name + ' preset'
+    }
+    preset.value = presetOf(current, values(current)) ?? 'Custom'
+  }
+
+  function buildKnobs() {
+    const voice = track()
+    const on = active(current)
+    const focused = readings.contains(document.activeElement)
+      ? (document.activeElement as HTMLElement).closest<HTMLElement>('[data-key]')?.dataset.key : undefined
+    bindings.forEach(binding => binding.cancel())
+    readings.replaceChildren()
+    bindings = current.controls.map((c, i) => {
       const item = create('div')
-      item.style.setProperty('--angle', part * 270 + 'deg')
-      item.append(create('dt', '', label), create('dd', '', reading(key, n)))
-      details.append(item)
-      const argument = create('b', '', String(n))
-      expression.append('.' + key + '(', argument, ')')
-      if (key === 'lpf') {
-        token = argument
-        binding = bindCutoff(item, session, selected, track.initialCutoff ?? n)
-      }
-      return part
+      item.dataset.key = c.key
+      item.append(create('dt', '', c.label), create('dd'))
+      readings.append(item)
+      return bindDial(item, {
+        session, index: selected, control: c, name: `${current.name} ${c.label}`,
+        fallback: fallback(current, i), original: voice.initial?.[c.key] ?? fallback(current, i), enabled: on,
+        report: actions.report,
+        touched() {
+          focus = c.key
+          writeExpression()
+        },
+      })
     })
+    if (focused) readings.querySelector<HTMLElement>(`[data-key="${focused}"] .dial`)?.focus({ preventScroll: true })
+  }
+
+  function render() {
+    const voice = track()
+    if (!voice) return
+    const on = active(current)
+    root.style.setProperty('--accent', current.color)
+    root.classList.toggle('off', !on)
+    for (const { item, row, pick, power } of items) {
+      const live = active(item)
+      pressed(pick, item === current)
+      pressed(power, live)
+      power.title = `Turn ${item.name} ${live ? 'off' : 'on'}`
+      row.classList.toggle('off', !live)
+    }
+    heading.innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${current.mark}</svg>`
+    heading.append(current.name)
+    // Rebuild the dials only when their calls appear or disappear. Otherwise keep focus and repaint.
+    const next = [voice.id, selected, current.id, on, ...current.controls.map(c => !!voice.controls[c.key])].join()
+    if (next !== shape) {
+      shape = next
+      buildKnobs()
+    } else bindings.forEach(binding => binding.paint())
+    writePreset()
+    writeExpression()
     redraw()
   }
 
   return {
-    cancel() { binding?.cancel() },
+    cancel() { bindings.forEach(binding => binding.cancel()) },
     get name() { return current.name },
+    /** The control Code should reveal for this track. */
+    get parameter() { return parameter() },
     resetSelection(device?: string) {
       selected = -1
+      shape = ''
       if (device) current = devices.find(item => item.name === device) ?? prism
     },
-    get parameter() { return current.fields.find(([key]) => session.project.tracks[selected].controls[key])?.[0] },
-    refresh() {
-      if (!binding || !token) return
-      binding.paint()
-      const value = session.cutoffAt(selected)
-      token.textContent = String(value)
-      values[0] = cutoff.fraction(value)
-      redraw()
-    },
-    select(index: number, focusCutoff = false) {
-      if (index === selected && (!focusCutoff || current === prism)) return
-      binding?.cancel()
+    refresh: render,
+    select(index: number, control?: Parameter) {
+      const target = control ? deviceOf(control) : undefined
+      if (index === selected && (!target || target === current)) return
       selected = index
-      const track = session.project.tracks[index]
-      const available = devices.filter(device => device.fields.some(([key]) => track.controls[key]))
-      choices.replaceChildren()
-      for (const device of available) {
-        const item = button(device.name, device.name, () => { show(device); onPick() })
-        item.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 34 24" style="color:${device.color}">${device.mark}</svg>`)
-        choices.append(item)
+      if (target) {
+        current = target
+        focus = control
       }
-      if (focusCutoff || (!available.includes(current) && available.includes(prism))) current = prism
-      show(available.includes(current) ? current : available[0])
+      render()
     },
     render(time: number, position: number) {
-      if (!values.length || reduce.matches || current.name === 'Prism' || time - lastFrame < 50 || get('devices').hidden) return
+      if (selected < 0 || reduce.matches || current.id === 'prism' || !active(current)
+        || time - lastFrame < 50 || root.hidden) return
       phase = position * Math.PI / 2
       lastFrame = time
       redraw()
