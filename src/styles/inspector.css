@@ -52,12 +52,12 @@ aside {
 .bar-tools button.wide { width: 100%; margin-top: 6px }
 #inspector-code { color: var(--soft) }
 
-#scrim { position: fixed; inset: 0; z-index: 7; background: #0a0b0cb3 }
+#scrim { position: fixed; inset: var(--drawer-top, 0) 0 var(--drawer-bottom, 0); z-index: 7; background: #0a0b0cb3 }
 footer .dock { border-right: 1px solid #131416 }
 
 /* Below this width the panels open as drawers over the Studio, one at a time. */
 @media (max-width: 1179px) {
-  aside { position: fixed; top: 0; bottom: 0; z-index: 8; --side: min(84vw, 280px); box-shadow: 0 0 28px #0009 }
+  aside { position: fixed; top: var(--drawer-top, 0); bottom: var(--drawer-bottom, 0); z-index: 8; --side: min(84vw, 280px); box-shadow: 0 0 28px #0009 }
   #inspector { left: 0 }
   .sidehead { height: 44px }
   .sidehead button { width: 40px; height: 40px }
