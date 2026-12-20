@@ -9,7 +9,9 @@
 
 # Crust
 
-A browser music studio for people who want to work with patterns by ear, by hand or in code.
+**A visual studio for [Strudel](https://strudel.cc/).** The goal is to let people arrange music in a browser without writing code. Under the hood, it's pure Strudel.
+
+Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
 **Design stage.** This repository holds the design notes and contribution checks. There is no app to install yet.
 
@@ -17,7 +19,7 @@ A browser music studio for people who want to work with patterns by ear, by hand
 
 In **Studio**, pick a sound, place a clip on the timeline and turn a dial while the loop plays. In **Code**, follow the selected track to its source. Both views should keep the same playback position, selection and undo history.
 
-The first design question is what happens when you change just one repeat. If a clip varies on each pass, editing the fourth bar should leave the rule for the other bars intact.
+For example, the cutoff dial edits a filter value in the Strudel source. When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 
 - [Design notes](ARCHITECTURE.md) cover the session, editor and playback boundaries.
 - [Contributing](CONTRIBUTING.md) explains how to check a change locally.
@@ -25,6 +27,6 @@ The first design question is what happens when you change just one repeat. If a 
 
 ## License
 
-[MIT](LICENSE) © 2026 Arkazzae.
+The original files in this repository are [MIT licensed](LICENSE) © 2026 Arkazzae.
 
-Crust is an independent project. [Strudel](https://strudel.cc/) is an inspiration for the pattern editor. This repository does not include its runtime or source code.
+Crust is an independent project. Strudel is © the Strudel contributors and licensed under the [GNU AGPL](https://strudel.cc/technical-manual/project-start/). This repository does not bundle the runtime. Integrated distributions must respect Strudel’s license and provide the corresponding source.
