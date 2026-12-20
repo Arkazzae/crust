@@ -33,6 +33,7 @@
           <label><input id="elapsed" type="checkbox">Show elapsed time</label>
           <label><input id="keys-option" type="checkbox" checked>Show step keys</label>
           <label><input id="devices-option" type="checkbox" checked>Show devices</label>
+          <label><input id="roll-option" type="checkbox">Show piano roll</label>
           <button id="reset-mix">Reset monitor mix</button>
           <button id="help">Keyboard shortcuts</button>
         </div>
@@ -70,29 +71,44 @@
 
   <main id="studio" aria-label="Studio">
     <div class="toolbar">
-      <h1><i data-icon="rows"></i>Arranger</h1>
+      <h1><i data-icon="rows"></i><span>Arranger</span></h1>
       <button id="undo" aria-label="Undo" disabled><i data-icon="undo"></i></button>
       <button id="redo" aria-label="Redo" disabled><i data-icon="redo"></i></button>
-      <button id="previous" title="Previous bar" aria-label="Previous bar"><i data-icon="left"></i></button>
-      <button id="next" title="Next bar" aria-label="Next bar"><i data-icon="right"></i></button>
+      <button id="previous" title="Cue the previous bar" aria-label="Previous bar"><i data-icon="left"></i></button>
+      <button id="next" title="Cue the next bar" aria-label="Next bar"><i data-icon="right"></i></button>
+      <button id="copy-bar" class="edit" aria-label="Copy bar" disabled><i data-icon="copy"></i></button>
+      <button id="paste-bar" aria-label="Paste bar" disabled><i data-icon="paste"></i></button>
+      <button id="clear-bar" aria-label="Clear bar" title="Clear bar (Delete)" disabled><i data-icon="trash"></i></button>
       <span class="spacer"></span>
       <span id="length"></span>
+      <button id="follow" aria-pressed="true" title="Keep the keys and piano roll on the playing bar"><i data-icon="follow"></i><span>Follow</span></button>
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button id="zoom-out" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+        <button id="zoom-fit" aria-label="Fit eight bars" title="Fit eight bars">Fit</button>
+        <button id="zoom-in" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+      </div>
+      <span id="arrange-status" class="announce" role="status"></span>
     </div>
     <div id="arrangement">
       <div class="caption"><span>Tracks <span id="count"></span></span><span>4 / 4</span></div>
       <div id="ruler">
         <div id="marks" aria-hidden="true"></div>
         <input id="seek" type="range" min="0" max="127" value="0" aria-label="Seek by step" title="Drag to seek">
+        <div id="cursor" aria-hidden="true"></div>
       </div>
-      <div id="cursor" aria-hidden="true"></div>
     </div>
 
     <section id="keyboard" aria-label="Step keys">
       <div class="selection">
         <h2><span id="number"></span><span id="name"></span></h2>
-        <span id="bar"></span>
+        <div class="bar-nav">
+          <button id="bar-back" aria-label="Edit the previous bar" title="Edit the previous bar"><i data-icon="left"></i></button>
+          <span id="bar"></span>
+          <button id="bar-next" aria-label="Edit the next bar" title="Edit the next bar"><i data-icon="right"></i></button>
+        </div>
       </div>
       <div id="steps"></div>
+      <button id="rule" hidden title="This rule plays as written. Edit it in Code."><i data-icon="code"></i><code></code><span>Edit in Code</span></button>
     </section>
 
     <section id="devices" aria-label="Track devices">
@@ -106,6 +122,21 @@
         <code id="expression"></code>
       </div>
       <dl id="readings"></dl>
+    </section>
+
+    <section id="roll" aria-label="Piano roll" hidden>
+      <div class="rollbar">
+        <button id="roll-back" aria-label="Edit the previous bar" title="Edit the previous bar"><i data-icon="left"></i></button>
+        <strong id="roll-bar"></strong>
+        <button id="roll-next" aria-label="Edit the next bar" title="Edit the next bar"><i data-icon="right"></i></button>
+        <button id="roll-down" aria-label="Lower octave" title="Lower octave"><i data-icon="minus"></i></button>
+        <span id="roll-octave"></span>
+        <button id="roll-up" aria-label="Higher octave" title="Higher octave"><i data-icon="plus"></i></button>
+        <span id="roll-hint"></span>
+        <span class="spacer"></span>
+        <button id="roll-code"><i data-icon="code"></i>Edit in Code</button>
+      </div>
+      <div id="piano" role="group"></div>
     </section>
   </main>
 
@@ -131,8 +162,9 @@
   </main>
 
   <footer>
-    <button id="devices-toggle" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i>Devices</button>
-    <button id="keys-toggle" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i>Keys</button>
+    <button id="devices-toggle" aria-label="Devices" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i><span>Devices</span></button>
+    <button id="roll-toggle" aria-label="Piano roll" aria-pressed="false" aria-controls="roll"><i data-icon="roll"></i><span>Piano roll</span></button>
+    <button id="keys-toggle" aria-label="Keys" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i><span>Keys</span></button>
     <span id="source-language"><i data-icon="code"></i>Strudel</span>
     <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
@@ -173,7 +205,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project or export a .strudel file.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open Prism and drag Cutoff or enter a value in Hz. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project or export a .strudel file.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
@@ -183,8 +215,13 @@
       <dt>Stop and rewind</dt><dd>Shift + Space</dd>
       <dt>Jump to start</dt><dd>Home</dd>
       <dt>Move one step on the ruler</dt><dd>← / →</dd>
+      <dt>Choose a clip</dt><dd>← → ↑ ↓</dd>
+      <dt>Move or copy a clip</dt><dd>Alt / Alt + Shift + arrows</dd>
+      <dt>Copy / paste a bar</dt><dd id="clipboard-keys"></dd>
+      <dt>Clear a step or bar</dt><dd>Delete</dd>
       <dt>Choose a step key</dt><dd>← / →</dd>
-      <dt>Activate focused control</dt><dd>Enter</dd>
+      <dt>Switch a step on or off</dt><dd>Enter</dd>
+      <dt>Tune a step</dt><dd>↑ / ↓, Shift for an octave</dd>
       <dt>Undo / redo</dt><dd id="history-keys"></dd>
       <dt>Export .strudel</dt><dd id="export-keys"></dd>
       <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>

@@ -2,6 +2,7 @@
 @import './devices.css';
 @import './code.css';
 @import './projects.css';
+@import './roll.css';
 
 @font-face {
   font-family: Archivo;
@@ -213,6 +214,10 @@ dialog a { color: #ffa36d }
   .views .dirty::after { right: 1px }
   summary { padding-right: 0; gap: 4px }
   footer button { padding: 0 10px }
+}
+@media (max-width: 430px) {
+  footer [aria-controls] span { display: none }
+  footer [aria-controls] { padding: 0 14px }
 }
 @media (max-width: 390px) {
   .lcd small, #credits span { display: none }

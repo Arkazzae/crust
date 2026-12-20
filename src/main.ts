@@ -12,11 +12,24 @@ import { mountDevices } from './studio/devices.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
+let notice: ReturnType<typeof setTimeout> | undefined
+
 function report(error: unknown) {
   console.error(error)
+  clearTimeout(notice)
   const alert = get('error')
   alert.textContent = 'Playback failed. Check your audio output and press Play to retry.'
   alert.hidden = false
+}
+
+// An edit Studio cannot express leaves the project as it was and says why.
+function warn(error: unknown) {
+  console.error(error)
+  const alert = get('error')
+  alert.textContent = error instanceof Error ? error.message : 'Studio could not make that change.'
+  alert.hidden = false
+  clearTimeout(notice)
+  notice = setTimeout(() => { alert.hidden = true }, 5000)
 }
 
 async function openStudio() {
@@ -30,7 +43,11 @@ async function openStudio() {
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
   const devices = mountDevices(session, 'Prism', saveView)
-  const timeline = mountTimeline(session, mix, seek, audio.refresh, devices.select, invalidate)
+  const timeline = mountTimeline(session, mix, {
+    seek, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
+    playing: () => transport.state === 'playing',
+    code: range => code.edit(range),
+  })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -42,6 +59,8 @@ async function openStudio() {
   undo.title = 'Undo (' + shortcut + ' Z)'
   redo.title = 'Redo (' + shortcut + ' Shift Z)'
   get('history-keys').textContent = shortcut + ' Z / ' + shortcut + ' Shift Z'
+  get('clipboard-keys').textContent = shortcut + ' C / ' + shortcut + ' V'
+  get('copy-bar').title = 'Copy bar (' + shortcut + ' C)'
   get('export-keys').textContent = shortcut + ' S'
   get('export').querySelector('kbd')!.textContent = shortcut + ' S'
   get('apply-keys').textContent = shortcut + ' ↵'
@@ -50,6 +69,7 @@ async function openStudio() {
   const code = mountCode(session, {
     enter() {
       devices.cancel()
+      timeline.cancel()
       return devices.parameter
     },
     leave() { timeline.select(session.selected) },
@@ -90,6 +110,7 @@ async function openStudio() {
     } else if (change !== 'draft') {
       audio.refresh()
       devices.refresh()
+      if (change === 'notes') timeline.refresh()
     }
     undo.disabled = !session.canUndo
     redo.disabled = !session.canRedo
@@ -98,8 +119,9 @@ async function openStudio() {
 
   function history(forward: boolean) {
     devices.cancel()
+    timeline.cancel()
     const restored = forward ? session.redo() : session.undo()
-    if (restored) timeline.select(restored.index, restored.kind !== 'notes')
+    if (restored) timeline.restored(restored.index, restored.kind !== 'notes')
   }
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
@@ -200,23 +222,34 @@ async function openStudio() {
     timeline.reset()
     closeMenu()
   }
-  for (const section of ['devices', 'keys'] as const) {
+  // Devices and the piano roll share the lower panel. The step keys sit above either.
+  const sections = ['devices', 'roll', 'keys'] as const
+  const displays = sections.map(section => {
     const option = get<HTMLInputElement>(section + '-option')
     const button = get(section + '-toggle')
     option.checked = prefs[section]
     const display = () => {
       if (section === 'devices' && !option.checked) devices.cancel()
+      if (section === 'keys' && !option.checked) timeline.cancel()
       get(button.getAttribute('aria-controls')!).hidden = !option.checked
       pressed(button, option.checked)
+      if (section === 'roll' && option.checked) timeline.openRoll()
     }
-    display()
     option.onchange = () => {
+      const other = section === 'devices' ? 'roll' : section === 'roll' ? 'devices' : undefined
+      if (other && option.checked && prefs[other]) {
+        prefs[other] = get<HTMLInputElement>(other + '-option').checked = false
+        displays[sections.indexOf(other)]()
+      }
       prefs[section] = option.checked
       display()
       saveView()
     }
     button.onclick = () => option.click()
-  }
+    return display
+  })
+  if (prefs.devices && prefs.roll) prefs.roll = get<HTMLInputElement>('roll-option').checked = false
+  displays.forEach(display => display())
 
   projects = mountProjects(session, library, source, {
     closeMenu,
@@ -259,6 +292,10 @@ async function openStudio() {
       } else if (!typing && !code.open && (key === 'z' || key === 'y')) {
         event.preventDefault()
         history(key === 'y' || event.shiftKey)
+      } else if (!typing && !code.open && !event.shiftKey && (key === 'c' || key === 'v')) {
+        event.preventDefault()
+        if (key === 'c') timeline.copy()
+        else timeline.paste()
       }
       return
     }
@@ -281,9 +318,15 @@ async function openStudio() {
     frame = 0
     invalidate()
   }
-  window.addEventListener('blur', devices.cancel)
+  window.addEventListener('blur', () => {
+    devices.cancel()
+    timeline.cancel()
+  })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) devices.cancel()
+    if (document.hidden) {
+      devices.cancel()
+      timeline.cancel()
+    }
     syncFrame()
   })
   window.addEventListener('pagehide', () => { transport.stop(); cancelAnimationFrame(frame) })

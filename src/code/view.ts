@@ -1,4 +1,4 @@
-import { bars, readProject, SourceError, type Parameter } from '../project/read.ts'
+import { bars, readProject, SourceError, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from '../studio/dom.ts'
 import { palette } from '../studio/timeline.ts'
@@ -26,6 +26,8 @@ export function mountCode(session: Session, actions: Actions) {
   let editor: ReturnType<typeof mountEditor> | undefined
   let pending = false
   let parameter: Parameter | undefined
+  // A range from Studio, such as one bar of notes, to select on the next visit.
+  let target: Span | undefined
   let buttons: HTMLButtonElement[] = []
 
   function status(text: string, state = 'applied') {
@@ -55,7 +57,9 @@ export function mountCode(session: Session, actions: Actions) {
     if (session.dirty || !editor) return
     const track = session.project.tracks[index]
     highlight(index)
-    editor.reveal((key && track.controls[key]) || track.controls.lpf || track.literal)
+    const range = target ?? (key && track.controls[key]) ?? track.controls.lpf ?? track.literal
+    target = undefined
+    editor.reveal(range)
   }
 
   function sync(keepView = false) {
@@ -191,5 +195,10 @@ export function mountCode(session: Session, actions: Actions) {
       if (open || session.dirty) void enter(draftLabel)
     },
     refresh() { if (editor && !panel.hidden) sync() },
+    edit(range: Span) {
+      if (!panel.hidden) return
+      target = range
+      void enter()
+    },
   }
 }

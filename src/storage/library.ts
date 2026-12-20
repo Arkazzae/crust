@@ -14,6 +14,7 @@ export interface Preferences {
   active: string
   elapsed: boolean
   devices: boolean
+  roll: boolean
   keys: boolean
 }
 
@@ -80,7 +81,8 @@ export async function openLibrary(report: (state: State) => void) {
 
 export function library(report: (state: State) => void, write?: Write, records: LocalProject[] = [], prefs?: Preferences) {
   const projects = new Map(records.map(project => [project.id, project]))
-  const preferences = prefs ?? { active: '', elapsed: false, devices: true, keys: true }
+  // Records from earlier versions lack newer fields. Default each one on its own.
+  const preferences: Preferences = { active: '', elapsed: false, devices: true, roll: false, keys: true, ...prefs }
   let tail = Promise.resolve()
   let latest = 0
 
