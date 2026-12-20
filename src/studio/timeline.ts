@@ -350,6 +350,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
           swallow = false
           return
         }
+        // Choosing a clip while the loop plays keeps the keys on it, as in the mockup.
+        editor.engage()
         if (i !== selected) select(i)
         session.focusBar(bar)
         showBar()
