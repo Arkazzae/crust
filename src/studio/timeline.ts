@@ -235,9 +235,11 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   }
 
   function fill(item: Row) {
+    const hint = item.voice.grid ? 'Click to cue. Drag to move, hold Alt to copy.' : 'Click to cue. Edit this rule in Code.'
     item.clips.forEach((clip, bar) => {
       clip.classList.toggle('filled', item.voice.events.some(e => Math.floor(e.start) === bar))
       clip.classList.toggle('fixed', !item.voice.grid)
+      clip.title = `${item.voice.name}, bar ${bar + 1} · ${hint}`
     })
   }
 
