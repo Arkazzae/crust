@@ -59,7 +59,8 @@ button, summary {
   border-radius: 4px;
   white-space: nowrap;
 }
-button:hover, summary:hover { background-color: #ffffff0f; color: white }
+button:disabled { opacity: 0.35; cursor: default }
+button:enabled:hover, summary:hover { background-color: #ffffff0f; color: white }
 button:active { filter: brightness(0.9) }
 :focus-visible { outline: 2px solid #ffc293; outline-offset: -2px; z-index: 3 }
 [data-icon] { display: inline-flex; align-items: center; justify-content: center }
@@ -89,6 +90,8 @@ summary span { overflow: hidden; text-overflow: ellipsis }
 summary [data-icon=down] svg { width: 12px; color: var(--soft) }
 .menu, dialog { color: var(--ink); background: #28292c; box-shadow: 0 12px 32px #0008, inset 0 1px #ffffff22; border: 1px solid #111; border-radius: 7px }
 .menu { position: absolute; top: calc(100% + 6px); left: 0; width: 226px; padding: 6px }
+#export { color: var(--ink); border-bottom: 1px solid #ffffff20; border-radius: 0 }
+#export kbd { font: 11px var(--mono); color: var(--soft); margin-left: auto }
 .menu strong { display: block; color: var(--soft); padding: 8px; font-size: 12px }
 .menu label, .menu button { width: 100%; display: flex; justify-content: flex-start; align-items: center; padding: 10px; gap: 9px; font-weight: 450 }
 .menu label:hover { background: #ffffff10 }
@@ -141,11 +144,11 @@ footer button[aria-pressed=true] i { color: var(--orange) }
 #credits { font-size: 12px; font-weight: 450 }
 dialog { width: min(440px, 92vw); margin: auto; padding: 20px; line-height: 1.5; user-select: text }
 dialog::backdrop { background: #090a0bd9 }
-dialog form, #shortcut-list { display: flex; align-items: center; justify-content: space-between }
+dialog form { display: flex; align-items: center; justify-content: space-between }
 dialog h2 { font-size: 18px; font-weight: 620 }
 dialog button { width: 32px; height: 32px }
 dialog a { color: #ffa36d }
-#shortcut-list { display: grid; grid-template-columns: 1fr auto; gap: 12px; margin-top: 16px }
+#shortcut-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 12px; margin-top: 16px }
 #shortcut-list dd { font: 12px var(--mono); text-align: right }
 #error, noscript { position: fixed; bottom: 45px; left: 50%; transform: translateX(-50%); background: #451f15; color: #ffd1b6; padding: 12px; border: 1px solid #ff8044; z-index: 6 }
 

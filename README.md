@@ -17,20 +17,31 @@
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
-## Stage 1 playback
+## Run Studio
 
-Run the playback preview with Node.js 24 or newer and npm from the repository root.
+Use Node.js 24 or newer and run these commands from the repository root.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the local URL and press **Play**. Drag the ruler to seek, click a track to inspect it or press a step key to jump to that point. **Space** pauses and resumes. **Shift + Space** stops and rewinds. The gear menu has display options and a monitor reset.
+Open the local URL and press **Play**. Studio starts on **Glass Keys → Prism** in [Glass Prelude](src/project/glass-prelude.strudel). Drag **Cutoff** down to soften the sound or type `1200` in the Hz field and press Enter. Watch the value in `.lpf(1200)` change with the dial.
 
-![Glass Prelude playing in the TypeScript studio](docs/assets/studio-playback.png)
+![Prism Cutoff at 1200 Hz on Glass Keys](docs/assets/studio-cutoff.png)
 
-The web app plays the eight bars of [Glass Prelude](src/project/glass-prelude.strudel) with Strudel. Mute, solo and level changes apply to monitoring. The device panel shows the current parameters. [Editing and the Code view](docs/implementation-plan.md#build-order) follow in the next two stages.
+**Export before reloading.** Open the gear menu and choose **Export .strudel** or press Ctrl+S (⌘S on Mac). The file contains the applied Strudel source. Monitor levels, mute and solo stay in the browser. Refreshing opens the original demo.
+
+| Action | Control |
+| --- | --- |
+| Play or pause / stop and rewind | Space / Shift + Space |
+| Seek | Drag the ruler or press a step key |
+| Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
+| Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
+| Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
+| Undo / redo | Arranger buttons or Ctrl+Z / Ctrl+Shift+Z (⌘ on Mac) |
+
+Stage 2 makes **Prism Cutoff** editable on all five tracks. The other device parameters are read-only. The [Code view](docs/implementation-plan.md#3-switch-between-studio-and-code) is next.
 
 ## Crust 03 · Interactive mockup
 

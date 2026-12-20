@@ -19,10 +19,11 @@
           <i data-icon="gear"></i><span id="title">Glass Prelude</span><i data-icon="down"></i>
         </summary>
         <div class="menu">
+          <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
           <strong>Display</strong>
           <label><input id="elapsed" type="checkbox">Show elapsed time</label>
           <label><input id="keys-option" type="checkbox" checked>Show step keys</label>
-          <label><input id="devices-option" type="checkbox" checked>Show device preview</label>
+          <label><input id="devices-option" type="checkbox" checked>Show devices</label>
           <button id="reset-mix">Reset monitor mix</button>
           <button id="help">Keyboard shortcuts</button>
         </div>
@@ -58,6 +59,8 @@
   <main>
     <div class="toolbar">
       <h1><i data-icon="rows"></i>Arranger</h1>
+      <button id="undo" aria-label="Undo" disabled><i data-icon="undo"></i></button>
+      <button id="redo" aria-label="Redo" disabled><i data-icon="redo"></i></button>
       <button id="previous" title="Previous bar" aria-label="Previous bar"><i data-icon="left"></i></button>
       <button id="next" title="Next bar" aria-label="Next bar"><i data-icon="right"></i></button>
       <span class="spacer"></span>
@@ -80,13 +83,13 @@
       <div id="steps"></div>
     </section>
 
-    <section id="devices" aria-label="Device preview">
+    <section id="devices" aria-label="Track devices">
       <div class="rack">
         <h2>Devices</h2>
         <div id="choices"></div>
       </div>
       <div class="scope">
-        <h3 id="device"></h3><span>Preview</span>
+        <h3 id="device"></h3><span id="device-hint"></span>
         <canvas aria-hidden="true"></canvas>
         <code id="expression"></code>
       </div>
@@ -107,7 +110,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. This playback preview opens Glass Prelude. Choose a track to inspect its keys and effects. Click a clip or key to cue playback.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Use the gear menu to export your changes as plain Strudel before reloading.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
@@ -119,7 +122,10 @@
       <dt>Move one step on the ruler</dt><dd>← / →</dd>
       <dt>Choose a step key</dt><dd>← / →</dd>
       <dt>Activate focused control</dt><dd>Enter</dd>
-      <dt>Close menu or cancel seek</dt><dd>Esc</dd>
+      <dt>Undo / redo</dt><dd id="history-keys"></dd>
+      <dt>Export .strudel</dt><dd id="export-keys"></dd>
+      <dt>Move Cutoff by 1 Hz</dt><dd>Shift + ↑ / ↓</dd>
+      <dt>Close menu or cancel drag</dt><dd>Esc</dd>
     </dl>
   </dialog>
   <div id="error" role="alert" hidden></div>

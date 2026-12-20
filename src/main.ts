@@ -1,6 +1,7 @@
 import source from './project/glass-prelude.strudel?raw'
 import { bars } from './project/read.ts'
-import { monitorMix, score } from './audio/score.ts'
+import { monitorMix } from './audio/score.ts'
+import { createSession } from './session/session.ts'
 import { createOutput } from './audio/output.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
@@ -16,18 +17,42 @@ function report(error: unknown) {
 
 function openStudio() {
   let frame = 0
-  const project = score(source)
+  const session = createSession(source, syncEdit)
+  const project = session.project
   const mix = monitorMix(project)
-  const audio = createOutput(project.cps, mix.pattern, report)
+  const audio = createOutput(project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
-  const devices = mountDevices()
+  const devices = mountDevices(session)
   const timeline = mountTimeline(project, mix, transport.seek, audio.refresh, devices.select, invalidate)
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
   const meter = document.querySelectorAll<HTMLElement>('.meter i')
   const level = get<HTMLInputElement>('volume')
+  const undo = get<HTMLButtonElement>('undo')
+  const redo = get<HTMLButtonElement>('redo')
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+  undo.title = 'Undo (' + shortcut + ' Z)'
+  redo.title = 'Redo (' + shortcut + ' Shift Z)'
+  get('history-keys').textContent = shortcut + ' Z / ' + shortcut + ' Shift Z'
+  get('export-keys').textContent = shortcut + ' S'
+  get('export').querySelector('kbd')!.textContent = shortcut + ' S'
   let muted = false
+
+  function syncEdit() {
+    audio.refresh()
+    devices.refresh()
+    undo.disabled = !session.canUndo
+    redo.disabled = !session.canRedo
+  }
+
+  function history(forward: boolean) {
+    devices.cancel()
+    const index = forward ? session.redo() : session.undo()
+    if (index !== undefined) timeline.select(index, true)
+  }
+  undo.onclick = () => history(false)
+  redo.onclick = () => history(true)
 
   get('title').textContent = project.title
   get('bpm').textContent = String(project.bpm)
@@ -101,6 +126,17 @@ function openStudio() {
     settings.open = false
     settings.querySelector('summary')!.focus()
   }
+  function exportProject() {
+    const { source, title } = session.project
+    const file = new Blob([source], { type: 'text/plain;charset=utf-8' })
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(file)
+    link.download = title.replace(/[^\w -]/g, '_') + '.strudel'
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+    if (settings.open) closeMenu()
+  }
+  get('export').onclick = exportProject
   get('reset-mix').onclick = () => {
     level.value = '72'
     muted = false
@@ -112,6 +148,7 @@ function openStudio() {
     const option = get<HTMLInputElement>(section + '-option')
     const button = get(section + '-toggle')
     option.onchange = () => {
+      if (section === 'devices' && !option.checked) devices.cancel()
       get(button.getAttribute('aria-controls')!).hidden = !option.checked
       pressed(button, option.checked)
     }
@@ -132,7 +169,21 @@ function openStudio() {
     if (!settings.contains(event.target as Node)) settings.open = false
   })
   document.addEventListener('keydown', event => {
-    if (info.open || event.altKey || event.metaKey || event.ctrlKey) return
+    if (info.open || event.altKey || event.isComposing) return
+    const typing = event.target instanceof HTMLInputElement && event.target.type === 'number'
+    if (event.metaKey || event.ctrlKey) {
+      const key = event.key.toLowerCase()
+      if (key === 's' && !event.shiftKey) {
+        event.preventDefault()
+        if (typing) (event.target as HTMLInputElement).blur()
+        if (!event.repeat) exportProject()
+      } else if (!typing && (key === 'z' || key === 'y')) {
+        event.preventDefault()
+        history(key === 'y' || event.shiftKey)
+      }
+      return
+    }
+    if (typing) return
     if (settings.open) {
       if (event.key === 'Escape') closeMenu()
       return
@@ -151,7 +202,11 @@ function openStudio() {
     frame = 0
     invalidate()
   }
-  document.addEventListener('visibilitychange', syncFrame)
+  window.addEventListener('blur', devices.cancel)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) devices.cancel()
+    syncFrame()
+  })
   window.addEventListener('pagehide', () => { transport.stop(); cancelAnimationFrame(frame) })
   window.addEventListener('pageshow', syncFrame)
   syncFrame()

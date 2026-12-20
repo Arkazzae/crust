@@ -1,3 +1,6 @@
+import undo from '@phosphor-icons/core/assets/regular/arrow-counter-clockwise.svg?raw'
+import redo from '@phosphor-icons/core/assets/regular/arrow-clockwise.svg?raw'
+import download from '@phosphor-icons/core/assets/regular/download-simple.svg?raw'
 import gear from '@phosphor-icons/core/assets/regular/gear.svg?raw'
 import down from '@phosphor-icons/core/assets/regular/caret-down.svg?raw'
 import left from '@phosphor-icons/core/assets/regular/caret-left.svg?raw'
@@ -14,7 +17,7 @@ import keys from '@phosphor-icons/core/assets/regular/piano-keys.svg?raw'
 import help from '@phosphor-icons/core/assets/regular/question.svg?raw'
 import close from '@phosphor-icons/core/assets/regular/x.svg?raw'
 
-const icons = { gear, down, left, right, play, pause, stop, repeat, sound, muted, rows, sliders, keys, help, close }
+const icons = { undo, redo, download, gear, down, left, right, play, pause, stop, repeat, sound, muted, rows, sliders, keys, help, close }
 
 export function initIcons() {
   for (const element of document.querySelectorAll<HTMLElement>('[data-icon]')) {

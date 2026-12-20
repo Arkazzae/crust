@@ -95,7 +95,7 @@ test('a loop wraps and one-shot playback stops at the eighth bar', async ({ page
 
 test('device preview, mix reset, shortcuts and source archive', async ({ page }) => {
   const check = await open(page)
-  await page.getByRole('button', { name: 'Preview Prism' }).click()
+  await page.getByRole('button', { name: 'Prism' }).click()
   await expect(page.locator('#expression')).toContainText('.lpf(3400)')
   await page.getByRole('button', { name: 'Solo Glass Keys' }).click()
   await expect(page.locator('.lane.quiet')).toHaveCount(4)
@@ -131,6 +131,7 @@ test.describe('touch', () => {
     await page.getByRole('button', { name: 'Cue Glass Keys, bar 4' }).tap()
     await page.locator('#steps button').nth(8).tap()
     await expect(page.locator('#position')).toHaveText('04.3.1')
+    await page.getByRole('button', { name: 'Aura', exact: true }).tap()
     const scope = () => page.locator('.scope canvas').evaluate(el => (el as HTMLCanvasElement).toDataURL())
     const before = await scope()
     await page.locator('#play').tap()

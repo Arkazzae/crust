@@ -161,7 +161,7 @@ function mountKeys(seek: (at: number) => void) {
 }
 
 export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>,
-  seek: (at: number) => void, refresh: () => void, selectDevice: (track: Voice) => void,
+  seek: (at: number) => void, refresh: () => void, selectDevice: (index: number, focusCutoff: boolean) => void,
   invalidate: () => void) {
   const root = get('arrangement')
   const ruler = mountRuler(seek, invalidate)
@@ -215,7 +215,7 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
     return { name, header, lane, clips, mute, solo, slider, level }
   })
 
-  function select(index: number) {
+  function select(index: number, focusCutoff = false) {
     selected = index
     lastStep = -1
     const track = project.tracks[index]
@@ -227,7 +227,7 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
       row.header.classList.toggle('selected', i === selected)
     })
     lastBar = -1
-    selectDevice(track)
+    selectDevice(index, focusCutoff)
     invalidate()
   }
 
@@ -247,6 +247,7 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
   select(selected)
   updateMix()
   return {
+    select,
     reset() {
       mix.reset()
       updateMix()
