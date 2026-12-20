@@ -1,0 +1,38 @@
+#!/bin/sh
+set -eu
+
+# Only the editor file contains Git's comment lines. Stored messages are literal.
+mode=${2:-editor}
+if [ "$mode" = editor ]; then
+    message=$(git stripspace --strip-comments < "$1")
+else
+    message=$(cat "$1")
+fi
+subject=$(printf '%s\n' "$message" | head -n 1)
+attribution=$message
+
+# A real merge can contain a tool name in its branch name.
+merge=false
+case "$subject" in
+    'Merge '*)
+        case "$mode" in
+            editor) if git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then merge=true; fi ;;
+            title) ;;
+            *) if git rev-parse --verify --quiet "$mode^2" >/dev/null; then merge=true; fi ;;
+        esac
+        if [ "$merge" = true ]; then
+            attribution=$(printf '%s\n' "$message" | sed '1d')
+        fi ;;
+esac
+tools='ai|a\.i\.|artificial intelligence|chatgpt|openai|gpt(-?[0-9][0-9a-z.]*)?|claude|anthropic|copilot|codex|gemini|cursor[ -]?(agent|bot)|llms?'
+if printf '%s\n' "$attribution" | grep -Eiq "(^|[^[:alnum:]])($tools)([^[:alnum:]]|$)|^[[:blank:]]*generated[- ]by:"; then
+    echo 'Omit tool names and generated-by lines. Human co-author trailers are welcome.' >&2
+    exit 1
+fi
+if [ "$merge" = true ]; then exit 0; fi
+
+pattern='^(feat|fix|refactor|test|docs|build|ci|chore|perf)(\([a-z0-9][a-z0-9-]*\))?: [a-z0-9](.*[^.[:space:]])?$'
+if ! printf '%s\n' "$subject" | LC_ALL=C grep -Eq "$pattern" || [ "$(printf %s "$subject" | wc -m)" -gt 72 ]; then
+    echo 'Use type(scope): subject, up to 72 characters, starting lowercase with no final period.' >&2
+    exit 1
+fi

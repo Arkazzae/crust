@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="236" viewBox="0 0 1200 236" role="img" aria-label="Crust">
+<defs>
+  <linearGradient id="trace"><stop stop-color="#ff834b"/><stop offset=".46" stop-color="#ffaf7c"/><stop offset="1" stop-color="#c59aff"/></linearGradient>
+  <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1" fill="#34363a"/></pattern>
+</defs>
+<rect width="1200" height="236" rx="14" fill="#191a1d"/>
+<rect x="470" width="730" height="236" fill="url(#grid)"/>
+<g fill="none" stroke="#ff834b" stroke-width="9.5" stroke-linecap="round" transform="translate(78 62)">
+<path d="M75 14A49 49 0 1 0 75 98"/>
+<path d="M87 28A33 33 0 1 0 87 84"/>
+<path d="M98 42A17 17 0 1 0 98 70"/></g>
+<text x="202" y="146" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="79" letter-spacing="3.5" fill="#f3f1e9">CRUST</text>
+<g fill="none" stroke="url(#trace)" stroke-width="1.6">
+  <path opacity="0.52" d="M490 119C585 119 621 34 706 120S847 260 959 119S1074 65 1210 119"/>
+  <path opacity="0.54" d="M490 119C585 119 621 40 706 120S847 249 959 119S1074 70 1210 119"/>
+  <path opacity="0.56" d="M490 119C585 119 621 47 706 120S847 237 959 119S1074 75 1210 119"/>
+  <path opacity="0.59" d="M490 119C585 119 621 53 706 120S847 226 959 119S1074 79 1210 119"/>
+  <path opacity="0.61" d="M490 119C585 119 621 60 706 120S847 214 959 119S1074 84 1210 119"/>
+  <path opacity="0.63" d="M490 119C585 119 621 66 706 120S847 203 959 119S1074 89 1210 119"/>
+  <path opacity="0.65" d="M490 119C585 119 621 73 706 120S847 191 959 119S1074 94 1210 119"/>
+  <path opacity="0.67" d="M490 119C585 119 621 79 706 120S847 180 959 119S1074 98 1210 119"/>
+  <path opacity="0.70" d="M490 119C585 119 621 86 706 120S847 168 959 119S1074 103 1210 119"/>
+  <path opacity="0.72" d="M490 119C585 119 621 92 706 120S847 157 959 119S1074 108 1210 119"/>
+  <path opacity="0.74" d="M490 119C585 119 621 99 706 120S847 145 959 119S1074 113 1210 119"/>
+  <path opacity="0.76" d="M490 119C585 119 621 105 706 120S847 134 959 119S1074 117 1210 119"/>
+  <path opacity="0.78" d="M490 119C585 119 621 112 706 120S847 122 959 119S1074 122 1210 119"/>
+  <path opacity="0.80" d="M490 119C585 119 621 118 706 120S847 111 959 119S1074 127 1210 119"/>
+  <path opacity="0.83" d="M490 119C585 119 621 125 706 120S847 99 959 119S1074 132 1210 119"/>
+  <path opacity="0.85" d="M490 119C585 119 621 131 706 120S847 88 959 119S1074 136 1210 119"/>
+  <path opacity="0.87" d="M490 119C585 119 621 138 706 120S847 76 959 119S1074 141 1210 119"/>
+  <path opacity="0.89" d="M490 119C585 119 621 144 706 120S847 65 959 119S1074 146 1210 119"/>
+  <path opacity="0.91" d="M490 119C585 119 621 151 706 120S847 53 959 119S1074 151 1210 119"/>
+  <path opacity="0.94" d="M490 119C585 119 621 157 706 120S847 42 959 119S1074 155 1210 119"/>
+  <path opacity="0.96" d="M490 119C585 119 621 164 706 120S847 30 959 119S1074 160 1210 119"/>
+  <path opacity="0.98" d="M490 119C585 119 621 170 706 120S847 19 959 119S1074 165 1210 119"/>
+</g>
+</svg>

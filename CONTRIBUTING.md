@@ -1,0 +1,36 @@
+# Contributing to Crust
+
+Use English for code, documentation, commits and pull requests. Keep each commit focused on one change. Include a regression test with a fix when possible.
+
+## Local checks
+
+You need Git and a POSIX shell. Run these commands from the repository root.
+
+```sh
+git config --local core.hooksPath .githooks
+sh test/contributions.sh
+```
+
+The hook checks the message before Git creates a commit. The tests exercise it in a temporary repository and leave your working tree alone.
+
+## Commit subjects and pull request titles
+
+Use `type(scope): subject`. The scope is optional. Start the description with a lowercase verb, keep the full line within 72 characters and leave off the final period.
+
+```text
+docs: explain how to edit one repeat
+fix(studio): keep the selected clip visible after zooming
+test(editor): cover undo after an invalid edit
+```
+
+Types are `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, `chore` and `perf`. Scopes use lowercase letters, digits and hyphens.
+
+Commit under your own Git identity. Credit human collaborators with `Co-authored-by` when appropriate. Keep tool names, assistant signatures and generated-by lines out of commit messages and PR titles.
+
+## Pull requests
+
+Open a pull request against `main`. Describe the change and how you checked it. For an interface change include the steps to try it with a pointer and a keyboard. Explain how to reproduce any timing issue. Use material you can share.
+
+The `commits` check validates incoming commits and the PR title, including title edits. Squash merges use the PR title and description. Rebase to retain individual commits.
+
+Describe the origin and license of any new dependency, preset or sample. Keep local sessions, credentials, recordings and build artifacts out of Git.

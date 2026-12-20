@@ -1,0 +1,45 @@
+name: Contribution checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Validate the pull request title and commit messages
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          message="$RUNNER_TEMP/message"
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            printf '%s\n' "$TITLE" > "$message"
+            .githooks/commit-msg "$message" title
+          fi
+          range="$HEAD"
+          if [ "$BASE" != 0000000000000000000000000000000000000000 ]; then
+            range="$BASE..$HEAD"
+          fi
+          git rev-list "$range" > "$RUNNER_TEMP/commits"
+          while IFS= read -r sha; do
+            git show -s --format='%B%n%an <%ae>%n%cn <%ce>' "$sha" > "$message"
+            .githooks/commit-msg "$message" "$sha"
+          done < "$RUNNER_TEMP/commits"
+      - name: Test the contribution rules
+        run: sh test/contributions.sh
