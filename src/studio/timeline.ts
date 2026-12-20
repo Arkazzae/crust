@@ -1,9 +1,13 @@
-import { bars, steps } from '../project/read.ts'
-import type { Session } from '../session/session.ts'
+import { bars, steps, type Span } from '../project/read.ts'
+import { rest } from '../project/grid.ts'
+import type { Session, Slot } from '../session/session.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
+import { mountKeys, type BarEditor } from './keys.ts'
+import { mountRoll } from './roll.ts'
 
-export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb']
+export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb', '#e88faf', '#b9ce7a', '#71ccd7']
+const zooms = [1, 2, 4]
 const total = bars * steps
 
 export function timeLabel(position: number, bpm: number, elapsed: boolean) {
@@ -121,167 +125,434 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
   }
 }
 
-function mountKeys(seek: (at: number) => void) {
-  let bar = 0
-  let voice: Voice | undefined
-  const keys = Array.from({ length: steps }, (_, index) => {
-    const key = button('', '', () => seek(bar + index / steps))
-    key.append(create('small', '', pad(index + 1)), create('b'))
-    key.tabIndex = index ? -1 : 0
-    key.onkeydown = event => {
-      if (!['ArrowRight', 'ArrowLeft'].includes(event.key)) return
-      event.preventDefault()
-      const next = keys[(index + (event.key === 'ArrowRight' ? 1 : -1) + steps) % steps]
-      key.tabIndex = -1
-      next.tabIndex = 0
-      next.focus()
-    }
-    return key
-  })
-  for (let i = 0; i < steps; i += 4) {
-    const bank = create('div', 'bank')
-    bank.append(...keys.slice(i, i + 4))
-    get('steps').append(bank)
-  }
-  return (track: Voice, position: number) => {
-    if (voice !== track || bar !== Math.floor(position)) {
-      bar = Math.floor(position)
-      voice = track
-      get('bar').textContent = 'Bar ' + pad(bar + 1)
-      keys.forEach((key, index) => {
-        const note = track.events.find(e => e.start === bar + index / steps)?.note
-        key.querySelector('b')!.textContent = note || '–'
-        key.classList.toggle('rest', !note)
-        key.title = `Cue step ${index + 1}, ${note || 'rest'}`
-        key.setAttribute('aria-label', key.title)
-      })
-    }
-    const current = Math.floor(position * steps) % steps
-    keys.forEach((key, i) => key.classList.toggle('current', current === i))
-  }
+
+interface Actions {
+  seek(at: number): void
+  refresh(): void
+  selectDevice(index: number, focusCutoff: boolean): void
+  invalidate(): void
+  playing(): boolean
+  code(range: Span): void
+  report(error: unknown): void
 }
 
-export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMix>,
-  seek: (at: number) => void, refresh: () => void, selectDevice: (index: number, focusCutoff: boolean) => void,
-  invalidate: () => void) {
+type Row = ReturnType<typeof row>
+const moves: Record<string, [number, number]> = {
+  ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0],
+}
+
+function row(track: Voice, i: number) {
+  const color = palette[i % palette.length]
+  const header = create('div', 'track')
+  const lane = create('div', 'lane')
+  header.dataset.trackId = track.id
+  header.style.setProperty('--tint', color)
+  lane.style.setProperty('--tint', color)
+  const name = button(track.name, track.name, () => {})
+  name.className = 'track-name'
+  name.prepend(create('span', '', pad(i + 1)))
+  const mute = button('M', 'Mute ' + track.name, () => {})
+  const solo = button('S', 'Solo ' + track.name, () => {})
+  const slider = create('input')
+  slider.type = 'range'
+  slider.setAttribute('aria-label', track.name + ' monitor level')
+  const level = create('output')
+  header.append(name, mute, solo, slider, level)
+  const canvas = create('canvas')
+  canvas.setAttribute('aria-hidden', 'true')
+  lane.append(canvas)
+  const clips = Array.from({ length: bars }, (_, bar) => {
+    const clip = create('button')
+    clip.setAttribute('aria-label', `Cue ${track.name}, bar ${bar + 1}`)
+    clip.dataset.clipId = track.clips[bar]
+    clip.dataset.track = String(i)
+    clip.dataset.bar = String(bar)
+    clip.tabIndex = -1
+    lane.append(clip)
+    return clip
+  })
+  return { id: track.id, voice: track, color, name, header, lane, canvas, clips, mute, solo, slider, level }
+}
+
+export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMix>, actions: Actions) {
   const root = get('arrangement')
-  const ruler = mountRuler(seek, invalidate)
-  const updateKeys = mountKeys(seek)
+  const ruler = mountRuler(actions.seek, actions.invalidate)
+  const copyButton = get<HTMLButtonElement>('copy-bar')
+  const pasteButton = get<HTMLButtonElement>('paste-bar')
+  const clearButton = get<HTMLButtonElement>('clear-bar')
+  const followButton = get<HTMLButtonElement>('follow')
+  const zoomIn = get<HTMLButtonElement>('zoom-in')
+  const zoomOut = get<HTMLButtonElement>('zoom-out')
+  const zoomFit = get<HTMLButtonElement>('zoom-fit')
+  const announce = get('arrange-status')
   let selected = session.selected
+  let follow = true
+  let zoom = 1
+  let clipboard: { notes: string[], label: string } | undefined
   let lastStep = -1
-  let lastBar = -1
-  function row(track: Voice, i: number) {
-    const color = palette[i % palette.length]
-    const channel = mix.channels[i]
-    const header = create('div', 'track')
-    const lane = create('div', 'lane')
-    header.dataset.trackId = track.id
-    header.style.setProperty('--tint', color)
-    lane.style.setProperty('--tint', color)
-    const name = button(track.name, track.name, () => select(i))
-    name.className = 'track-name'
-    name.prepend(create('span', '', pad(i + 1)))
-    const mute = button('M', 'Mute ' + track.name, () => {
-      channel.muted = !channel.muted
-      updateMix()
-    })
-    const solo = button('S', 'Solo ' + track.name, () => {
-      channel.solo = !channel.solo
-      updateMix()
-    })
-    const slider = create('input')
-    slider.type = 'range'
-    slider.setAttribute('aria-label', track.name + ' monitor level')
-    slider.oninput = () => {
-      channel.gain = slider.valueAsNumber / 100
-      updateMix()
+  let playbar = -1
+  let swallow = false
+  let drag: { id: number, from: Slot, clip: HTMLElement, x: number, y: number, moved: boolean, target?: HTMLElement } | undefined
+  let rows: Row[] = []
+  const resize = new ResizeObserver(entries => {
+    for (const entry of entries) {
+      const item = rows.find(r => r.canvas === entry.target)
+      if (item) paint(item.canvas, item.voice, item.color)
     }
-    const level = create('output')
-    header.append(name, mute, solo, slider, level)
-    const canvas = create('canvas')
-    canvas.setAttribute('aria-hidden', 'true')
-    lane.append(canvas)
-    const clips = Array.from({ length: bars }, (_, index) => {
-      const clip = button('', `Cue ${track.name}, bar ${index + 1}`, () => {
-        select(i)
-        seek(index)
-      })
-      clip.dataset.clipId = track.clips[index]
-      if (track.events.some(e => Math.floor(e.start) === index)) clip.classList.add('filled')
-      lane.append(clip)
-      return clip
-    })
-    root.append(header, lane)
-    const observer = new ResizeObserver(() => paint(canvas, track, color))
-    observer.observe(canvas)
-    return { name, header, lane, clips, mute, solo, slider, level, observer }
+  })
+
+  const current = () => session.project.tracks[selected]
+  const editor: BarEditor = {
+    session,
+    track: current,
+    edit(notes) {
+      attempt(() => session.setNotes(selected, session.bar, notes))
+    },
+    focus: bar => navigate({ track: selected, bar }),
+    engage() {
+      if (actions.playing()) setFollow(false)
+    },
+    code() {
+      const track = current()
+      actions.code(track.grid?.[session.bar] ?? track.literal)
+    },
+  }
+  const keys = mountKeys(editor)
+  const roll = mountRoll(editor)
+
+  function attempt(change: () => void) {
+    editor.engage()
+    try {
+      change()
+    } catch (error) {
+      actions.report(error)
+    }
   }
 
-  let rows: ReturnType<typeof row>[] = []
-  function rebuild() {
-    for (const { observer, header, lane } of rows) {
-      observer.disconnect()
-      header.remove()
-      lane.remove()
-    }
-    const { tracks } = session.project
-    get('count').textContent = pad(tracks.length)
-    root.style.setProperty('--tracks', String(tracks.length))
-    rows = tracks.map(row)
-    select(session.selected)
-    updateMix()
+  function say(text: string) {
+    announce.textContent = ''
+    requestAnimationFrame(() => { announce.textContent = text })
+  }
+
+  function fill(item: Row) {
+    item.clips.forEach((clip, bar) => {
+      clip.classList.toggle('filled', item.voice.events.some(e => Math.floor(e.start) === bar))
+      clip.classList.toggle('fixed', !item.voice.grid)
+    })
+  }
+
+  function tools() {
+    const notes = current().grid?.[session.bar].steps
+    copyButton.disabled = !notes
+    pasteButton.disabled = !notes || !clipboard
+    clearButton.disabled = !notes || notes.every(step => step.note === rest)
+    pasteButton.title = clipboard ? 'Paste ' + clipboard.label : 'Paste bar'
+  }
+
+  function highlight() {
+    rows.forEach((item, i) => item.clips.forEach((clip, bar) => {
+      const on = i === selected && bar === session.bar
+      clip.classList.toggle('selected', on)
+      clip.tabIndex = on ? 0 : -1
+      if (on) clip.setAttribute('aria-current', 'true')
+      else clip.removeAttribute('aria-current')
+    }))
+  }
+
+  function showBar() {
+    get('roll').style.setProperty('--tint', palette[selected % palette.length])
+    highlight()
+    keys.show(current(), session.bar)
+    roll.show(current(), session.bar)
+    tools()
+    lastStep = -1
+    actions.invalidate()
   }
 
   function select(index: number, focusCutoff = false) {
     selected = index
     session.select(index)
-    lastStep = -1
-    const track = session.project.tracks[index]
+    const track = current()
     get('number').textContent = pad(index + 1)
     get('number').style.color = palette[index % palette.length]
     get('name').textContent = track.name
-    rows.forEach((row, i) => {
-      pressed(row.name, i === selected)
-      row.header.classList.toggle('selected', i === selected)
+    rows.forEach((item, i) => {
+      pressed(item.name, i === selected)
+      item.header.classList.toggle('selected', i === selected)
     })
-    lastBar = -1
-    selectDevice(index, focusCutoff)
-    invalidate()
+    actions.selectDevice(index, focusCutoff)
+    showBar()
+  }
+
+  // Choosing another bar than the one playing stops Follow from moving it again.
+  function navigate(to: Slot) {
+    if (to.track !== selected) select(to.track)
+    session.focusBar(to.bar)
+    if (to.bar !== playbar) setFollow(false)
+    showBar()
+  }
+
+  function setFollow(value: boolean) {
+    if (follow === value) return
+    follow = value
+    pressed(followButton, value)
+    if (value && playbar >= 0 && playbar !== session.bar) {
+      session.focusBar(playbar)
+      showBar()
+    }
+  }
+
+  function move(from: Slot, to: Slot, copy: boolean) {
+    const tracks = session.project.tracks
+    if (!tracks[from.track]?.grid || !tracks[to.track]?.grid) return false
+    attempt(() => session.moveBar(from, to, copy))
+    navigate(to)
+    say(`${copy ? 'Copied' : 'Moved'} ${tracks[from.track].name} bar ${from.bar + 1} to `
+      + `${session.project.tracks[to.track].name} bar ${to.bar + 1}`)
+    return true
+  }
+
+  function slot(clip: HTMLElement): Slot {
+    return { track: Number(clip.dataset.track), bar: Number(clip.dataset.bar) }
+  }
+
+  function endDrag() {
+    const active = drag
+    if (!active) return
+    drag = undefined
+    if (active.clip.hasPointerCapture(active.id)) active.clip.releasePointerCapture(active.id)
+    active.clip.classList.remove('carried')
+    active.target?.classList.remove('landing', 'copying')
+    root.classList.remove('moving')
+  }
+
+  // Pointer drags move clips. Touch keeps scrolling, and the toolbar and arrow keys do the same edits.
+  function bind(item: Row, i: number) {
+    item.name.onclick = () => select(i)
+    item.mute.onclick = () => {
+      mix.channels[i].muted = !mix.channels[i].muted
+      updateMix()
+    }
+    item.solo.onclick = () => {
+      mix.channels[i].solo = !mix.channels[i].solo
+      updateMix()
+    }
+    item.slider.oninput = () => {
+      mix.channels[i].gain = item.slider.valueAsNumber / 100
+      updateMix()
+    }
+    item.clips.forEach((clip, bar) => {
+      const here = { track: i, bar }
+      clip.onclick = () => {
+        if (swallow) {
+          swallow = false
+          return
+        }
+        if (i !== selected) select(i)
+        session.focusBar(bar)
+        showBar()
+        actions.seek(bar)
+      }
+      clip.onkeydown = event => {
+        const delta = moves[event.key]
+        if (delta && !event.metaKey && !event.ctrlKey) {
+          event.preventDefault()
+          const to = {
+            track: Math.max(0, Math.min(rows.length - 1, i + delta[0])),
+            bar: Math.max(0, Math.min(bars - 1, bar + delta[1])),
+          }
+          if (!event.altKey) navigate(to)
+          else if (!move(here, to, event.shiftKey)) return
+          rows[to.track].clips[to.bar].focus()
+        } else if (event.key === 'Delete' || event.key === 'Backspace') {
+          event.preventDefault()
+          clear()
+        } else if (event.key === 'Escape') endDrag()
+      }
+      clip.onpointerdown = event => {
+        swallow = false
+        if (drag || !event.isPrimary || event.button !== 0 || event.pointerType === 'touch'
+          || !session.project.tracks[i].grid) return
+        drag = { id: event.pointerId, from: here, clip, x: event.clientX, y: event.clientY, moved: false }
+        clip.setPointerCapture(event.pointerId)
+      }
+      clip.onpointermove = event => {
+        const active = drag
+        if (active?.id !== event.pointerId) return
+        if (!active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) < 6) return
+        active.moved = true
+        clip.classList.add('carried')
+        root.classList.add('moving')
+        const under = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.lane button')
+        const target = under && session.project.tracks[slot(under).track]?.grid ? under : undefined
+        if (active.target !== target) active.target?.classList.remove('landing', 'copying')
+        active.target = target
+        target?.classList.add('landing')
+        target?.classList.toggle('copying', event.altKey)
+      }
+      clip.onpointerup = event => {
+        const active = drag
+        if (active?.id !== event.pointerId) return
+        endDrag()
+        if (!active.moved) return
+        swallow = true
+        if (active.target) move(active.from, slot(active.target), event.altKey)
+      }
+      clip.onpointercancel = clip.onlostpointercapture = event => {
+        if (drag?.id !== event.pointerId) return
+        if (drag.moved) swallow = true
+        endDrag()
+      }
+    })
+  }
+
+  function rebuild() {
+    endDrag()
+    keys.cancel()
+    resize.disconnect()
+    for (const item of rows) {
+      item.header.remove()
+      item.lane.remove()
+    }
+    const { tracks } = session.project
+    get('count').textContent = pad(tracks.length)
+    root.style.setProperty('--tracks', String(tracks.length))
+    rows = tracks.map(row)
+    rows.forEach((item, i) => {
+      root.append(item.header, item.lane)
+      bind(item, i)
+      fill(item)
+      resize.observe(item.canvas)
+    })
+    select(session.selected)
+    updateMix()
+  }
+
+  // Note edits keep every element, so keyboard focus survives the change.
+  function refresh() {
+    const { tracks } = session.project
+    if (tracks.length !== rows.length || tracks.some((track, i) => track.id !== rows[i].id)) return rebuild()
+    rows.forEach((item, i) => {
+      const changed = item.voice.events !== tracks[i].events
+      item.voice = tracks[i]
+      if (changed) paint(item.canvas, item.voice, item.color)
+      fill(item)
+    })
+    if (session.selected !== selected) select(session.selected)
+    else showBar()
   }
 
   function updateMix() {
-    rows.forEach((row, i) => {
+    rows.forEach((item, i) => {
       const { gain, muted, solo } = mix.channels[i]
-      row.slider.max = (session.project.tracks[i].controls.gain?.value ?? 1) > 1 || gain > 1 ? '150' : '100'
-      row.slider.valueAsNumber = Math.round(gain * 100)
-      row.slider.style.setProperty('--gain', row.slider.valueAsNumber / Number(row.slider.max) * 100 + '%')
-      row.level.textContent = gain ? (20 * Math.log10(gain)).toFixed(1) + ' dB' : '−∞ dB'
-      row.lane.classList.toggle('quiet', !mix.audible(i))
-      pressed(row.mute, muted)
-      pressed(row.solo, solo)
+      item.slider.max = (session.project.tracks[i].controls.gain?.value ?? 1) > 1 || gain > 1 ? '150' : '100'
+      item.slider.valueAsNumber = Math.round(gain * 100)
+      item.slider.style.setProperty('--gain', item.slider.valueAsNumber / Number(item.slider.max) * 100 + '%')
+      item.level.textContent = gain ? (20 * Math.log10(gain)).toFixed(1) + ' dB' : '−∞ dB'
+      item.lane.classList.toggle('quiet', !mix.audible(i))
+      pressed(item.mute, muted)
+      pressed(item.solo, solo)
     })
-    refresh()
+    actions.refresh()
   }
 
+  function copy() {
+    const track = current()
+    if (!track.grid) return
+    const label = `${track.name} bar ${session.bar + 1}`
+    clipboard = { notes: [...session.notesAt(selected, session.bar)], label }
+    tools()
+    say('Copied ' + label)
+  }
+
+  function paste() {
+    if (!clipboard || !current().grid) return
+    editor.edit(clipboard.notes)
+    say(`Pasted ${clipboard.label} to bar ${session.bar + 1}`)
+  }
+
+  function clear() {
+    if (!current().grid) return
+    editor.edit(Array(steps).fill(rest))
+    say(`Cleared ${current().name} bar ${session.bar + 1}`)
+  }
+
+  // Keep the playhead in view while zoomed. Jump a page at a time, like a score.
+  function reveal(position: number) {
+    if (zoom === 1 || !rows.length) return
+    const rail = rows[0].header.offsetWidth
+    const x = rail + position / bars * (root.scrollWidth - rail)
+    if (x < root.scrollLeft + rail || x > root.scrollLeft + root.clientWidth - 16) {
+      root.scrollLeft = x - rail - 8
+    }
+  }
+
+  function setZoom(value: number) {
+    zoom = Math.max(zooms[0], Math.min(zooms.at(-1)!, value))
+    root.style.setProperty('--zoom', String(zoom))
+    zoomOut.disabled = zoom === zooms[0]
+    zoomIn.disabled = zoom === zooms.at(-1)
+    zoomFit.textContent = zoom === 1 ? 'Fit' : zoom + '×'
+    zoomFit.disabled = zoom === 1
+    root.classList.toggle('zoomed', zoom > 1)
+    if (zoom === 1) root.scrollLeft = 0
+    else requestAnimationFrame(() => {
+      const clip = rows[selected]?.clips[session.bar]
+      if (follow) reveal(playbar < 0 ? 0 : playbar)
+      else clip?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    })
+  }
+
+  copyButton.onclick = copy
+  pasteButton.onclick = paste
+  clearButton.onclick = clear
+  followButton.onclick = () => setFollow(!follow)
+  zoomIn.onclick = () => setZoom(zoom * 2)
+  zoomOut.onclick = () => setZoom(zoom / 2)
+  zoomFit.onclick = () => setZoom(1)
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && drag) {
+      if (drag.moved) swallow = true
+      endDrag()
+    }
+  })
+  pressed(followButton, follow)
+  setZoom(1)
   rebuild()
+
   return {
-    select, rebuild,
+    select, rebuild, refresh, copy, paste,
+    openRoll: () => roll.open(),
+    // Undo and redo show the changed track. A note edit also holds its bar while playing.
+    restored(index: number, cutoff: boolean) {
+      select(index, cutoff)
+      if (!cutoff) editor.engage()
+    },
+    cancel() {
+      endDrag()
+      keys.cancel()
+    },
     reset() {
       mix.reset()
       updateMix()
     },
     render(position: number) {
       const time = ruler(position)
+      const bar = Math.floor(time)
+      if (bar !== playbar) {
+        playbar = bar
+        if (follow && !drag && !keys.active && bar !== session.bar) {
+          session.focusBar(bar)
+          showBar()
+        }
+      }
       const step = Math.floor(time * steps)
       if (step !== lastStep) {
         lastStep = step
-        updateKeys(session.project.tracks[selected], time)
+        keys.render(time)
       }
-      if (lastBar !== Math.floor(time)) {
-        lastBar = Math.floor(time)
-        rows.forEach((row, i) => row.clips.forEach((clip, bar) =>
-          clip.classList.toggle('selected', i === selected && bar === lastBar)))
-      }
+      roll.render(time)
+      if (follow && actions.playing()) reveal(time)
       return time
     },
   }

@@ -22,8 +22,18 @@ import sliders from '@phosphor-icons/core/assets/regular/sliders-horizontal.svg?
 import keys from '@phosphor-icons/core/assets/regular/piano-keys.svg?raw'
 import help from '@phosphor-icons/core/assets/regular/question.svg?raw'
 import close from '@phosphor-icons/core/assets/regular/x.svg?raw'
+import copy from '@phosphor-icons/core/assets/regular/copy.svg?raw'
+import paste from '@phosphor-icons/core/assets/regular/clipboard-text.svg?raw'
+import trash from '@phosphor-icons/core/assets/regular/trash.svg?raw'
+import follow from '@phosphor-icons/core/assets/regular/arrow-line-right.svg?raw'
+import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw'
+import plus from '@phosphor-icons/core/assets/regular/plus.svg?raw'
+import roll from '@phosphor-icons/core/assets/regular/chart-bar-horizontal.svg?raw'
 
-const icons = { add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat, sound, muted, rows, sliders, keys, help, close }
+const icons = {
+  add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat,
+  sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll,
+}
 
 export function initIcons() {
   for (const element of document.querySelectorAll<HTMLElement>('[data-icon]')) {
