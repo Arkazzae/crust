@@ -101,12 +101,25 @@
         <button id="reverse" class="wide">Reverse</button>
         <button id="inspector-code" class="wide"><i data-icon="code"></i>Show in Code</button>
       </section>
+      <section class="track-tools">
+        <button id="remove-track" class="wide"><i data-icon="trash"></i>Remove track</button>
+      </section>
     </div>
   </aside>
 
   <main id="studio" aria-label="Studio">
     <div class="toolbar">
-      <h1><i data-icon="rows"></i><span>Arranger</span></h1>
+      <div class="arrange-title">
+        <h1><i data-icon="rows"></i><span>Arranger</span></h1>
+        <details id="add-track">
+          <summary aria-label="Add track" title="Add track"><i data-icon="plus"></i></summary>
+          <div class="menu">
+            <strong>Add a track</strong>
+            <div id="instruments"></div>
+            <p id="track-limit" hidden></p>
+          </div>
+        </details>
+      </div>
       <button id="undo" aria-label="Undo" disabled><i data-icon="undo"></i></button>
       <button id="redo" aria-label="Redo" disabled><i data-icon="redo"></i></button>
       <button id="previous" title="Cue the previous bar" aria-label="Previous bar"><i data-icon="left"></i></button>
@@ -235,6 +248,14 @@
         <button class="primary" type="submit">Rename</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="remove-dialog" aria-labelledby="remove-title">
+    <form method="dialog"><h2 id="remove-title">Remove track?</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p>This removes the track and its devices from the source. Undo brings it back.</p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-remove" autofocus>Cancel</button>
+      <button type="button" class="primary" id="confirm-remove">Remove</button>
+    </div>
   </dialog>
   <dialog id="problem" aria-labelledby="problem-title">
     <form method="dialog"><h2 id="problem-title">Could not open project</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>

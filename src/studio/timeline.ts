@@ -427,6 +427,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     const { tracks } = session.project
     get('count').textContent = pad(tracks.length)
     root.style.setProperty('--tracks', String(tracks.length))
+    root.classList.toggle('crowded', tracks.length > 5)
     rows = tracks.map(row)
     rows.forEach((item, i) => {
       root.append(item.header, item.lane)

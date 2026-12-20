@@ -104,6 +104,23 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   get('shift-left').onclick = () => transform(notes => [...notes.slice(1), notes[0]])
   get('shift-right').onclick = () => transform(notes => [notes.at(-1)!, ...notes.slice(0, -1)])
   get('reverse').onclick = () => transform(notes => notes.reverse())
+  // Removing a track asks first. Undo still brings it back exactly.
+  const dialog = get<HTMLDialogElement>('remove-dialog')
+  const remove = get<HTMLButtonElement>('remove-track')
+  let removing = ''
+  remove.onclick = () => {
+    const track = session.project.tracks[session.selected]
+    removing = track.id
+    get('remove-title').textContent = `Remove ${track.name}?`
+    dialog.showModal()
+  }
+  get('cancel-remove').onclick = () => dialog.close()
+  get('confirm-remove').onclick = () => {
+    dialog.close()
+    const index = session.project.tracks.findIndex(track => track.id === removing)
+    if (index >= 0) attempt(() => session.removeTrack(index))
+  }
+
   get('inspector-code').onclick = () => {
     const track = session.project.tracks[session.selected]
     actions.code(track.grid?.[session.bar] ?? track.literal)
@@ -132,6 +149,9 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     get('step-count').textContent = notes ? `${count} / ${steps}` : 'Rule'
     pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
     for (const button of tools) button.disabled = !count
+    const only = session.project.tracks.length === 1
+    remove.disabled = only
+    remove.title = only ? 'A project keeps at least one track.' : ''
   }
 
   return {

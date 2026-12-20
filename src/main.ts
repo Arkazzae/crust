@@ -11,6 +11,7 @@ import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
 import { mountMixer } from './studio/mixer.ts'
 import { mountInspector } from './studio/inspector.ts'
+import { mountTrackMenu } from './studio/tracks.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -66,6 +67,10 @@ async function openStudio() {
     },
     report: warn,
   })
+  const trackMenu = mountTrackMenu(session, {
+    report: warn,
+    added: name => { get('arrange-status').textContent = `Added ${name}` },
+  })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -119,6 +124,7 @@ async function openStudio() {
     timeline.rebuild()
     mixer?.rebuild()
     inspector.rebuild()
+    trackMenu.render()
   }
 
   function syncEdit(change: Change) {
