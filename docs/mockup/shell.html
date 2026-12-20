@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><title>CRUST • Glass Prelude</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20role%3D%22img%22%20aria-label%3D%22Crust%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cpath%20fill%3D%22%23ff783e%22%20d%3D%22M99%202H53C24%202%202%2023%202%2051c0%2027%2021%2047%2048%2047%2016%200%2029-7%2036-19V63H54c-8%200-13-4-13-11%200-6%206-11%2014-11%207%200%2014%204%2014%2011h17c0-15-13-26-31-26-17%200-30%2011-30%2026%200%2016%2013%2026%2029%2026h11c-4%203-10%205-16%205-18%200-32-14-32-32%200-19%2015-33%2036-33h46Z%22%2F%3E%3C%2Fsvg%3E%0A">
+<style>/*MONACO*/</style><style>/*FONTS*//*CSS*/</style></head>
+<body>
+<div id="studio">
+<header class="mainbar">
+ <div class="row brandrow"><button id="about" class="brand" title="About Crust" aria-label="About Crust"><svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Crust" viewBox="0 0 411 100"><path fill="#ff783e" d="M99 2H53C24 2 2 23 2 51c0 27 21 47 48 47 16 0 29-7 36-19V63H54c-8 0-13-4-13-11 0-6 6-11 14-11 7 0 14 4 14 11h17c0-15-13-26-31-26-17 0-30 11-30 26 0 16 13 26 29 26h11c-4 3-10 5-16 5-18 0-32-14-32-32 0-19 15-33 36-33h46Z"/><g fill="#f7f5ef" transform="translate(107,23)">
+<path d="M61 14H27c-8 0-12 5-12 13s5 13 12 13h34v14H26C11 54 0 43 0 27S11 0 26 0h19c10 0 16 5 16 14Z"/>
+<path transform="translate(68)" fill-rule="evenodd" d="M0 0h40c12 0 20 8 20 19 0 9-5 16-14 18l17 17H42L26 39H16v15H0Zm16 14v11h23a5.5 5.5 0 0 0 0-11Z"/>
+<path transform="translate(134)" d="M0 0h16v33q0 7 7 7h10q7 0 7-7V0h16v33q0 21-21 21H21Q0 54 0 33Z"/>
+<path transform="translate(195)" d="M55 0v14H20q-4 0-4 3t4 3h22q18 0 18 17T42 54H2V40h37q5 0 5-3t-5-3H18Q1 34 1 17T18 0Z"/>
+<path transform="translate(255)" d="M0 0h49v14H33v40H16V14H0Z"/></g></svg></button>
+  <i class="sep"></i>
+  <button id="project" title="Project settings" aria-label="Project settings" aria-haspopup="menu" aria-controls="popup" aria-expanded="false">
+   <i data-i="gear"></i><span id="projectTitle">Glass Prelude</span><i data-i="caret-down"></i>
+  </button>
+ </div>
+ <div class="topmix row" role="group" aria-label="Playback">
+   <div class="controls">
+    <button id="play" class="orange" data-i="play-fill" title="Play (Space)"></button>
+    <button id="stop" data-i="stop-fill" title="Stop and rewind"></button>
+    <button id="loop" data-i="repeat" aria-pressed="true" title="Loop eight bars"></button>
+   </div>
+   <div class="display row">
+    <button id="position" aria-label="Playback position" aria-describedby="bars" title="Bar, beat, step · Click for elapsed time"><b id="bars">01.1.1</b><time id="clock" hidden>00:00.0</time></button>
+    <label class="tempo row" title="Tempo in beats per minute"><input aria-label="Tempo in beats per minute" type="number" id="bpm" min="45" max="200" step="any" value="104"><span>BPM</span></label>
+   </div>
+ </div>
+ <div class="row actions">
+  <div class="row output" role="group" aria-label="Master output">
+   <button id="mute" title="Mute output" data-i="speaker-high"></button>
+   <div class="masterFader"><canvas id="levels" width="216" height="28" aria-label="Stereo level"></canvas><input id="volume" type="range" min="0" max="100" aria-label="Output level" value="72"></div>
+  </div>
+  <nav class="modes" aria-label="Workspace"><button id="studioTab" aria-pressed="true"><i data-i="rows"></i>Studio</button><button id="codeTab" aria-pressed="false"><i data-i="code"></i>Code</button></nav>
+ </div>
+</header>
+<div id="body">
+ <aside id="inspector" aria-label="Inspector" hidden>
+  <div class="bar sidehead"><strong>Inspector</strong><button class="icon" id="closeInspector" data-i="x" title="Hide inspector"></button></div>
+  <div id="properties"></div>
+ </aside>
+ <aside id="library" aria-labelledby="libtitle" hidden>
+  <div class="bar sidehead"><strong id="libtitle">Browser</strong><button class="icon" id="fold" data-i="x" title="Hide browser"></button></div>
+  <div class="libmain">
+   <label class="search"><i data-i="magnifying-glass"></i><input id="search" type="search" placeholder="Search sounds" aria-label="Search library"><kbd>/</kbd></label>
+   <div id="items"></div><div id="choices"></div>
+  </div>
+  <div class="libfoot"><button id="shortcuts"><i data-i="keyboard"></i>Shortcuts</button><button id="information" title="About and credits" data-i="info"></button></div>
+ </aside>
+ <section id="surface">
+  <div id="studioView">
+   <div id="editbar" class="row">
+    <div class="arrangeTitle row"><i data-i="rows"></i><strong>Arranger</strong><button id="newTrack" title="Add track" aria-label="Add track" data-i="plus"></button></div>
+    <div class="row history"><button id="undo" data-i="arrow-counter-clockwise" title="Undo (⌘Z)"></button><button id="redo" data-i="arrow-clockwise" title="Redo (⌘⇧Z)"></button></div>
+    <div class="editActions row">
+     <button id="clipCopy" data-i="copy" title="Copy bar"></button>
+     <button id="clipPaste" data-i="clipboard-text" title="Paste bar"></button>
+     <button id="clipClear" data-i="trash" title="Clear bar"></button>
+    </div>
+    <span class="flex"></span><button id="followBar" title="Follow the playing bar" aria-label="Follow the playing bar" aria-pressed="true"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 3v14M6 10h11m-5-5 5 5-5 5"/></svg><span>Follow</span></button>
+    <div class="zoom row"><button id="zoomOut" title="Zoom out" data-i="minus"></button><button id="zoomFit" title="Fit all bars">Fit</button><button id="zoomIn" title="Zoom in" data-i="plus"></button></div>
+   </div>
+   <div id="arrange" tabindex="0" aria-label="Eight bar timeline"></div>
+   <section id="keybed" aria-label="Step editor">
+    <div id="keysInfo">
+     <div class="row partRow"><button id="part" title="Track menu"></button></div>
+     <div class="row barTools"><button id="barBack" title="Previous bar" data-i="caret-left"></button><button id="barMenu"></button><button id="barNext" title="Next bar" data-i="caret-right"></button>
+
+      <button id="barActions" data-i="dots-three" title="Bar actions"></button></div>
+    </div>
+    <div id="pads"></div>
+   </section>
+   <div id="panel">
+    <div class="rackleft">
+     <div class="rackbar">
+      <strong id="rackTitle">Devices</strong>
+      <button id="expand" data-i="arrows-out-simple" title="Expand the editor"></button>
+     </div>
+     <div id="stackList"></div>
+     <button id="addFx" title="Add effect"><i data-i="plus"></i><span>Add effect</span></button>
+    </div>
+    <div id="desk"></div>
+   </div>
+  </div>
+  <div id="codeView" hidden>
+   <div class="codebar row"><i data-i="file-code"></i><span id="fileName"></span><span class="flex"></span><button id="copy" data-i="copy" title="Copy source"></button><button id="revert">Revert</button><button class="orange" id="apply">Apply <kbd>⌘ ↵</kbd></button></div>
+   <div id="monaco"></div>
+   <div id="diagnostic" role="status"></div>
+  </div>
+ </section>
+ <div id="scrim" hidden></div>
+</div>
+<footer>
+ <button id="showInspector" class="dock" aria-pressed="false" aria-controls="inspector" title="Inspector" aria-label="Inspector"><i data-i="sidebar"></i><span>Inspector</span></button>
+ <nav class="row tabs" aria-label="Track editor">
+  <button data-view="devices" aria-pressed="true" title="Devices"><i data-i="sliders-horizontal"></i>Devices</button>
+  <button data-view="roll" aria-pressed="false" title="Piano roll"><i data-i="piano-keys"></i>Piano roll</button>
+  <button data-view="mixer" aria-pressed="false" title="Mixer"><i data-i="faders"></i>Mixer</button>
+  <button id="keyToggle" aria-pressed="true" title="Show or hide step keys"><i data-i="dots-nine"></i>Keys</button>
+ </nav>
+ <span class="flex"></span><span id="hint"></span><span class="flex"></span>
+ <div id="save"><i data-i="check"></i><span>Local session</span></div>
+ <span id="source" class="row"></span><button title="Keyboard shortcuts" id="miniHelp" data-i="question"></button>
+ <button id="unfold" class="dock" aria-pressed="false" aria-controls="library" aria-label="Browser" title="Browser (/)"><i data-i="stack"></i><span>Browser</span></button>
+</footer>
+</div>
+<div id="popup" role="menu" hidden></div><div id="toast" role="status" hidden></div>
+<dialog id="dialog"><form method="dialog"><div class="row diaghead"><h2 id="modalTitle"></h2><button aria-label="Close dialog" data-i="x" value="cancel" formnovalidate></button></div><div id="modalBody"></div></form></dialog>
+<input type="file" id="file" accept=".strudel,.txt,text/plain" hidden>
+<script type="text/plain" id="notices">/*NOTICE*/</script>
+<script type="text/plain" id="monacoSource">/*EDITOR*/</script>
+<script>/*DATA*/</script><script>/*APP*/</script>
+</body></html>

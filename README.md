@@ -17,7 +17,13 @@
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
-**Design stage.** This repository holds the design notes and contribution checks. There is no app to install yet.
+## Crust 03 · Interactive mockup
+
+[Download the offline HTML](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03.html) · [Explore the mockup source](docs/mockup/) · [Mobile preview](docs/mockup/images/mobile.png)
+
+Open the downloaded file in your browser and press **Play**. Select **Prism**, turn **Cutoff**, then switch to **Code** to see what changed in Strudel. The mockup runs offline without an account or installation.
+
+[![Crust 03 in Studio with five tracks, sixteen step keys and the Aura effect](docs/mockup/images/studio.png)](docs/mockup/)
 
 ## Why Crust?
 
@@ -41,4 +47,4 @@ When a pattern varies on each pass, the timeline shows what Strudel plays over a
 
 The original files in this repository are [MIT licensed](LICENSE) © 2026 Arkazzae.
 
-Crust is an independent project. Strudel is © the Strudel contributors and licensed under the [GNU AGPL](https://strudel.cc/technical-manual/project-start/). This repository does not bundle the runtime. Integrated distributions must respect Strudel’s license and provide the corresponding source.
+Crust is an independent project. The offline mockup includes [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later. Its [corresponding source and notices](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip) are also available inside the HTML via **About Crust**.
