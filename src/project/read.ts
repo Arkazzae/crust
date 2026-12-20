@@ -9,6 +9,7 @@ export const ranges = {
   lpf: [20, 20000], lpq: [0, 18], hpf: [10, 16000],
   room: [0, 1], delay: [0, 0.9], delaytime: [0, 1],
   distort: [0, 1], crush: [1, 16], postgain: [0, 1.5],
+  vib: [0, 16], vibmod: [0, 1], fast: [0.25, 4], slow: [0.25, 4],
 } as const
 
 export type Parameter = keyof typeof ranges
@@ -179,6 +180,6 @@ export function readProject(source: string) {
     previous = part.end
     return track(part, label?.trim().slice(0, 64) || `Track ${i + 1}`)
   })
-  const title = source.match(/^\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
+  const title = source.match(/^\uFEFF?\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
   return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks }
 }

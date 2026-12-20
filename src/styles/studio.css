@@ -1,6 +1,7 @@
 @import './timeline.css';
 @import './devices.css';
 @import './code.css';
+@import './projects.css';
 
 @font-face {
   font-family: Archivo;
@@ -92,8 +93,8 @@ summary::-webkit-details-marker { display:none }
 summary span { overflow: hidden; text-overflow: ellipsis }
 summary [data-icon=down] svg { width: 12px; color: var(--soft) }
 .menu, dialog { color: var(--ink); background: #28292c; box-shadow: 0 12px 32px #0008, inset 0 1px #ffffff22; border: 1px solid #111; border-radius: 7px }
-.menu { position: absolute; top: calc(100% + 6px); left: 0; width: 226px; padding: 6px }
-#export { color: var(--ink); border-bottom: 1px solid #ffffff20; border-radius: 0 }
+.menu { position: absolute; top: calc(100% + 6px); left: 0; width: 244px; padding: 6px; max-height: calc(100dvh - 78px); overflow-y: auto }
+#restore { border-bottom: 1px solid #ffffff20; border-radius: 0 }
 #export kbd { font: 11px var(--mono); color: var(--soft); margin-left: auto }
 .menu strong { display: block; color: var(--soft); padding: 8px; font-size: 12px }
 .menu label, .menu button { width: 100%; display: flex; justify-content: flex-start; align-items: center; padding: 10px; gap: 9px; font-weight: 450 }
@@ -192,7 +193,7 @@ dialog a { color: #ffa36d }
   #about { padding: 0 8px 0 0 }
   #about img { width: 83px }
   .hint { display: none }
-  .menu { left: -50px }
+  .menu { left: -50px; max-height: calc(100dvh - 54px) }
 }
 @media (max-width: 540px) {
   :root { --rail: 118px }

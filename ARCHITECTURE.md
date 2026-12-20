@@ -1,6 +1,6 @@
 # Design notes
 
-Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 3 connects Studio and Monaco to a shared session. Playback, Prism Cutoff, code edits, undo and both source exports work locally. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 4 adds a local project library, draft recovery and plain Strudel import to the session shared by Studio and Monaco. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
@@ -18,13 +18,19 @@ If the REPL needs a spoonful of our own runtime to play the file, the feature fa
 
 ## Session
 
-A project opens locally without an account. Tracks, clips and devices have stable IDs so a rename or reorder can keep the current selection. Save the music as a plain `.strudel` file. Keep optional layout hints in comments or local preferences. A browser cache alone is an unreliable way to move work to another computer.
+A project opens locally without an account. The [identity matcher](src/project/identity.ts) uses track content, unique orbit numbers and names to follow edits in Code. It matches the eight explicit bar groups by content, preferring the same position for indistinguishable repeats. For more complex patterns the IDs stay with the timeline slots. Revisions carry these IDs through undo and redo. Exported `.strudel` files contain only the source.
 
 The session owns one applied source revision. It derives the track list, source ranges and playable patterns from that revision. Studio and Code submit changes to the same session. A successful edit updates the source, selection and undo history together. A delayed result can only update the revision it was prepared for.
 
-Keep the playback clock, meters, monitor mix and panel visibility out of the project text. Keep a recoverable editor draft separate from the last applied revision in IndexedDB. A fresh import works from the text alone.
+## Local projects
 
-**Try it.** Rename a track, save, reopen and inspect the same clip and device settings.
+The [library](src/storage/library.ts) queues snapshots in order. One IndexedDB transaction writes a project record and the active project pointer with the display preferences. The record holds the applied source, an optional draft, track and clip IDs, the last explicit cue and the selected view and device. An empty draft is valid. Drag previews, monitor changes, playback ticks and undo history stay in memory.
+
+A transaction checks the prior content revision before writing. Only the most recent successful commit displays **Saved locally**. A stale tab, blocked database or write failure leaves the session in memory with **Session only** and both export paths available. Clearing site data removes local copies.
+
+[File actions](src/storage/projects.ts) read up to 128 KB of UTF-8 text and validate the source and patterns before stopping playback or replacing the session. A successful import gets fresh IDs. A rejected file can be inspected and downloaded. The user can explicitly open a text file within the editor limit as a draft if no draft is pending. Reopening also validates the applied source before loading the draft in Monaco.
+
+**Try it.** Cue a clip, change Cutoff, then leave a broken draft in Code. Wait for **Saved locally**, reload and export both versions. Revert to check the selected clip and dial. [Browser tests](test/browser/projects.spec.ts) cover recovery and failure cases.
 
 ## Studio and Code
 

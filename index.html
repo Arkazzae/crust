@@ -16,10 +16,19 @@
       </button>
       <details id="settings">
         <summary title="Project settings" aria-label="Project settings">
-          <i data-icon="gear"></i><span id="title">Glass Prelude</span><i data-icon="down"></i>
+          <i data-icon="gear"></i>
+          <span class="project-label"><span id="title">Glass Prelude</span><span id="save-state" role="status">Opening…</span></span>
+          <i data-icon="down"></i>
         </summary>
         <div class="menu">
+          <p id="session-note" hidden>Local saving is unavailable. Export your work before closing this tab.</p>
+          <button id="new"><i data-icon="add"></i>New project</button>
+          <button id="open"><i data-icon="open"></i>Open local project…</button>
+          <button id="rename"><i data-icon="rename"></i>Rename project…</button>
+          <button id="import"><i data-icon="upload"></i>Import .strudel…</button>
+          <input type="file" id="file" accept=".strudel,.txt,text/plain" hidden>
           <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
+          <button id="restore"><i data-icon="undo"></i>Restore demo</button>
           <strong>Display</strong>
           <label><input id="elapsed" type="checkbox">Show elapsed time</label>
           <label><input id="keys-option" type="checkbox" checked>Show step keys</label>
@@ -134,10 +143,37 @@
     <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
   </footer>
 
+  <dialog id="library" aria-labelledby="library-title">
+    <form method="dialog"><h2 id="library-title">Local projects</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
+    <p id="library-hint">Saved in this browser. Export a file to use it elsewhere.</p>
+    <div id="project-list"></div>
+  </dialog>
+  <dialog id="rename-dialog" aria-labelledby="rename-title">
+    <form method="dialog"><h2 id="rename-title">Rename project</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <form id="rename-form">
+      <label for="project-name">Project name</label>
+      <input id="project-name" type="text" required maxlength="80" autocomplete="off" autofocus>
+      <p id="name-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-rename">Cancel</button>
+        <button class="primary" type="submit">Rename</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="problem" aria-labelledby="problem-title">
+    <form method="dialog"><h2 id="problem-title">Could not open project</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
+    <p id="problem-message"></p>
+    <textarea id="problem-source" aria-label="File contents" readonly spellcheck="false"></textarea>
+    <div class="dialog-actions">
+      <button id="export-file">Export file</button>
+      <button id="edit-file" class="primary">Open as draft</button>
+    </div>
+  </dialog>
+
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Use the gear menu to export the applied version before reloading.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project or export a .strudel file.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
