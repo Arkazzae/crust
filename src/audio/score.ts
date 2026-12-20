@@ -1,5 +1,6 @@
 import { note, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
+import { readGrid, type Bar } from '../project/grid.ts'
 import { assignIdentities, type Identity } from '../project/identity.ts'
 import { bars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
@@ -28,7 +29,12 @@ function query(pattern: ReturnType<typeof toPattern>) {
   return events
 }
 
-export type Voice = Track & Identity & { pattern: ReturnType<typeof toPattern>, events: ReturnType<typeof query> }
+export type Voice = Track & Identity & {
+  pattern: ReturnType<typeof toPattern>
+  events: ReturnType<typeof query>
+  /** Present when Studio can edit each step. Other rules play and display read-only. */
+  grid?: Bar[]
+}
 export type Score = Omit<ReturnType<typeof readProject>, 'tracks'> & { tracks: Voice[] }
 
 function voice(track: Track & Identity, previous?: Voice): Voice {
@@ -42,7 +48,7 @@ function voice(track: Track & Identity, previous?: Voice): Voice {
       || !Number.isFinite(e.start) || !Number.isFinite(e.duration))) {
       throw new SourceError('Use up to 512 pitched notes per track over eight cycles.', track.literal)
     }
-    return { ...track, pattern, events }
+    return { ...track, pattern, events, grid: readGrid(track) }
   } catch (error) {
     if (error instanceof SourceError) throw error
     throw new SourceError('Check the pitches, groups and repeats inside note().', track.literal)
@@ -58,7 +64,7 @@ export function score(source: string, previous?: Score, ids?: Identity[]): Score
     const original = previous?.tracks.find(voice => voice.id === track.id)
     // Always use fresh offsets. Reuse playback data for unchanged expressions.
     if (previous && original && previous.source.slice(original.start, original.end) === source.slice(track.start, track.end)) {
-      return { ...track, events: original.events, pattern: original.pattern }
+      return { ...track, events: original.events, pattern: original.pattern, grid: readGrid(track) }
     }
     return voice(track, original)
   })
