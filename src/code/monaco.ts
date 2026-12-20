@@ -72,7 +72,9 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
     renderLineHighlight: 'all', overviewRulerBorder: false,
   })
   const model = editor.getModel()!
-  const offset = () => model.getOffsetAt(editor.getPosition()!)
+  // Monaco keeps a UTF-8 BOM outside its editable buffer. Acorn counts it in source offsets.
+  let prefix = value.startsWith('\uFEFF') ? 1 : 0
+  const offset = () => model.getOffsetAt(editor.getPosition()!) + prefix
   let syncing = false
   let timer: ReturnType<typeof setTimeout>
   let version = 0
@@ -89,7 +91,7 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
   const client = diagnostics()
   editor.onDidChangeModelContent(() => {
     if (syncing) return
-    const text = model.getValue()
+    const text = model.getValue(undefined, true)
     actions.edit(text)
     const request = ++version
     clearTimeout(timer)
@@ -120,7 +122,7 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
     'editorTextFocus && !suggestWidgetVisible && !findWidgetVisible && !inSnippetMode')
 
   function range(span: Span) {
-    return monaco.Range.fromPositions(model.getPositionAt(span.start), model.getPositionAt(span.end))
+    return monaco.Range.fromPositions(model.getPositionAt(span.start - prefix), model.getPositionAt(span.end - prefix))
   }
   function mark(error?: Issue, focus = true) {
     version++
@@ -145,6 +147,7 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
       const state = keepView ? editor.saveViewState() : null
       syncing = true
       try {
+        prefix = source.startsWith('\uFEFF') ? 1 : 0
         editor.setValue(source)
         editor.layout()
         if (state) {

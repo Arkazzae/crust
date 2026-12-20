@@ -84,8 +84,7 @@ function graph(canvas: HTMLCanvasElement, name: string, [a, b, d]: number[], pha
   }
 }
 
-export function mountDevices(session: Session) {
-  const initial = session.project.tracks.map(track => track.controls.lpf?.value)
+export function mountDevices(session: Session, preference: string, onPick: () => void) {
   let selected = -1
   let binding: ReturnType<typeof bindCutoff> | undefined
   let token: HTMLElement | undefined
@@ -93,7 +92,7 @@ export function mountDevices(session: Session) {
   const canvas = document.querySelector<HTMLCanvasElement>('.scope canvas')!
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const prism = devices.find(device => device.name === 'Prism')!
-  let current = prism
+  let current = devices.find(item => item.name === preference) ?? prism
   let values: number[] = []
   let phase = 0
   let lastFrame = 0
@@ -145,7 +144,7 @@ export function mountDevices(session: Session) {
       expression.append('.' + key + '(', argument, ')')
       if (key === 'lpf') {
         token = argument
-        binding = bindCutoff(item, session, selected, initial[selected] ?? n)
+        binding = bindCutoff(item, session, selected, track.initialCutoff ?? n)
       }
       return part
     })
@@ -154,7 +153,11 @@ export function mountDevices(session: Session) {
 
   return {
     cancel() { binding?.cancel() },
-    resetSelection() { selected = -1 },
+    get name() { return current.name },
+    resetSelection(device?: string) {
+      selected = -1
+      if (device) current = devices.find(item => item.name === device) ?? prism
+    },
     get parameter() { return current.fields.find(([key]) => session.project.tracks[selected].controls[key])?.[0] },
     refresh() {
       if (!binding || !token) return
@@ -172,7 +175,7 @@ export function mountDevices(session: Session) {
       const available = devices.filter(device => device.fields.some(([key]) => track.controls[key]))
       choices.replaceChildren()
       for (const device of available) {
-        const item = button(device.name, device.name, () => show(device))
+        const item = button(device.name, device.name, () => { show(device); onPick() })
         item.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 34 24" style="color:${device.color}">${device.mark}</svg>`)
         choices.append(item)
       }

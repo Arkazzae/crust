@@ -1,0 +1,59 @@
+import { bars, type Track } from './read.ts'
+
+export type Identity = { id: string, clips: string[], initialCutoff?: number }
+
+// Development previews on a LAN may lack randomUUID outside a secure context.
+export function newId(): string {
+  return crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-')
+}
+
+export function identity({ id, clips, initialCutoff }: Identity): Identity {
+  return { id, clips, initialCutoff }
+}
+
+// Match unchanged material first. An edited slot can then keep its prior ID
+// without stealing the ID of an item that moved to another slot.
+function match<T>(before: T[], after: T[], tests: ((a: T, b: T) => boolean)[]) {
+  const result = after.map(() => -1)
+  const free = new Set(before.map((_, i) => i))
+  for (const test of tests) {
+    for (const sameSlot of [true, false]) {
+      after.forEach((value, i) => {
+        if (result[i] >= 0) return
+        const index = sameSlot ? i : before.findIndex((other, j) => free.has(j) && test(other, value))
+        if (free.has(index) && test(before[index], value)) {
+          free.delete(index)
+          result[i] = index
+        }
+      })
+    }
+  }
+  return result
+}
+
+function groups(notes: string) {
+  const parts = [...notes.matchAll(/\[([^[\]]*)\]/g)].map(m => m[1].trim().replace(/\s+/g, ' '))
+  return parts.length === bars && /^<\s*(\[[^[\]]*\]\s*){8}>$/.test(notes) ? parts : []
+}
+
+export function assignIdentities(tracks: Track[], previous: (Track & Identity)[] = []) {
+  const order = match<Track>(previous, tracks, [
+    (a, b) => a.notes === b.notes && a.synth === b.synth && a.name === b.name,
+    (a, b) => a.controls.orbit !== undefined && a.controls.orbit.value === b.controls.orbit?.value
+      && previous.filter(track => track.controls.orbit?.value === a.controls.orbit?.value).length === 1
+      && tracks.filter(track => track.controls.orbit?.value === b.controls.orbit?.value).length === 1,
+    (a, b) => a.notes === b.notes && a.synth === b.synth,
+    (a, b) => a.name === b.name,
+    () => true,
+  ])
+  return tracks.map((track, i): Identity => {
+    const old = previous[order[i]]
+    if (!old) return {
+      id: newId(), clips: Array.from({ length: bars }, newId),
+      initialCutoff: track.controls.lpf?.value,
+    }
+    if (old.notes === track.notes) return identity(old)
+    const positions = match(groups(old.notes), groups(track.notes), [(a, b) => a === b, () => true])
+    return { ...identity(old), clips: old.clips.map((id, j) => old.clips[positions[j]] ?? id) }
+  })
+}

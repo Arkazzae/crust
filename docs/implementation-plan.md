@@ -93,6 +93,8 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 4. Save, reopen and share a file
 
+[Try local projects](../README.md#save-and-reopen-projects), [inspect IndexedDB writes](../src/storage/library.ts) or [read the recovery tests](../test/browser/projects.spec.ts).
+
 - Put New, Rename, Import, Export and Restore demo in the gear menu. Save applied source and a separate recoverable draft in IndexedDB. Store view preferences locally.
 - Keep track and clip identity across moves and renames. A fresh import can assign new IDs. Serialize writes per project and show **Saved locally** only after a successful write.
 - **Check** reload with an invalid draft, import a mockup export and try a fresh browser profile. With storage blocked, show **Session only** and keep file export available.

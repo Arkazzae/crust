@@ -1,5 +1,6 @@
 import { note, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
+import { assignIdentities, type Identity } from '../project/identity.ts'
 import { bars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 function toPattern(track: Track) {
@@ -11,20 +12,32 @@ function toPattern(track: Track) {
 }
 
 function query(pattern: ReturnType<typeof toPattern>) {
-  return pattern.queryArc(0, bars).filter(hap => hap.hasOnset()).map(hap => ({
-    start: Number(hap.whole.begin),
-    duration: Number(hap.duration),
-    note: String(hap.value.note).toLowerCase(),
-  }))
+  // A speed change can expand a short literal. Stop querying as soon as the track is over budget.
+  const events = []
+  for (let bar = 0; bar < bars; bar++) {
+    for (const hap of pattern.queryArc(bar, bar + 1)) {
+      if (!hap.hasOnset()) continue
+      events.push({
+        start: Number(hap.whole.begin),
+        duration: Number(hap.duration),
+        note: String(hap.value.note).toLowerCase(),
+      })
+      if (events.length > 512) return events
+    }
+  }
+  return events
 }
 
-export type Voice = Track & { pattern: ReturnType<typeof toPattern>, events: ReturnType<typeof query> }
+export type Voice = Track & Identity & { pattern: ReturnType<typeof toPattern>, events: ReturnType<typeof query> }
 export type Score = Omit<ReturnType<typeof readProject>, 'tracks'> & { tracks: Voice[] }
 
-function voice(track: Track, previous?: Voice): Voice {
+function voice(track: Track & Identity, previous?: Voice): Voice {
   try {
     const pattern = toPattern(track)
-    const events = previous?.notes === track.notes ? previous.events : query(pattern)
+    const sameNotes = previous?.notes === track.notes &&
+      previous.controls.fast?.value === track.controls.fast?.value &&
+      previous.controls.slow?.value === track.controls.slow?.value
+    const events = sameNotes ? previous.events : query(pattern)
     if (events.length > 512 || events.some(e => !/^[a-g][#b]?[0-8]$/.test(e.note)
       || !Number.isFinite(e.start) || !Number.isFinite(e.duration))) {
       throw new SourceError('Use up to 512 pitched notes per track over eight cycles.', track.literal)
@@ -36,12 +49,15 @@ function voice(track: Track, previous?: Voice): Voice {
   }
 }
 
-export function score(source: string, previous?: Score): Score {
+export function score(source: string, previous?: Score, ids?: Identity[]): Score {
   const project = readProject(source)
-  const tracks = project.tracks.map((track, i) => {
-    const original = previous?.tracks[i]
+  const identities = ids ?? assignIdentities(project.tracks, previous?.tracks)
+  if (identities.length !== project.tracks.length) throw new Error('Track data does not match the saved source.')
+  const tracks = project.tracks.map((data, i) => {
+    const track = { ...data, ...identities[i] }
+    const original = previous?.tracks.find(voice => voice.id === track.id)
     // Always use fresh offsets. Reuse playback data for unchanged expressions.
-    if (original && previous.source.slice(original.start, original.end) === source.slice(track.start, track.end)) {
+    if (previous && original && previous.source.slice(original.start, original.end) === source.slice(track.start, track.end)) {
       return { ...track, events: original.events, pattern: original.pattern }
     }
     return voice(track, original)
@@ -64,10 +80,11 @@ export function monitorMix(project: Score) {
     const previous = project
     project = next
     const values = defaults().map((channel, index) => {
-      const current = channels[index]
+      const old = previous.tracks.findIndex(track => track.id === next.tracks[index].id)
+      const current = channels[old]
       if (!current) return channel
       // A fader left at its default follows a gain change in Code.
-      if (current.gain === level(previous.tracks[index])) current.gain = channel.gain
+      if (current.gain === level(previous.tracks[old])) current.gain = channel.gain
       return current
     })
     channels.splice(0, channels.length, ...values)

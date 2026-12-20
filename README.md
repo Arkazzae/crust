@@ -26,11 +26,11 @@ npm ci
 npm run dev
 ```
 
-Open the local URL and press **Play**. Studio starts on **Glass Keys → Prism** in [Glass Prelude](src/project/glass-prelude.strudel). Drag **Cutoff** down to soften the sound or type `1200` in the Hz field and press Enter. Watch the value in `.lpf(1200)` change with the dial.
+Open the local URL and press **Play**. On your first visit, Studio opens **Glass Keys → Prism** in [Glass Prelude](src/project/glass-prelude.strudel). Drag **Cutoff** down to soften the sound or type `1200` in the Hz field and press Enter. Watch the value in `.lpf(1200)` change with the dial.
 
 ![Studio with the Prism Cutoff control at 1200 Hz on Glass Keys](docs/assets/studio-tabs.png)
 
-**Export before reloading.** The gear menu’s **Export .strudel** command and Ctrl+S (⌘S on Mac) download the applied Strudel source. Monitor levels, mute and solo stay in the browser. Refreshing opens the original demo.
+Look for **Saved locally** under the project name. Refresh the page to pick up where you left off. The gear menu’s **Export .strudel** command and Ctrl+S (⌘S on Mac) download the applied Strudel source.
 
 | Action | Control |
 | --- | --- |
@@ -51,9 +51,25 @@ Open the local URL and press **Play**. Studio starts on **Glass Keys → Prism**
 
 While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
 
-Stage 3 supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
 
-Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [Saving and reopening projects](docs/implementation-plan.md#4-save-reopen-and-share-a-file) comes next.
+Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [Editing bars](docs/implementation-plan.md#5-arrange-and-edit-bars) comes next.
+
+## Save and reopen projects
+
+Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device and view. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
+
+![Project menu with local save status, import and export](docs/assets/studio-projects.png)
+
+Open the gear menu next to the project name.
+
+- **New project** starts with a single silent track. Open **Code** to edit it.
+- **Open local project** lists this browser’s projects and marks those with a draft.
+- **Rename project** updates the first title comment in the file. Apply or revert any draft first.
+- **Import .strudel** opens a UTF-8 text file as a separate project. Try a [Crust 03](docs/mockup/) export. If Studio cannot read the pattern, you can inspect the issue and keep the original file. **Open as draft** is available for text within the editor limit when you have no pending draft.
+- **Restore demo** opens a fresh Glass Prelude and keeps earlier versions in the list.
+
+**Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 
 ## Crust 03 · Interactive mockup
 

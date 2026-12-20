@@ -1,7 +1,10 @@
 import source from './project/glass-prelude.strudel?raw'
 import { bars } from './project/read.ts'
 import { monitorMix } from './audio/score.ts'
-import { createSession } from './session/session.ts'
+import { openLibrary } from './storage/library.ts'
+import { mountProjects, reportStorage } from './storage/projects.ts'
+import { download } from './storage/files.ts'
+import { createSession, type Change } from './session/session.ts'
 import { createOutput } from './audio/output.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
@@ -16,14 +19,18 @@ function report(error: unknown) {
   alert.hidden = false
 }
 
-function openStudio() {
+async function openStudio() {
+  const library = await openLibrary(reportStorage)
+  const prefs = library.preferences
+  let projects: ReturnType<typeof mountProjects> | undefined
   let frame = 0
+  let cue = 0
   const session = createSession(source, syncEdit)
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
-  const devices = mountDevices(session)
-  const timeline = mountTimeline(session, mix, transport.seek, audio.refresh, devices.select, invalidate)
+  const devices = mountDevices(session, 'Prism', saveView)
+  const timeline = mountTimeline(session, mix, seek, audio.refresh, devices.select, invalidate)
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -46,22 +53,47 @@ function openStudio() {
       return devices.parameter
     },
     leave() { timeline.select(session.selected) },
+    view: saveView,
     download: exportProject,
   })
 
-  function syncEdit(change: 'preview' | 'cutoff' | 'code') {
+  function saveView() {
+    projects?.save()
+  }
+
+  function seek(at: number) {
+    cue = at
+    session.setCue(at)
+    transport.seek(at)
+  }
+
+  function rewind() {
+    cue = 0
+    session.setCue(0)
+    transport.stop()
+  }
+
+  function rebuild(device?: string) {
+    labelProject()
+    mix.update(session.project)
+    audio.setTempo(session.project.cps)
+    devices.resetSelection(device)
+    timeline.rebuild()
+  }
+
+  function syncEdit(change: Change) {
+    if (change === 'view') return saveView()
     if (change === 'code') {
-      labelProject()
-      mix.update(session.project)
-      audio.setTempo(session.project.cps)
-      devices.resetSelection()
-      timeline.rebuild()
-    } else {
+      if (cue !== session.cue && transport.state === 'idle') transport.seek(session.cue)
+      cue = session.cue
+      rebuild()
+    } else if (change !== 'draft') {
       audio.refresh()
       devices.refresh()
     }
     undo.disabled = !session.canUndo
     redo.disabled = !session.canRedo
+    if (change !== 'preview') projects?.save(true)
   }
 
   function history(forward: boolean) {
@@ -119,20 +151,26 @@ function openStudio() {
   play.disabled = false
   const stop = get<HTMLButtonElement>('stop')
   stop.disabled = false
-  stop.onclick = () => transport.stop()
+  stop.onclick = rewind
   get('loop').onclick = () => {
     transport.setLoop(!transport.loop)
     pressed(get('loop'), transport.loop)
   }
-  get('previous').onclick = () => transport.seek((Math.floor(transport.position()) + bars - 1) % bars)
-  get('next').onclick = () => transport.seek((Math.floor(transport.position()) + 1) % bars)
+  get('previous').onclick = () => seek((Math.floor(transport.position()) + bars - 1) % bars)
+  get('next').onclick = () => seek((Math.floor(transport.position()) + 1) % bars)
   function labelPosition() {
     const title = elapsed.checked ? 'Show bar position' : 'Show elapsed time'
     position.title = title
     position.ariaLabel = title
     invalidate()
   }
-  elapsed.onchange = labelPosition
+  elapsed.checked = prefs.elapsed
+  labelPosition()
+  elapsed.onchange = () => {
+    prefs.elapsed = elapsed.checked
+    labelPosition()
+    saveView()
+  }
   position.onclick = () => elapsed.click()
   function volume() {
     audio.setVolume(muted ? 0 : level.valueAsNumber / 100)
@@ -151,12 +189,7 @@ function openStudio() {
   }
   function exportProject(draft = false) {
     const { source, title } = session.project
-    const file = new Blob([draft ? session.draft : source], { type: 'text/plain;charset=utf-8' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(file)
-    link.download = title.replace(/[^\w -]/g, '_') + (draft ? '.draft.strudel' : '.strudel')
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+    download(title, draft ? session.draft : source, draft)
     if (settings.open) closeMenu()
   }
   get('export').onclick = () => exportProject()
@@ -167,16 +200,38 @@ function openStudio() {
     timeline.reset()
     closeMenu()
   }
-  for (const section of ['devices', 'keys']) {
+  for (const section of ['devices', 'keys'] as const) {
     const option = get<HTMLInputElement>(section + '-option')
     const button = get(section + '-toggle')
-    option.onchange = () => {
+    option.checked = prefs[section]
+    const display = () => {
       if (section === 'devices' && !option.checked) devices.cancel()
       get(button.getAttribute('aria-controls')!).hidden = !option.checked
       pressed(button, option.checked)
     }
+    display()
+    option.onchange = () => {
+      prefs[section] = option.checked
+      display()
+      saveView()
+    }
     button.onclick = () => option.click()
   }
+
+  projects = mountProjects(session, library, source, {
+    closeMenu,
+    view: () => ({ device: devices.name, code: code.open }),
+    activate(device, open) {
+      cue = session.cue
+      transport.stop(cue)
+      get('error').hidden = true
+      rebuild(device)
+      undo.disabled = redo.disabled = true
+      code.reset(open)
+    },
+    refreshCode: code.refresh,
+    openDraft: () => code.reset(true, 'Imported draft'),
+  })
 
   const info = get<HTMLDialogElement>('info')
   function dialog(help: boolean) {
@@ -192,7 +247,7 @@ function openStudio() {
     if (!settings.contains(event.target as Node)) settings.open = false
   })
   document.addEventListener('keydown', event => {
-    if (info.open || event.altKey || event.isComposing || event.defaultPrevented) return
+    if (document.querySelector('dialog[open]') || event.altKey || event.isComposing || event.defaultPrevented) return
     if (event.target instanceof Node && get('editor').contains(event.target)) return
     const typing = event.target instanceof HTMLInputElement && event.target.type === 'number'
     if (event.metaKey || event.ctrlKey) {
@@ -214,11 +269,11 @@ function openStudio() {
     }
     if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()
-      if (!event.repeat) event.shiftKey ? transport.stop() : toggle()
+      if (!event.repeat) event.shiftKey ? rewind() : toggle()
     }
     if (event.key === 'Home' && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault()
-      transport.seek(0)
+      seek(0)
     }
   })
   function syncFrame() {
@@ -237,10 +292,8 @@ function openStudio() {
 }
 
 initIcons()
-try {
-  openStudio()
-} catch (error) {
+void openStudio().catch(error => {
   console.error(error)
-  get('error').textContent = 'Could not open Glass Prelude. Reload the page to try again.'
+  get('error').textContent = 'Could not open Studio. Reload the page to try again.'
   get('error').hidden = false
-}
+})

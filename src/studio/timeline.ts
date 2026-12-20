@@ -175,6 +175,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     const channel = mix.channels[i]
     const header = create('div', 'track')
     const lane = create('div', 'lane')
+    header.dataset.trackId = track.id
     header.style.setProperty('--tint', color)
     lane.style.setProperty('--tint', color)
     const name = button(track.name, track.name, () => select(i))
@@ -205,6 +206,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
         select(i)
         seek(index)
       })
+      clip.dataset.clipId = track.clips[index]
       if (track.events.some(e => Math.floor(e.start) === index)) clip.classList.add('filled')
       lane.append(clip)
       return clip

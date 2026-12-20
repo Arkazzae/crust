@@ -1,4 +1,4 @@
-import { bars, SourceError, type Parameter } from '../project/read.ts'
+import { bars, readProject, SourceError, type Parameter } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from '../studio/dom.ts'
 import { palette } from '../studio/timeline.ts'
@@ -7,6 +7,7 @@ import type { mountEditor } from './monaco.ts'
 interface Actions {
   enter(): Parameter | undefined
   leave(): void
+  view(): void
   download(draft?: boolean): void
 }
 
@@ -34,7 +35,8 @@ export function mountCode(session: Session, actions: Actions) {
 
   function controls() {
     const dirty = session.dirty
-    apply.disabled = revert.disabled = download.disabled = !dirty
+    apply.disabled = !dirty || !editor
+    revert.disabled = download.disabled = !dirty
     for (const jump of buttons) jump.disabled = dirty
     codeTab.classList.toggle('dirty', dirty)
     if (dirty) status('Unapplied draft. Playback uses the last applied version.', 'draft')
@@ -57,7 +59,7 @@ export function mountCode(session: Session, actions: Actions) {
   }
 
   function sync(keepView = false) {
-    const { title, source, tracks: voices } = session.project
+    const { title, tracks: voices } = session.project
     get('filename').textContent = title + '.strudel'
     get('source-count').textContent = pad(voices.length)
     buttons = voices.map((track, i) => {
@@ -67,7 +69,7 @@ export function mountCode(session: Session, actions: Actions) {
       return item
     })
     tracks.replaceChildren(...buttons)
-    editor!.sync(source, keepView)
+    editor!.sync(session.draft, keepView)
     controls()
     highlight(session.selected)
   }
@@ -79,6 +81,7 @@ export function mountCode(session: Session, actions: Actions) {
     document.body.classList.toggle('coding', code)
     pressed(codeTab, code)
     pressed(studioTab, !code)
+    actions.view()
   }
 
   function leave() {
@@ -94,7 +97,15 @@ export function mountCode(session: Session, actions: Actions) {
   }
 
   function resolve(commit: boolean) {
-    if (!session.dirty || !editor) return
+    if (!session.dirty) return
+    if (!editor) {
+      if (!commit) {
+        session.revert()
+        controls()
+        leave()
+      }
+      return
+    }
     const offset = editor.offset()
     if (commit) {
       try {
@@ -111,11 +122,12 @@ export function mountCode(session: Session, actions: Actions) {
     else if (!commit) reveal(session.selected, parameter)
   }
 
-  async function enter() {
+  async function enter(draftLabel = 'Recovered draft') {
     if (!panel.hidden) return
     parameter = actions.enter()
     get('filename').textContent = session.project.title + '.strudel'
     tab(true)
+    controls()
     if (pending) return
     if (!editor) {
       pending = true
@@ -125,7 +137,7 @@ export function mountCode(session: Session, actions: Actions) {
       try {
         const { mountEditor } = await import('./monaco.ts')
         if (panel.hidden) return
-        editor = mountEditor(get('editor'), session.project.source, {
+        editor = mountEditor(get('editor'), session.draft, {
           edit(text) {
             session.setDraft(text)
             editor?.mark()
@@ -145,7 +157,8 @@ export function mountCode(session: Session, actions: Actions) {
         })
         loading.hidden = true
       } catch {
-        loading.textContent = 'Monaco could not load. Return to Studio to keep working.'
+        loading.textContent = session.dirty ? 'Monaco could not load. Export or revert the recovered draft.'
+          : 'Monaco could not load. Return to Studio to keep working.'
         status('Your applied project is still available from the gear menu.', 'error')
         return
       } finally {
@@ -153,13 +166,30 @@ export function mountCode(session: Session, actions: Actions) {
       }
     }
     sync()
-    reveal(session.selected, parameter)
+    if (!session.dirty) return reveal(session.selected, parameter)
+    status(draftLabel + '. Playback uses the last applied version.', 'draft')
+    try {
+      readProject(session.draft)
+    } catch (error) {
+      if (error instanceof SourceError) {
+        status(`${draftLabel} · ${editor.mark(error)} · ${error.message}`, 'error')
+      }
+    }
   }
 
   studioTab.onclick = leave
-  codeTab.onclick = enter
+  codeTab.onclick = () => enter()
   apply.onclick = () => resolve(true)
   revert.onclick = () => resolve(false)
   download.onclick = () => actions.download(true)
-  return { get open() { return !panel.hidden } }
+  return {
+    get open() { return !panel.hidden },
+    reset(open: boolean, draftLabel?: string) {
+      tab(false)
+      controls()
+      get('caret').textContent = ''
+      if (open || session.dirty) void enter(draftLabel)
+    },
+    refresh() { if (editor && !panel.hidden) sync() },
+  }
 }

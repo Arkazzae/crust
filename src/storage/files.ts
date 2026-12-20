@@ -1,0 +1,43 @@
+import { bars, steps, SourceError } from '../project/read.ts'
+
+export function blankProject(title: string) {
+  const rest = '[' + Array(steps).fill('~').join(' ') + ']'
+  const notes = '<' + Array(bars).fill(rest).join(' ') + '>'
+  return `// ${title}
+setcpm(26)
+
+stack(
+  // Glass Keys
+  note("${notes}").s("triangle").lpf(3400).lpq(2.2).hpf(90)
+)
+`
+}
+
+export function download(title: string, value: string | File, draft = false) {
+  const file = typeof value === 'string' ? new Blob([value], { type: 'text/plain;charset=utf-8' }) : value
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(file)
+  const name = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'Untitled'
+  link.download = name + (draft ? '.draft.strudel' : '.strudel')
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+}
+
+export async function readFile(file: File) {
+  if (file.size > 128000) throw new Error('Choose a UTF-8 file up to 128 KB and 32,000 characters.')
+  const bytes = await file.arrayBuffer()
+  try {
+    // Preserve the BOM and line endings for byte-identical applied exports.
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+  } catch {
+    throw new Error('Choose a UTF-8 text file.')
+  }
+}
+
+export function describe(error: unknown, source?: string) {
+  if (source !== undefined && error instanceof SourceError) {
+    const lines = source.slice(0, error.start).split(/\r\n?|\n/)
+    return `Line ${lines.length}, column ${lines.at(-1)!.length + 1} · ${error.message}`
+  }
+  return error instanceof Error ? error.message : 'Could not read the file.'
+}
