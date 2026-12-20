@@ -66,7 +66,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .track.selected { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 23%, #28292b), #333438) }
 .track-name { justify-content: flex-start; font-size: 13px; font-weight: 560; height: 25px; overflow: hidden }
 .track-name span { font: 10px var(--mono); color: var(--tint) }
-.track button:not(.track-name), .rack button { box-shadow: var(--edge); background: linear-gradient(#494a4d,#353638); border-radius: 3px }
+.track button:not(.track-name) { box-shadow: var(--edge); background: linear-gradient(#494a4d,#353638); border-radius: 3px }
 .track button:not(.track-name) { height: 22px; font-size: 10px }
 .track button:hover { filter: brightness(1.25) }
 .track button:not(.track-name)[aria-pressed=true] { background: #ff985d; color: #211a16 }

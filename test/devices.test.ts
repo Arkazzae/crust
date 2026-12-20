@@ -70,6 +70,16 @@ test('a removal never moves punctuation into a comment', () => {
   assert.equal(session.project.source, text)
 })
 
+test('calls after a removed device keep their line, even below a comment', () => {
+  for (const comment of [' // wet', '']) {
+    const text = `note("c4").s("sine")\n  .room(0.5)${comment}\n  .lpf(3400).lpq(2).hpf(90).gain(0.5)\n`
+    const session = createSession(text)
+    session.setControls(0, { lpf: null, lpq: null, hpf: null })
+    assert.equal(session.project.source, `note("c4").s("sine")\n  .room(0.5)${comment}\n  .gain(0.5)\n`)
+    assert.deepEqual(Object.keys(session.project.tracks[0].controls), ['room', 'gain'])
+  }
+})
+
 test('values are written at the precision of each control', () => {
   const session = createSession(source)
   const drag = session.beginControl(keys, 'delay')

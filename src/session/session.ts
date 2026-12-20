@@ -236,10 +236,13 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   // A removed call takes its line with it when nothing else is on that line.
+  // Calls after it on the same line stay where they are, so they never join a comment above.
   function removal(source: string, span: Span, tidy: boolean): Patch {
     if (!tidy) return { ...span, text: '' }
     const line = source.lastIndexOf('\n', span.start - 1) + 1
-    if (source.slice(line, span.start).trim()) return { ...span, text: '' }
+    const next = source.indexOf('\n', span.end)
+    const rest = source.slice(span.end, next < 0 ? source.length : next)
+    if (source.slice(line, span.start).trim() || !/^\s*,?\s*$/.test(rest)) return { ...span, text: '' }
     let start = span.start
     while (start > 0 && /\s/.test(source[start - 1])) start--
     return { start, end: span.end, text: '' }
@@ -282,6 +285,22 @@ export function createSession(source: string, changed: (change: Change) => void 
     return patches.length ? applyPatches(source, patches) : undefined
   }
 
+  // The edited track must end up with exactly the expected calls and values, and nothing else may move.
+  function expected(next: Score, index: number, changes: Controls) {
+    const before = project.tracks[index].controls
+    const after = next.tracks[index]?.controls
+    if (!after || next.tracks.length !== project.tracks.length) return false
+    const want = new Map(Object.entries(before).map(([key, arg]) => [key, arg.value]))
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null) want.delete(key)
+      else want.set(key, quantize(control(key as Parameter), value))
+    }
+    const keys = Object.keys(after)
+    return keys.length === want.size && keys.every(key => want.get(key) === after[key as Parameter]!.value)
+      && next.tracks.every((track, i) => i === index || next.source.slice(track.start, track.end)
+        === project.source.slice(project.tracks[i].start, project.tracks[i].end))
+  }
+
   function setControls(index: number, changes: Controls, focus?: Parameter) {
     requireClean()
     const ids = project.tracks.map(identity)
@@ -290,14 +309,18 @@ export function createSession(source: string, changed: (change: Change) => void 
       const text = controlText(index, changes, tidy)
       if (text === undefined) return cancel()
       try {
-        next = score(text, project, ids)
-        break
+        const candidate = score(text, project, ids)
+        if (expected(candidate, index, changes)) {
+          next = candidate
+          break
+        }
       } catch (error) {
         // Joining a line can pull punctuation into a comment. Keep the plain removal then.
         if (!tidy) throw error
       }
     }
-    commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
+    if (!next) throw new Error('Studio could not make this change safely. Edit the track in Code.')
+    commit(next, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
   }
 
   function setControl(index: number, key: Parameter, value: number) {
