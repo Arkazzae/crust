@@ -1,8 +1,9 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
 import { applyPatches, barPatches, checkNotes, type Patch } from '../project/grid.ts'
-import { identity, type Identity } from '../project/identity.ts'
-import { bars, steps, synths, type Parameter, type Span } from '../project/read.ts'
+import { identity, newId, type Identity } from '../project/identity.ts'
+import { instrument } from '../project/instruments.ts'
+import { bars, skipTrivia, steps, synths, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -24,6 +25,9 @@ export type Controls = Partial<Record<Parameter, number | null>>
 export type Restored = { index: number, bar: number, kind: Edit['kind'], control?: Parameter }
 export type Change = Edit['kind'] | 'preview' | 'draft' | 'view'
 const historyLimit = 80
+const unsafe = (what = 'track'): never => {
+  throw new Error(`Studio could not make this change safely. Edit the ${what} in Code.`)
+}
 
 export function createSession(source: string, changed: (change: Change) => void = () => {}) {
   let project = score(source)
@@ -319,8 +323,8 @@ export function createSession(source: string, changed: (change: Change) => void 
         if (!tidy) throw error
       }
     }
-    if (!next) throw new Error('Studio could not make this change safely. Edit the track in Code.')
-    commit(next, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
+    if (!next) unsafe()
+    commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
   }
 
   // The sound keeps its quote style. Only the name between the quotes changes.
@@ -333,6 +337,83 @@ export function createSession(source: string, changed: (change: Change) => void 
     const next = score(applyPatches(project.source, [{ start: start + 1, end: end - 1, text: synth }]), project,
       project.tracks.map(identity))
     commit(next, index, 'control')
+  }
+
+  // A structural edit keeps every other track byte for byte, in order, with its ID and name.
+  // Only a default name such as Track 3 may follow its new position.
+  function structural(next: Score, kept: number[], added?: { name: string, synth: string, orbit: number }) {
+    if (next.tracks.length !== kept.length + (added ? 1 : 0)) return false
+    const same = kept.every((from, to) => {
+      const old = project.tracks[from]
+      const now = next.tracks[to]
+      const named = now.name === old.name || (old.name === `Track ${from + 1}` && now.name === `Track ${to + 1}`)
+      return named && now.id === old.id && next.source.slice(now.start, now.end) === project.source.slice(old.start, old.end)
+    })
+    const fresh = next.tracks.at(-1)!
+    return same && (!added || (fresh.name === added.name && fresh.synth === added.synth
+      && fresh.controls.orbit?.value === added.orbit && !!fresh.grid))
+  }
+
+  function attempt(text: string, ids: Identity[]) {
+    try {
+      return score(text, project, ids)
+    } catch {
+      return unsafe('tracks')
+    }
+  }
+
+  // A new track comes last, with eight empty bars, a unique name and a free orbit.
+  function addTrack(key: string) {
+    requireClean()
+    const kind = instrument(key)
+    const { tracks, source, root } = project
+    if (tracks.length >= 8) throw new RangeError('A project holds up to eight tracks. Remove one to add another.')
+    const names = new Set(tracks.map(t => t.name))
+    let name = kind.name
+    for (let n = 2; names.has(name); n++) name = `${kind.name} ${n}`
+    // superdough plays a track without .orbit() on orbit 1.
+    const used = new Set(tracks.map(t => t.controls.orbit?.value ?? 1))
+    const orbit = Array.from({ length: 16 }, (_, i) => i).find(i => !used.has(i))!
+    const eol = source.includes('\r\n') ? '\r\n' : '\n'
+    const last = tracks.at(-1)!
+    const lead = source.slice(source.lastIndexOf('\n', last.start - 1) + 1, last.start)
+    const indent = root.open === undefined || lead.trim() ? '  ' : lead
+    const rest = Array.from({ length: steps }, () => '~').join(' ')
+    const notes = '<' + Array.from({ length: bars }, () => `[${rest}]`).join(' ') + '>'
+    const calls = (keys: Parameter[]) => keys.map(k => `.${k}(${format(control(k), kind.controls[k]!)})`).join('')
+    const text = `// ${name}${eol}${indent}note("${notes}").s("${kind.synth}")`
+      + `${eol}${indent}  ${calls(['attack', 'decay', 'sustain', 'release'])}`
+      + `${eol}${indent}  ${calls(['gain', 'pan'])}.orbit(${orbit})`
+    // A single track becomes the first of a stack.
+    const patch = root.open === undefined
+      ? { start: root.start, end: root.end, text: `stack(${eol}${indent}${source.slice(root.start, root.end)},${eol}${eol}${indent}${text}${eol})` }
+      : { start: last.end, end: last.end, text: `,${eol}${eol}${indent}${text}` }
+    const fresh = { id: newId(), clips: Array.from({ length: bars }, newId), initial: { ...kind.controls, orbit } }
+    const next = attempt(applyPatches(source, [patch]), [...tracks.map(identity), fresh])
+    if (!structural(next, tracks.map((_, i) => i), { name, synth: kind.synth, orbit })) unsafe('tracks')
+    commit(next, tracks.length, 'code')
+  }
+
+  // A track leaves with its name comment and the comma that separates it from its neighbour.
+  function removeTrack(index: number) {
+    requireClean()
+    track(index)
+    const { tracks, source, root } = project
+    if (tracks.length === 1 || root.open === undefined) throw new RangeError('A project keeps at least one track.')
+    let span: Span = { start: tracks[index - 1]?.end, end: tracks[index].end }
+    if (index === 0) {
+      const comma = skipTrivia(source, tracks[0].end)
+      if (source[comma] !== ',') unsafe('tracks')
+      // Keep the line break after stack( and drop the blank lines after the comma.
+      const keep = /^[ \t]*\r?\n/.exec(source.slice(root.open))?.[0] ?? ''
+      const after = source.slice(comma + 1)
+      const skip = /^([ \t]*\r?\n)*/.exec(after)![0] || /^[ \t]*/.exec(after)![0]
+      span = { start: root.open + keep.length, end: comma + 1 + skip.length }
+    }
+    const kept = tracks.map((_, i) => i).filter(i => i !== index)
+    const next = attempt(applyPatches(source, [{ ...span, text: '' }]), kept.map(i => identity(tracks[i])))
+    if (!structural(next, kept)) unsafe('tracks')
+    commit(next, Math.min(index, kept.length - 1), 'code')
   }
 
   function setControl(index: number, key: Parameter, value: number) {
@@ -419,7 +500,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < bars) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, beginControl, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, addTrack, removeTrack, beginControl, setNotes, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }

@@ -87,8 +87,8 @@ function checkNotes(notes: string, literal: Span) {
   check(!stack.length && cost, literal, 'Check the notes and close all pattern brackets.')
 }
 
-// The dot of a member call follows its object after any whitespace or comments.
-function dotAfter(source: string, from: number) {
+// The next token after any whitespace or comments, such as the dot of a member call.
+export function skipTrivia(source: string, from: number) {
   let i = from
   while (i < source.length) {
     if (/\s/.test(source[i])) i++
@@ -125,7 +125,7 @@ function track(source: string, expr: Expression, name: string): Track {
       const integer = key === 'orbit' || key === 'crush'
       check(typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value)),
         arg, `.${key}() needs ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`)
-      controls[key] = { value, start: arg.start, end: arg.end, call: { start: dotAfter(source, member.object.end), end: node.end } }
+      controls[key] = { value, start: arg.start, end: arg.end, call: { start: skipTrivia(source, member.object.end), end: node.end } }
     }
     node = member.object
   }
@@ -198,5 +198,7 @@ export function readProject(source: string) {
     return track(source, part, label?.trim().slice(0, 64) || `Track ${i + 1}`)
   })
   const title = source.match(/^\uFEFF?\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
-  return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks }
+  /** The root expression, and where the arguments of stack() begin when the tracks are stacked. */
+  const outer = { start: root.start, end: root.end, open: stacked ? skipTrivia(source, root.callee.end) + 1 : undefined }
+  return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks, root: outer }
 }

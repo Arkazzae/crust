@@ -48,9 +48,11 @@ aside {
 #pattern i { height: 10px; border-radius: 1px; background: #121315; box-shadow: 0 1px #ffffff12 }
 #pattern .on { background: var(--tint) }
 .transform { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: #c7c7c5 }
-.bar-tools button { height: 30px; font-size: 12px; background: linear-gradient(#3f4043, #333437); box-shadow: var(--edge); border-radius: 3px }
+.bar-tools button, .track-tools button { height: 30px; font-size: 12px; background: linear-gradient(#3f4043, #333437); box-shadow: var(--edge); border-radius: 3px }
 .bar-tools button.wide { width: 100%; margin-top: 6px }
 #inspector-code { color: var(--soft) }
+.track-tools button { width: 100%; color: #f3a98b }
+.track-tools button:disabled { color: var(--soft) }
 
 #scrim { position: fixed; inset: var(--drawer-top, 0) 0 var(--drawer-bottom, 0); z-index: 7; background: #0a0b0cb3 }
 footer .dock { border-right: 1px solid #131416 }

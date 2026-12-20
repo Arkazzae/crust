@@ -33,10 +33,17 @@ import power from '@phosphor-icons/core/assets/regular/power.svg?raw'
 import faders from '@phosphor-icons/core/assets/regular/faders.svg?raw'
 import sidebar from '@phosphor-icons/core/assets/regular/sidebar-simple.svg?raw'
 import out from '@phosphor-icons/core/assets/regular/arrow-up-right.svg?raw'
+import sine from '@phosphor-icons/core/assets/regular/wave-sine.svg?raw'
+import record from '@phosphor-icons/core/assets/regular/vinyl-record.svg?raw'
+import waveform from '@phosphor-icons/core/assets/regular/waveform.svg?raw'
+import guitar from '@phosphor-icons/core/assets/regular/guitar.svg?raw'
+import sawtooth from '@phosphor-icons/core/assets/regular/wave-sawtooth.svg?raw'
+import search from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw'
 
 const icons = {
   add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat,
   sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll, power, out, faders, sidebar,
+  sine, record, waveform, guitar, sawtooth, search,
 }
 
 export function initIcons() {
@@ -46,7 +53,9 @@ export function initIcons() {
   }
 }
 
-export function icon(name: keyof typeof icons) {
+export type Icon = keyof typeof icons
+
+export function icon(name: Icon) {
   const element = document.createElement('i')
   element.dataset.icon = name
   element.setAttribute('aria-hidden', 'true')

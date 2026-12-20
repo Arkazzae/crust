@@ -1,7 +1,15 @@
 main { display: flex; flex-direction: column; flex: 1 0 auto }
 .toolbar, .caption { flex: none; display: flex; align-items: center }
 .toolbar { padding: 0 15px; height: 39px; background: var(--panel); border-bottom: 1px solid #111; box-shadow: var(--edge); font-size: 13px }
-.toolbar h1 { width: calc(var(--rail) - 15px); height: 100%; border-right: 1px solid #141517; display: flex; align-items: center; gap: 9px; font-weight: 580 }
+.arrange-title { flex: none; width: calc(var(--rail) - 15px); height: 100%; border-right: 1px solid #141517; display: flex; align-items: center; gap: 4px }
+.toolbar h1 { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; font-weight: 580 }
+#add-track { position: relative; margin-right: 6px }
+#add-track summary { width: 30px; height: 28px; min-height: 0; padding: 0; justify-content: center; border-radius: 4px }
+#add-track[open] summary { background: #ffffff14; color: white }
+#add-track .menu { width: 220px; z-index: 6 }
+#add-track .menu button { flex: none; width: 100%; max-width: none; height: 38px; padding: 0 10px; justify-content: flex-start }
+#add-track .menu i { color: #bcbdc0 }
+#track-limit { margin: 0; padding: 8px 10px; color: var(--soft); font-size: 12px; line-height: 1.4; white-space: normal }
 .toolbar button { width: 35px; height: 30px }
 .toolbar i { color: var(--soft) }
 #undo { margin-left: 6px }
@@ -74,6 +82,11 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .track input[type=range]::-webkit-slider-thumb { height: 13px; width: 10px; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
 .track input[type=range]::-moz-range-thumb { height: 13px; width: 10px }
 .track output { grid-column: span 2; font: 10px var(--mono); white-space: nowrap; text-align: right; color: var(--soft) }
+/* Six to eight tracks share the same height with tighter headers. */
+.crowded .track { row-gap: 0 }
+.crowded .track-name { height: 19px }
+.crowded .track input { height: 14px }
+.crowded .track button:not(.track-name) { height: 18px }
 .lane {
   min-height: 0; position: relative; isolation: isolate;
   background: repeating-linear-gradient(90deg,#ffffff0e 0 1px,transparent 1px 3.125%), #18191c;
@@ -150,7 +163,8 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 }
 @media (max-width: 540px) {
   .toolbar { height: 33px; padding: 0 9px }
-  .toolbar h1 { width: auto; border: 0; padding-right: 4px }
+  .arrange-title { width: auto; border: 0; padding-right: 4px }
+  #add-track { margin-right: 0 }
   .caption { padding: 0 7px }
   .bank b { height: clamp(32px, 4.4vh, 44px) }
   .track { padding: 0 6px; grid-template-columns: minmax(0,1fr) 17px 17px; column-gap: 2px }
