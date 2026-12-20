@@ -1,5 +1,9 @@
 <p align="center">
-  <img src="docs/assets/crust.svg" width="100%" alt="Crust">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.png">
+    <img src="docs/assets/banner-light.png" width="100%" alt="Crust">
+  </picture>
 </p>
 
 <p align="center">
