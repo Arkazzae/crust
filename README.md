@@ -9,17 +9,25 @@
 
 # Crust
 
-**A visual studio for [Strudel](https://strudel.cc/).** The goal is to let people arrange music in a browser without writing code. Under the hood, it's pure Strudel.
+**A visual studio for [Strudel](https://strudel.cc/).** Knobs on the outside, pure Strudel on the inside.
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
 **Design stage.** This repository holds the design notes and contribution checks. There is no app to install yet.
 
+## Why Crust?
+
+Someone had to put knobs on a pastry.
+
+Strudel has layers. Crust is the crispy one you get your hands on. Turn the cutoff knob in Studio, peek under the crust in Code and you'll find the number you just changed in `.lpf(1200)`. You can make music without typing a line, or learn a little Strudel by turning things and looking underneath.
+
+[How to tell if we got the recipe right](ARCHITECTURE.md#the-pastry-test)
+
 ## One project, two views
 
 In **Studio**, pick a sound, place a clip on the timeline and turn a dial while the loop plays. In **Code**, follow the selected track to its source. Both views should keep the same playback position, selection and undo history.
 
-For example, the cutoff dial edits a filter value in the Strudel source. When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
+When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 
 - [Design notes](ARCHITECTURE.md) cover the session, editor and playback boundaries.
 - [Contributing](CONTRIBUTING.md) explains how to check a change locally.

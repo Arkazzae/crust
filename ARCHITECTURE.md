@@ -6,7 +6,15 @@ This is a proposal for the first working version of Crust. Each section gives a 
 
 The Strudel program is the source of truth. Studio and Monaco edit it. Strudel evaluates patterns, schedules events and renders their sound. A device maps a few controls to standard Strudel functions. The interface must never require a private playback engine or a Crust-only function to reproduce a session.
 
-**Try it.** Export plain source, open it in a compatible Strudel REPL and compare the events over the same cycles with the same sound library.
+## The pastry test
+
+Can you peel off Crust and still play the Strudel?
+
+1. Turn a knob in Studio and export the plain source.
+2. Open it in a compatible Strudel REPL with the same sounds. Leave Crust closed.
+3. For a deterministic pattern, compare the events and effect settings over the same cycles. For a varying pattern, check that its rules survived.
+
+If the REPL needs a spoonful of our own runtime to play the file, the feature fails the test.
 
 ## Session
 
