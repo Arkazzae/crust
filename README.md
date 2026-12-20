@@ -35,7 +35,7 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 | Action | Control |
 | --- | --- |
 | Play or pause / stop and rewind | Space / Shift + Space |
-| Seek | Drag the ruler or press a step key |
+| Seek | Drag the ruler, click a clip or focus the ruler and press ← / → |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
 | Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
 | Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
@@ -53,7 +53,30 @@ While you type, playback follows the applied source. The status bar shows errors
 
 Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
 
-Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [Editing bars](docs/implementation-plan.md#5-arrange-and-edit-bars) comes next.
+Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [More devices and the mixer](docs/implementation-plan.md#6-complete-the-studio-and-publish-a-preview) come next.
+
+## Arrange and edit bars
+
+Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on the keys below the arrangement.
+
+1. Press **Play** and click **Glass Keys** in bar 4. This bar repeats bar 1 note for note.
+2. Focus the first key and press ↑. The step changes from c4 to c#4 on the next pass. Open **Piano roll** to see the same bar as notes.
+3. Open **Code**. Only the first note of the fourth group changed. The other seven bars, comments and spacing stay as they were. Undo restores the original text.
+
+![Glass Keys bar 4 with its first step raised to c#4 in the keys and piano roll](docs/assets/studio-arrange.png)
+
+| Action | Control |
+| --- | --- |
+| Choose a clip | Click it or press an arrow key on a focused clip |
+| Swap two bars / copy one over another | Drag a clip / hold Alt while dragging. Alt + arrow / Alt + Shift + arrow |
+| Copy, paste or clear a bar | Arranger buttons, Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
+| Switch a step on or off | Click a key or a piano roll cell, or press Enter |
+| Tune a step | Drag a key up or down, or press ↑ / ↓. Shift or Page Up / Page Down moves an octave |
+| Keep the playhead in view / zoom | **Follow** and the zoom buttons in the Arranger |
+
+On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
+
+Studio edits steps only in tracks written like the demo: eight groups of sixteen notes or rests. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
 
 ## Save and reopen projects
 
@@ -89,7 +112,7 @@ Strudel has layers. Crust is the crispy one you get your hands on. Turn the cuto
 
 ## One project, two views
 
-In **Studio**, pick a track, cue a clip and turn Cutoff while the loop plays. In **Code**, follow the selected track to its source. Both views share the same playback position, track selection and applied revisions. Monaco keeps a separate typing history for the current draft.
+In **Studio**, pick a track, cue a clip, change its steps and turn Cutoff while the loop plays. In **Code**, follow the selected track to its source. Both views share the same playback position, track selection and applied revisions. Monaco keeps a separate typing history for the current draft.
 
 When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 

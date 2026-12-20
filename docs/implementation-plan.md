@@ -101,6 +101,8 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 5. Arrange and edit bars
 
+[Try arranging bars](../README.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the arrangement tests](../test/browser/arrange.spec.ts).
+
 - Start with the mockup's eight-bar view, up to eight synth tracks and sixteen keys. Add clip selection, copy, move, swap, zoom, Follow and the piano roll. Offer keyboard and touch alternatives to dragging.
 - Draw dense note previews on Canvas. Keep selection, focus, step editing and labels accessible in HTML. Derive note positions and lengths from Strudel events.
 - **Check** that changing bar four leaves the other seven intact. Undo restores the original text. A rule outside the grid stays playable without being flattened into steps.

@@ -1,6 +1,6 @@
 # Design notes
 
-Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 4 adds a local project library, draft recovery and plain Strudel import to the session shared by Studio and Monaco. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 5 adds step editing, clip moves and a piano roll to the session that Studio and Monaco share with the local project library. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
@@ -48,17 +48,23 @@ A blocked editor download leaves Studio and applied export available. If just th
 
 **Try it.** Remove the closing parenthesis from `stack` while the demo plays. Apply the draft, follow the marker to the unmatched opening parenthesis, then revert. The running loop should stay in time.
 
-## Repeats
+## Bars and repeats
 
-Store the source of a repeating clip once. A change to a single occurrence must remain expressible in Strudel. The piano roll is a view of a time range. It cannot describe every rule that produced those events. Preserve unsupported expressions and show which edits need Code.
+The [grid reader](src/project/grid.ts) accepts a track whose notes form one alternation of eight groups, each with sixteen notes or rests, and no `.fast` or `.slow`. Every step maps to the offsets of one token. A step edit, a move or a copy replaces only the tokens that differ and is validated like a Cutoff change. Each bar is written out, so changing one occurrence of a repeat leaves the others alone.
 
-**Try it.** Change only the fourth repeat, then undo. Compare the original source with the result, including comments.
+A move swaps two bars and their clip IDs, so the selection stays with the music. A copy keeps the target's ID. Tuning a key by dragging previews a temporary pattern and commits one revision on release, like the dial. Escape or a cancelled pointer restores the applied sound.
+
+Any other note pattern is a rule. Studio draws its events in the arrangement and the piano roll, keeps its steps read-only and opens **Edit in Code** at its source range. The piano roll is a view of a time range. It cannot describe every rule that produced those events, so Crust never flattens a rule into steps. A change to a single occurrence must remain expressible in Strudel.
+
+**Try it.** Change only the fourth bar of Glass Keys, then undo. Compare the original source with the result, including comments. [Unit tests](test/bars.test.ts) cover the grid, moves and rules. [Browser tests](test/browser/arrange.spec.ts) cover pointer, keyboard and touch input.
 
 ## Playback
 
 The transport belongs to the session. Opening an editor or resizing the timeline should leave its clock running. Schedule sound against the audio clock. Draw playheads and meters separately, and pause visual updates when the page is hidden.
 
-Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels.
+Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels. Clips, keys and piano roll cells are buttons with a roving focus.
+
+With **Follow** on, the keys and the piano roll show the bar under the playhead, and a zoomed arrangement turns a page at a time. Clicking a clip cues playback there and keeps Follow on. Moving the focus to another bar with the arrow keys turns it off. Dragging a clip or tuning a key holds the current bar until release.
 
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 
