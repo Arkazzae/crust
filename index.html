@@ -34,6 +34,7 @@
           <label><input id="keys-option" type="checkbox" checked>Show step keys</label>
           <label><input id="devices-option" type="checkbox" checked>Show devices</label>
           <label><input id="roll-option" type="checkbox">Show piano roll</label>
+          <label><input id="mixer-option" type="checkbox">Show mixer</label>
           <button id="reset-mix">Reset monitor mix</button>
           <button id="help">Keyboard shortcuts</button>
         </div>
@@ -139,6 +140,10 @@
       </div>
       <div id="piano" role="group"></div>
     </section>
+
+    <section id="mixer" aria-label="Mixer" hidden>
+      <div id="strips"></div>
+    </section>
   </main>
 
   <main id="code" aria-label="Code" hidden>
@@ -165,6 +170,7 @@
   <footer>
     <button id="devices-toggle" aria-label="Devices" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i><span>Devices</span></button>
     <button id="roll-toggle" aria-label="Piano roll" aria-pressed="false" aria-controls="roll"><i data-icon="roll"></i><span>Piano roll</span></button>
+    <button id="mixer-toggle" aria-label="Mixer" aria-pressed="false" aria-controls="mixer"><i data-icon="faders"></i><span>Mixer</span></button>
     <button id="keys-toggle" aria-label="Keys" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i><span>Keys</span></button>
     <span id="source-language"><i data-icon="code"></i>Strudel</span>
     <div id="diagnostic" role="status" aria-live="polite"></div>

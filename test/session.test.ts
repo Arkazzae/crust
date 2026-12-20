@@ -87,11 +87,9 @@ test('invalid edits leave the running project intact and monitoring stays local'
   assert.equal(session.project, initial)
   assert.equal(session.canUndo, false)
   mix.channels[keys].muted = true
-  mix.channels[keys].gain = 0.1
   session.setControl(keys, 'lpf', 1200)
   assert.equal(session.project.source, source.replace('.lpf(3400)', '.lpf(1200)'))
   session.undo()
   assert.equal(session.project.source, source)
   assert.equal(mix.audible(keys), false)
-  assert.equal(mix.channels[keys].gain, 0.1)
 })

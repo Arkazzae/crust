@@ -70,7 +70,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .track button:not(.track-name) { height: 22px; font-size: 10px }
 .track button:hover { filter: brightness(1.25) }
 .track button:not(.track-name)[aria-pressed=true] { background: #ff985d; color: #211a16 }
-.track input { height: 20px; background: linear-gradient(to right, var(--tint) 0 var(--gain), #101113 var(--gain)) center / 100% 3px no-repeat }
+.track input { height: 20px; background: linear-gradient(to right, var(--tint) 0 var(--fill), #101113 var(--fill)) center / 100% 3px no-repeat }
 .track input[type=range]::-webkit-slider-thumb { height: 13px; width: 10px; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
 .track input[type=range]::-moz-range-thumb { height: 13px; width: 10px }
 .track output { grid-column: span 2; font: 10px var(--mono); white-space: nowrap; text-align: right; color: var(--soft) }

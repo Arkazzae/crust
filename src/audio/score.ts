@@ -71,37 +71,27 @@ export function score(source: string, previous?: Score, ids?: Identity[]): Score
   return { ...project, tracks }
 }
 
-const level = (track: Track) => track.controls.gain?.value ?? 1
-
+// Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.
 export function monitorMix(project: Score) {
-  const defaults = () => project.tracks.map(track => ({
-    gain: level(track), muted: false, solo: false,
-  }))
+  const defaults = () => project.tracks.map(() => ({ muted: false, solo: false }))
   const channels = defaults()
   function reset() {
-    // Mounted faders keep references to their channels.
+    // Mounted buttons keep references to their channels.
     defaults().forEach((value, i) => Object.assign(channels[i], value))
   }
   function update(next: Score) {
     const previous = project
     project = next
-    const values = defaults().map((channel, index) => {
-      const old = previous.tracks.findIndex(track => track.id === next.tracks[index].id)
-      const current = channels[old]
-      if (!current) return channel
-      // A fader left at its default follows a gain change in Code.
-      if (current.gain === level(previous.tracks[old])) current.gain = channel.gain
-      return current
+    const values = next.tracks.map(track => {
+      const old = previous.tracks.findIndex(item => item.id === track.id)
+      return channels[old] ?? { muted: false, solo: false }
     })
     channels.splice(0, channels.length, ...values)
   }
   const audible = (index: number) => !channels[index].muted &&
     (channels[index].solo || !channels.some(channel => channel.solo))
   function pattern(tracks = project.tracks) {
-    return stack(...tracks.map((track, i) => {
-      const gain = audible(i) ? channels[i].gain : 0
-      return gain === level(track) ? track.pattern : track.pattern.gain(gain)
-    }))
+    return stack(...tracks.map((track, i) => audible(i) ? track.pattern : track.pattern.gain(0)))
   }
   return { channels, audible, pattern, reset, update }
 }

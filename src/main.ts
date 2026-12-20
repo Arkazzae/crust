@@ -9,6 +9,7 @@ import { createOutput } from './audio/output.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
+import { mountMixer } from './studio/mixer.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -43,10 +44,18 @@ async function openStudio() {
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
   const devices = mountDevices(session, 'Prism', { pick: saveView, code: range => code.edit(range), report: warn })
+  // The timeline reports mute and solo before the mixer below exists.
+  let mixer: ReturnType<typeof mountMixer> | undefined
   const timeline = mountTimeline(session, mix, {
     seek, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
     playing: () => transport.state === 'playing',
     code: range => code.edit(range),
+    mixed: () => mixer?.render(),
+  })
+  mixer = mountMixer(session, mix, {
+    select: index => timeline.select(index),
+    changed: () => timeline.updateMix(),
+    report: warn,
   })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
@@ -99,10 +108,14 @@ async function openStudio() {
     audio.setTempo(session.project.cps)
     devices.resetSelection(device)
     timeline.rebuild()
+    mixer?.rebuild()
   }
 
   function syncEdit(change: Change) {
-    if (change === 'view') return saveView()
+    if (change === 'view') {
+      mixer?.render()
+      return saveView()
+    }
     if (change === 'code') {
       if (cue !== session.cue && transport.state === 'idle') transport.seek(session.cue)
       cue = session.cue
@@ -110,6 +123,8 @@ async function openStudio() {
     } else if (change !== 'draft') {
       audio.refresh()
       devices.refresh()
+      timeline.paintMix()
+      mixer?.render()
       if (change === 'notes') timeline.refresh()
     }
     undo.disabled = !session.canUndo
@@ -222,24 +237,29 @@ async function openStudio() {
     timeline.reset()
     closeMenu()
   }
-  // Devices and the piano roll share the lower panel. The step keys sit above either.
-  const sections = ['devices', 'roll', 'keys'] as const
+  // Devices, the piano roll and the mixer share the lower panel. The step keys sit above any of them.
+  const lower = ['devices', 'roll', 'mixer'] as const
+  const sections = [...lower, 'keys'] as const
   const displays = sections.map(section => {
     const option = get<HTMLInputElement>(section + '-option')
     const button = get(section + '-toggle')
     option.checked = prefs[section]
     const display = () => {
       if (section === 'devices' && !option.checked) devices.cancel()
+      if (section === 'mixer' && !option.checked) mixer?.cancel()
       if (section === 'keys' && !option.checked) timeline.cancel()
       get(button.getAttribute('aria-controls')!).hidden = !option.checked
       pressed(button, option.checked)
       if (section === 'roll' && option.checked) timeline.openRoll()
+      if (section === 'mixer' && option.checked) mixer?.render()
     }
     option.onchange = () => {
-      const other = section === 'devices' ? 'roll' : section === 'roll' ? 'devices' : undefined
-      if (other && option.checked && prefs[other]) {
-        prefs[other] = get<HTMLInputElement>(other + '-option').checked = false
-        displays[sections.indexOf(other)]()
+      if (option.checked && section !== 'keys') {
+        for (const other of lower) {
+          if (other === section || !prefs[other]) continue
+          prefs[other] = get<HTMLInputElement>(other + '-option').checked = false
+          displays[sections.indexOf(other)]()
+        }
       }
       prefs[section] = option.checked
       display()
@@ -248,7 +268,9 @@ async function openStudio() {
     button.onclick = () => option.click()
     return display
   })
-  if (prefs.devices && prefs.roll) prefs.roll = get<HTMLInputElement>('roll-option').checked = false
+  // Older preferences could leave two lower panels on. Keep the first.
+  const shown = lower.filter(section => prefs[section])
+  for (const section of shown.slice(1)) prefs[section] = get<HTMLInputElement>(section + '-option').checked = false
   displays.forEach(display => display())
 
   projects = mountProjects(session, library, source, {

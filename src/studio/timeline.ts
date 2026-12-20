@@ -5,6 +5,7 @@ import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { mountKeys, type BarEditor } from './keys.ts'
 import { mountRoll } from './roll.ts'
+import { bindFader } from './fader.ts'
 
 export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb', '#e88faf', '#b9ce7a', '#71ccd7']
 const zooms = [1, 2, 4]
@@ -134,6 +135,8 @@ interface Actions {
   playing(): boolean
   code(range: Span): void
   report(error: unknown): void
+  /** Mute or solo changed here, so other views can show it. */
+  mixed?(): void
 }
 
 type Row = ReturnType<typeof row>
@@ -155,7 +158,8 @@ function row(track: Voice, i: number) {
   const solo = button('S', 'Solo ' + track.name, () => {})
   const slider = create('input')
   slider.type = 'range'
-  slider.setAttribute('aria-label', track.name + ' monitor level')
+  slider.setAttribute('aria-label', track.name + ' volume')
+  slider.title = 'Volume, saved in the Strudel source'
   const level = create('output')
   header.append(name, mute, solo, slider, level)
   const canvas = create('canvas')
@@ -171,7 +175,10 @@ function row(track: Voice, i: number) {
     lane.append(clip)
     return clip
   })
-  return { id: track.id, voice: track, color, name, header, lane, canvas, clips, mute, solo, slider, level }
+  return {
+    id: track.id, voice: track, color, name, header, lane, canvas, clips, mute, solo, slider, level,
+    fader: undefined as ReturnType<typeof bindFader> | undefined,
+  }
 }
 
 export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMix>, actions: Actions) {
@@ -339,10 +346,9 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       mix.channels[i].solo = !mix.channels[i].solo
       updateMix()
     }
-    item.slider.oninput = () => {
-      mix.channels[i].gain = item.slider.valueAsNumber / 100
-      updateMix()
-    }
+    item.fader = bindFader(item.slider, {
+      session, index: i, key: 'gain', fallback: 1, output: item.level, report: actions.report,
+    })
     item.clips.forEach((clip, bar) => {
       const here = { track: i, bar }
       clip.onclick = () => {
@@ -446,18 +452,21 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     else showBar()
   }
 
-  function updateMix() {
+  // Mute and solo change what this tab plays. The volume faders show the source gain.
+  function paintMix() {
     rows.forEach((item, i) => {
-      const { gain, muted, solo } = mix.channels[i]
-      item.slider.max = (session.project.tracks[i].controls.gain?.value ?? 1) > 1 || gain > 1 ? '150' : '100'
-      item.slider.valueAsNumber = Math.round(gain * 100)
-      item.slider.style.setProperty('--gain', item.slider.valueAsNumber / Number(item.slider.max) * 100 + '%')
-      item.level.textContent = gain ? (20 * Math.log10(gain)).toFixed(1) + ' dB' : '−∞ dB'
+      const { muted, solo } = mix.channels[i]
+      item.fader?.paint()
       item.lane.classList.toggle('quiet', !mix.audible(i))
       pressed(item.mute, muted)
       pressed(item.solo, solo)
     })
+  }
+
+  function updateMix() {
+    paintMix()
     actions.refresh()
+    actions.mixed?.()
   }
 
   function copy() {
@@ -525,7 +534,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   rebuild()
 
   return {
-    select, rebuild, refresh, copy, paste,
+    select, rebuild, refresh, copy, paste, paintMix, updateMix,
     openRoll: () => roll.open(),
     // Undo and redo show the changed track. A note edit also holds its bar while playing.
     restored(index: number, kind: Restored['kind'], control?: Parameter) {

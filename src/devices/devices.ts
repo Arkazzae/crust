@@ -18,8 +18,9 @@ export interface Device {
 }
 
 function device(id: DeviceId, name: string, kind: string, color: string, mark: string,
-  keys: Parameter[], owns: Parameter[], presets: Record<string, number[]>): Device {
-  const controls = keys.map(control)
+  keys: Parameter[], owns: Parameter[], presets: Record<string, number[]>,
+  labels: Partial<Record<Parameter, string>> = {}): Device {
+  const controls = keys.map(key => ({ ...control(key), label: labels[key] ?? control(key).label }))
   for (const values of Object.values(presets)) {
     if (values.length !== controls.length) throw new Error(`Check the ${name} presets.`)
   }
@@ -58,11 +59,12 @@ export const devices: Device[] = [
       'Slow drift': [2, 0.13, 0.43],
       'Glass bell': [5, 0.2, 0.87],
       'Slow tide': [0.55, 0.7, 0.5],
-    }),
+    }, { release: 'Tail' }),
 ]
 
+/** The device a control switches on. Shared controls such as release belong to no device. */
 export function deviceOf(key: Parameter) {
-  return devices.find(item => item.owns.includes(key)) ?? devices.find(item => item.controls.some(c => c.key === key))
+  return devices.find(item => item.owns.includes(key))
 }
 
 export function isOn(item: Device, controls: Partial<Record<Parameter, unknown>>) {

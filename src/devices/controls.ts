@@ -1,6 +1,6 @@
 import { ranges, type Parameter } from '../project/read.ts'
 
-export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st'
+export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan'
 
 /** One Strudel control as Studio edits it. The reader may accept a wider range. */
 export interface Control {
@@ -26,7 +26,13 @@ const table: Control[] = [
   { key: 'postgain', label: 'Level', min: 0, max: 1.3, digits: 2, scale: 'linear', unit: 'percent' },
   { key: 'vib', label: 'Rate', min: 0, max: 12, digits: 2, scale: 'linear', unit: 'hz' },
   { key: 'vibmod', label: 'Depth', min: 0, max: 0.8, digits: 2, scale: 'linear', unit: 'st' },
-  { key: 'release', label: 'Tail', min: 0.03, max: 1.45, digits: 2, scale: 'linear', unit: 'ms' },
+  { key: 'gain', label: 'Volume', min: 0, max: 1.5, digits: 2, scale: 'linear', unit: 'db' },
+  { key: 'pan', label: 'Pan', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'pan' },
+  // Envelope times read best on a log scale. Orbit shows release as its Tail.
+  { key: 'attack', label: 'Attack', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'decay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'sustain', label: 'Sustain', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'release', label: 'Release', min: 0.001, max: 3, digits: 3, scale: 'log', unit: 'ms' },
 ]
 
 for (const control of table) {
@@ -77,7 +83,9 @@ export function validate(item: Control, value: number) {
 export function reading(item: Control, value: number) {
   switch (item.unit) {
     case 'hz': return value + ' Hz'
-    case 'ms': return Math.round(value * 1000) + ' ms'
+    case 'ms': return value >= 1 ? Number(value.toFixed(2)) + ' s' : Math.round(value * 1000) + ' ms'
+    case 'db': return value > 0 ? (20 * Math.log10(value)).toFixed(1) + ' dB' : '−∞ dB'
+    case 'pan': return value === 0.5 ? 'C' : Math.round(Math.abs(value - 0.5) * 200) + (value > 0.5 ? ' R' : ' L')
     case 'q': return value + ' Q'
     case 'bit': return value + ' bit'
     case 'st': return value + ' st'
