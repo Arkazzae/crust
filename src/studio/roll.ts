@@ -28,7 +28,7 @@ export function mountRoll(editor: BarEditor) {
   // One cell is in the tab order. Arrow keys move through the rest.
   let cursor = { row: 0, step: 0 }
 
-  const index = () => session.project.tracks.indexOf(track!)
+  const index = () => session.selected
   const visible = () => !root.hidden
   const events = () => track!.events.filter(event => event.start >= bar && event.start < bar + 1)
 

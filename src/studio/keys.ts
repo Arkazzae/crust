@@ -31,7 +31,7 @@ export function mountKeys(editor: BarEditor) {
   type Gesture = { id: number, y: number, step: number, pitch: number, edit?: ReturnType<Session['beginNotes']> }
   let gesture: Gesture | undefined
 
-  const index = () => session.project.tracks.indexOf(track!)
+  const index = () => session.selected
   const memory = (step: number) => `${track!.id}:${track!.clips[bar]}:${step}`
 
   // The pitch a rest takes when it is switched on or tuned.
