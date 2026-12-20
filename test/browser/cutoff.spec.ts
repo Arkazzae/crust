@@ -104,26 +104,35 @@ test('history follows edits across tracks without moving playback or resetting m
 })
 
 test.describe('touch', () => {
-  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } })
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
   test('a touch drag commits once and a cancelled gesture leaves no change', async ({ page }) => {
     const box = (await dial(page).boundingBox())!
     const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const client = await page.context().newCDPSession(page)
+    const undo = page.getByRole('button', { name: 'Undo' })
     for (const type of ['touchCancel', 'touchEnd'] as const) {
       await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [finger] })
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchMove', touchPoints: [{ ...finger, y: finger.y - 35 }],
-      })
-      await expect(input(page)).not.toHaveValue('3400')
+      // Chromium can coalesce moves. Wait for each preview before lifting the finger.
+      for (const [distance, hz] of [[12, '4914'], [24, '7104'], [35, '9957']] as const) {
+        await client.send('Input.dispatchTouchEvent', {
+          type: 'touchMove', touchPoints: [{ ...finger, y: finger.y - distance }],
+        })
+        await expect(input(page)).toHaveValue(hz)
+        await expect(undo).toBeDisabled()
+      }
       await client.send('Input.dispatchTouchEvent', { type, touchPoints: [] })
       if (type === 'touchCancel') {
         await expect(input(page)).toHaveValue('3400')
-        await expect(page.locator('#undo')).toBeDisabled()
+        await expect(undo).toBeDisabled()
+      } else {
+        await expect(undo).toBeEnabled()
+        await expect(input(page)).toHaveValue('9957')
       }
     }
-    await page.locator('#undo').tap()
+    await undo.tap()
+    await expect(undo).toBeDisabled()
+    await expect(page.getByRole('button', { name: 'Redo' })).toBeEnabled()
     await expect(input(page)).toHaveValue('3400')
-    await expect(page.locator('#undo')).toBeDisabled()
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 })
