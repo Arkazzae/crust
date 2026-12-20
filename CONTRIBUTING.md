@@ -33,4 +33,6 @@ Open a pull request against `main`. Describe the change and how you checked it. 
 
 The `commits` check validates incoming commits and the PR title, including title edits. Squash merges use the PR title and description. Rebase to retain individual commits.
 
+For changes to instruments, effects or exports, run [the pastry test](ARCHITECTURE.md#the-pastry-test) and mention the result in your PR.
+
 Describe the origin and license of any new dependency, preset or sample. Keep local sessions, credentials, recordings and build artifacts out of Git.
