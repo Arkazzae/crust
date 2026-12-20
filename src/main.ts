@@ -98,8 +98,8 @@ async function openStudio() {
 
   function history(forward: boolean) {
     devices.cancel()
-    const index = forward ? session.redo() : session.undo()
-    if (index !== undefined) timeline.select(index, true)
+    const restored = forward ? session.redo() : session.undo()
+    if (restored) timeline.select(restored.index, restored.kind !== 'notes')
   }
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
