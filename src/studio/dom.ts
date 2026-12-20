@@ -30,11 +30,12 @@ import minus from '@phosphor-icons/core/assets/regular/minus.svg?raw'
 import plus from '@phosphor-icons/core/assets/regular/plus.svg?raw'
 import roll from '@phosphor-icons/core/assets/regular/chart-bar-horizontal.svg?raw'
 import power from '@phosphor-icons/core/assets/regular/power.svg?raw'
+import faders from '@phosphor-icons/core/assets/regular/faders.svg?raw'
 import out from '@phosphor-icons/core/assets/regular/arrow-up-right.svg?raw'
 
 const icons = {
   add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat,
-  sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll, power, out,
+  sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll, power, out, faders,
 }
 
 export function initIcons() {

@@ -73,7 +73,6 @@ test('keys, direct entry and export preserve every other character of Strudel', 
   await input(page).press('Enter')
   await expect(dial(page)).toHaveAttribute('aria-valuetext', '1200 Hz')
   await page.getByRole('button', { name: 'Solo Glass Keys' }).click()
-  await page.getByRole('slider', { name: 'Glass Keys monitor level' }).press('Home')
   expect(await download(page)).toBe(original.replace('.lpf(3400)', '.lpf(1200)'))
   await page.keyboard.press('ControlOrMeta+z')
   await expect(input(page)).toHaveValue('16000')

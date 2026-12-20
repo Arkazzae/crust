@@ -108,3 +108,43 @@ test('undo shows the device that changed', async ({ page }) => {
   await expect(page.locator('#device')).toHaveText('Rust')
   await check()
 })
+
+test('volume and pan are source edits while mute and solo stay local', async ({ page }) => {
+  const check = await open(page)
+  // The header fader and the mixer edit the same .gain() call.
+  const header = page.locator('.track').filter({ hasText: 'Sub Bass' }).getByRole('slider', { name: 'Sub Bass volume' })
+  await header.press('ArrowDown')
+  await expect(header).toHaveAttribute('aria-valuetext', '-2.7 dB')
+  expect(await download(page)).toBe(demo.replace('.gain(0.77)', '.gain(0.73)'))
+  await page.locator('#mixer-toggle').click()
+  await expect(page.locator('#devices')).toBeHidden()
+  const strip = page.locator('.strip').filter({ hasText: 'Sub Bass' })
+  await expect(strip.getByRole('slider', { name: 'Sub Bass volume' })).toHaveAttribute('aria-valuetext', '-2.7 dB')
+  const pan = strip.getByRole('slider', { name: 'Sub Bass pan' })
+  await expect(pan).toHaveAttribute('aria-valuetext', 'C')
+  await pan.press('Shift+ArrowLeft')
+  await expect(pan).toHaveAttribute('aria-valuetext', '2 L')
+  expect(await download(page)).toBe(demo.replace('.gain(0.77).pan(0.5)', '.gain(0.73).pan(0.49)'))
+
+  // A drag auditions and writes one revision on release.
+  const box = (await strip.getByRole('slider', { name: 'Sub Bass volume' }).boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.up()
+  const dragged = await download(page)
+  expect(dragged).not.toBe(demo.replace('.gain(0.77).pan(0.5)', '.gain(0.73).pan(0.49)'))
+  await page.locator('#undo').click()
+  expect(await download(page)).toBe(demo.replace('.gain(0.77).pan(0.5)', '.gain(0.73).pan(0.49)'))
+
+  // Mute in the mixer shows in the arrangement and never reaches the file.
+  await strip.getByRole('button', { name: 'Mute Sub Bass' }).click()
+  await expect(page.locator('.track').filter({ hasText: 'Sub Bass' }).getByRole('button', { name: 'Mute Sub Bass' }))
+    .toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.lane.quiet')).toHaveCount(1)
+  await page.locator('#undo').click()
+  await page.locator('#undo').click()
+  expect(await download(page)).toBe(demo)
+  await expect(strip.getByRole('button', { name: 'Mute Sub Bass' })).toHaveAttribute('aria-pressed', 'true')
+  await check()
+})

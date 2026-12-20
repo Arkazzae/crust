@@ -108,7 +108,7 @@ test('tempo and gain edits preserve local monitoring and reject stale gestures',
   const session = createSession(source)
   const mix = monitorMix(session.project)
   mix.channels[0].muted = true
-  mix.channels[2].gain = 0.2
+  mix.channels[2].solo = true
   const drag = session.beginControl(2, 'lpf')
   drag.move(2000)
   const next = at(1200).replace('setcpm(26)', 'setcpm(28)').replace('.gain(0.77)', '.gain(0.67)')
@@ -119,8 +119,8 @@ test('tempo and gain edits preserve local monitoring and reject stale gestures',
   assert.equal(session.project.source, next)
   assert.equal(session.project.bpm, 112)
   assert.equal(mix.audible(0), false)
-  assert.equal(mix.channels[1].gain, 0.67)
-  assert.equal(mix.channels[2].gain, 0.2)
+  assert.equal(mix.channels[2].solo, true)
+  assert.equal(session.project.tracks[1].controls.gain?.value, 0.67)
   mix.update(score('note("~").s("sine")'))
   assert.equal(mix.channels.length, 1)
   mix.reset()

@@ -90,7 +90,9 @@ test('values are written at the precision of each control', () => {
   assert.equal(format(control('lpf'), fromFraction(control('lpf'), 0.5)), '1600')
   assert.throws(() => session.setControl(keys, 'crush', 12.5), RangeError)
   assert.throws(() => session.setControl(keys, 'room', 0.96), RangeError)
-  assert.throws(() => session.setControl(keys, 'gain', 0.5), RangeError)
+  assert.throws(() => session.setControl(keys, 'fast', 2), RangeError)
+  session.setControl(keys, 'gain', 0.5)
+  assert.match(session.project.source, /\.gain\(0\.5\)\.pan\(0\.5\)\.orbit\(2\)/)
 })
 
 test('an imported value outside a dial survives edits to other controls', () => {
