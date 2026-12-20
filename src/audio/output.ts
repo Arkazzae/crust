@@ -1,0 +1,101 @@
+import { Cyclist, type Pattern } from '@strudel/core'
+import {
+  getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds,
+  resetGlobalEffects, webaudioOutput,
+} from '@strudel/webaudio'
+import type { Engine } from './transport.ts'
+
+const interval = 0.04
+const latency = 0.05
+
+export function createOutput(cps: number, mix: () => Pattern, report: (error: unknown) => void) {
+  let context: AudioContext
+  let clock: Cyclist | undefined
+  let ready: Promise<void> | undefined
+  let origin = 0
+  let end = Infinity
+  let volume = 0.72
+  let output: GainNode | undefined
+  let analysers: AnalyserNode[] = []
+  const samples = new Float32Array(512)
+
+  function setVolume(value: number) {
+    volume = value
+    output?.gain.setTargetAtTime(value, context.currentTime, 0.01)
+  }
+
+  function connect() {
+    output = getSuperdoughAudioController().output.destinationGain
+    output.gain.value = volume
+    const splitter = context.createChannelSplitter(2)
+    output.connect(splitter)
+    analysers = [0, 1].map(channel => {
+      const meter = context.createAnalyser()
+      meter.fftSize = samples.length
+      splitter.connect(meter, channel)
+      return meter
+    })
+  }
+
+  function level(channel: number) {
+    const meter = analysers[channel]
+    if (!meter) return 0
+    meter.getFloatTimeDomainData(samples)
+    let peak = 0
+    for (const sample of samples) peak = Math.max(peak, Math.abs(sample))
+    return Math.max(0, Math.min(1, 1 + Math.log10(peak) / 3))
+  }
+
+  async function initialize() {
+    await initAudio({ maxPolyphony: 48 })
+    registerSynthSounds()
+    clock = new Cyclist({
+      interval, latency,
+      getTime: () => context.currentTime,
+      onSchedule(event, time, speed) {
+        if (origin + Number(event.whole.begin) < end) {
+          void webaudioOutput(event, time, speed).catch(report)
+        }
+      },
+      onError: report,
+    })
+    clock.setCps(cps)
+    connect()
+  }
+
+  function refresh() {
+    if (clock) void clock.setPattern(mix().early(origin)).catch(report)
+  }
+
+  const engine: Engine = {
+    async prepare() {
+      // Called directly from a Play gesture. A rejected unlock can be retried.
+      context = getAudioContext()
+      const unlocked = context.resume()
+      ready ??= initialize().catch(error => {
+        ready = undefined
+        throw error
+      })
+      await Promise.all([unlocked, ready])
+    },
+    start(at) {
+      if (!clock) throw new Error('Audio is unavailable')
+      origin = at
+      refresh()
+      void clock.start().catch(report)
+    },
+    stop() {
+      clock?.stop()
+      // SuperDough replaces the destination when it clears outstanding tails.
+      resetGlobalEffects()
+      connect()
+    },
+    position() {
+      // Cyclist.now() reports the previous scheduling window. Align it with audible time.
+      return origin + Math.max(0, (clock?.now() ?? 0) + (interval - latency) * cps)
+    },
+    setEnd(cycle) { end = cycle },
+  }
+
+  return { engine, refresh, setVolume, level }
+}

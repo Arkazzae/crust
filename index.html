@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#28292b">
+  <title>Glass Prelude · Crust Studio</title>
+  <link rel="icon" href="/docs/assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/styles/studio.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <button id="about" aria-label="About Crust" title="About Crust">
+        <img src="/docs/assets/wordmark.svg" alt="Crust">
+      </button>
+      <details id="settings">
+        <summary title="Project settings" aria-label="Project settings">
+          <i data-icon="gear"></i><span id="title">Glass Prelude</span><i data-icon="down"></i>
+        </summary>
+        <div class="menu">
+          <strong>Display</strong>
+          <label><input id="elapsed" type="checkbox">Show elapsed time</label>
+          <label><input id="keys-option" type="checkbox" checked>Show step keys</label>
+          <label><input id="devices-option" type="checkbox" checked>Show device preview</label>
+          <button id="reset-mix">Reset monitor mix</button>
+          <button id="help">Keyboard shortcuts</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="transport" role="group" aria-label="Transport">
+      <div class="switches">
+        <button id="play" aria-label="Play" title="Play (Space)" disabled>
+          <i data-icon="play"></i><i data-icon="pause"></i>
+        </button>
+        <button id="stop" aria-label="Stop" title="Stop and rewind" disabled><i data-icon="stop"></i></button>
+        <button id="loop" aria-label="Loop" title="Loop eight bars" aria-pressed="true"><i data-icon="repeat"></i></button>
+      </div>
+      <div class="lcd">
+        <button id="position" title="Show elapsed time" aria-label="Show elapsed time">01.1.1</button>
+        <span><span id="bpm">104</span> <small>BPM</small></span>
+      </div>
+    </div>
+
+    <div class="output">
+      <button id="mute" aria-label="Mute master" aria-pressed="false" title="Mute master">
+        <i data-icon="sound"></i><i data-icon="muted"></i>
+      </button>
+      <div class="master">
+        <div class="meter" aria-hidden="true"><i></i><i></i></div>
+        <input type="range" min="0" max="100" value="72" id="volume" aria-label="Master volume">
+      </div>
+    </div>
+    <div class="view"><i data-icon="rows"></i>Studio</div>
+  </header>
+
+  <main>
+    <div class="toolbar">
+      <h1><i data-icon="rows"></i>Arranger</h1>
+      <button id="previous" title="Previous bar" aria-label="Previous bar"><i data-icon="left"></i></button>
+      <button id="next" title="Next bar" aria-label="Next bar"><i data-icon="right"></i></button>
+      <span class="spacer"></span>
+      <span id="length"></span>
+    </div>
+    <div id="arrangement">
+      <div class="caption"><span>Tracks <span id="count"></span></span><span>4 / 4</span></div>
+      <div id="ruler">
+        <div id="marks" aria-hidden="true"></div>
+        <input id="seek" type="range" min="0" max="127" value="0" aria-label="Seek by step" title="Drag to seek">
+      </div>
+      <div id="cursor" aria-hidden="true"></div>
+    </div>
+
+    <section id="keyboard" aria-label="Step keys">
+      <div class="selection">
+        <h2><span id="number"></span><span id="name"></span></h2>
+        <span id="bar"></span>
+      </div>
+      <div id="steps"></div>
+    </section>
+
+    <section id="devices" aria-label="Device preview">
+      <div class="rack">
+        <h2>Devices</h2>
+        <div id="choices"></div>
+      </div>
+      <div class="scope">
+        <h3 id="device"></h3><span>Preview</span>
+        <canvas aria-hidden="true"></canvas>
+        <code id="expression"></code>
+      </div>
+      <dl id="readings"></dl>
+    </section>
+  </main>
+
+  <footer>
+    <button id="devices-toggle" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i>Devices</button>
+    <button id="keys-toggle" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i>Keys</button>
+    <span class="spacer"></span>
+    <span class="hint">Space to play or pause · Drag the ruler to seek</span>
+    <span class="spacer"></span>
+    <button id="credits">Strudel <span>· AGPLv3+</span></button>
+    <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
+  </footer>
+
+  <dialog id="info" aria-labelledby="info-title">
+    <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
+    <div id="about-content">
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. This playback preview opens Glass Prelude. Choose a track to inspect its keys and effects. Click a clip or key to cue playback.</p>
+      <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
+      <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
+      <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
+    </div>
+    <dl id="shortcut-list">
+      <dt>Play or pause</dt><dd>Space</dd>
+      <dt>Stop and rewind</dt><dd>Shift + Space</dd>
+      <dt>Jump to start</dt><dd>Home</dd>
+      <dt>Move one step on the ruler</dt><dd>← / →</dd>
+      <dt>Choose a step key</dt><dd>← / →</dd>
+      <dt>Activate focused control</dt><dd>Enter</dd>
+      <dt>Close menu or cancel seek</dt><dd>Esc</dd>
+    </dl>
+  </dialog>
+  <div id="error" role="alert" hidden></div>
+  <noscript>Enable JavaScript to play Glass Prelude.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,51 @@
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { strToU8, zipSync } from 'fflate'
+
+// Ship source alongside the static site without adding it to the startup download.
+// Only these paths are part of the build. Never archive a working directory wholesale.
+const archive: Record<string, Uint8Array> = {}
+function add(file: string, name = file) {
+  archive[name] = readFileSync(file)
+}
+
+for (const path of ['index.html', 'package.json', 'package-lock.json', 'tsconfig.json',
+  'vite.config.ts', 'playwright.config.ts', 'scripts/source.ts', 'docs/assets/mark.svg',
+  'docs/assets/wordmark.svg', 'LICENSE']) add(path)
+
+for (const dir of ['src', 'test']) {
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || !/\.(ts|css|strudel)$/.test(entry.name)) continue
+    const path = entry.parentPath.replaceAll('\\', '/') + '/' + entry.name
+    add(path)
+  }
+}
+
+const engines = ['@strudel/core', '@strudel/pattern', '@strudel/mini', '@strudel/draw',
+  '@strudel/webaudio', 'superdough']
+for (const name of engines) {
+  const dir = 'node_modules/' + name
+  for (const file of readdirSync(dir)) {
+    if (/\.(m?js|pegjs|json)$/.test(file)) add(dir + '/' + file, 'upstream/' + name + '/' + file)
+  }
+}
+
+for (const name of [...engines, '@phosphor-icons/core', '@fontsource-variable/archivo',
+  '@fontsource/ibm-plex-mono', 'acorn', 'fraction.js', 'nanostores']) {
+  add('node_modules/' + name + '/LICENSE', 'upstream/' + name + '/LICENSE')
+}
+archive['README.md'] = strToU8(`# Crust Studio
+
+Use Node.js 24 or newer. Run npm ci, npm test and npm run build in this
+directory. Serve dist/ over HTTP with npm run preview or run npm run dev.
+
+Crust © 2026 Arkazzae. Original files use the MIT license in LICENSE.
+The combined build with Strudel and SuperDough is provided under
+AGPL-3.0-or-later, without warranty. See upstream/@strudel/core/LICENSE.
+The pinned engine sources and runtime license notices are in upstream/.
+https://codeberg.org/uzu/strudel
+
+Glass Prelude adapts bars 1–8 of J. S. Bach's Prelude in C major, BWV 846,
+from the public-domain Bach-Gesellschaft edition, volume XIV, edited by
+Franz Kroll in 1866. https://imslp.org/wiki/Special:ReverseLookup/2206
+`)
+writeFileSync('dist/crust-source.zip', zipSync(archive))

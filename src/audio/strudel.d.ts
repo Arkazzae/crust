@@ -1,0 +1,41 @@
+// The pinned Strudel packages ship JavaScript. Describe the subset used here.
+declare module '@strudel/core' {
+  export interface Hap {
+    whole: { begin: number }
+    duration: number
+    hasOnset(): boolean
+    value: { note: string, s: string, cutoff?: number, orbit: number }
+  }
+  export type Pattern = {
+    queryArc(start: number, end: number): Hap[]
+    early(offset: number): Pattern
+    s(synth: string): Pattern
+  } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
+  export function note(pattern: Pattern): Pattern
+  export function stack(...patterns: Pattern[]): Pattern
+  export class Cyclist {
+    constructor(config: {
+      getTime(): number
+      interval: number
+      latency: number
+      onSchedule(event: Hap, time: number, cps: number): void
+      onError(error: unknown): void
+    })
+    now(): number
+    start(): Promise<void>
+    stop(): void
+    setCps(cps: number): void
+    setPattern(pattern: Pattern): Promise<void>
+  }
+}
+declare module '@strudel/mini' {
+  export function mini(notes: string): import('@strudel/core').Pattern
+}
+declare module '@strudel/webaudio' {
+  export function getAudioContext(): AudioContext
+  export function initAudio(options: { maxPolyphony: number }): Promise<void>
+  export function registerSynthSounds(): void
+  export function getSuperdoughAudioController(): { output: { destinationGain: GainNode } }
+  export function resetGlobalEffects(): void
+  export function webaudioOutput(event: import('@strudel/core').Hap, time: number, cps: number): Promise<void>
+}

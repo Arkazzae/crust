@@ -1,0 +1,48 @@
+import gear from '@phosphor-icons/core/assets/regular/gear.svg?raw'
+import down from '@phosphor-icons/core/assets/regular/caret-down.svg?raw'
+import left from '@phosphor-icons/core/assets/regular/caret-left.svg?raw'
+import right from '@phosphor-icons/core/assets/regular/caret-right.svg?raw'
+import play from '@phosphor-icons/core/assets/fill/play-fill.svg?raw'
+import pause from '@phosphor-icons/core/assets/fill/pause-fill.svg?raw'
+import stop from '@phosphor-icons/core/assets/fill/stop-fill.svg?raw'
+import repeat from '@phosphor-icons/core/assets/regular/repeat.svg?raw'
+import sound from '@phosphor-icons/core/assets/regular/speaker-high.svg?raw'
+import muted from '@phosphor-icons/core/assets/regular/speaker-slash.svg?raw'
+import rows from '@phosphor-icons/core/assets/regular/rows.svg?raw'
+import sliders from '@phosphor-icons/core/assets/regular/sliders-horizontal.svg?raw'
+import keys from '@phosphor-icons/core/assets/regular/piano-keys.svg?raw'
+import help from '@phosphor-icons/core/assets/regular/question.svg?raw'
+import close from '@phosphor-icons/core/assets/regular/x.svg?raw'
+
+const icons = { gear, down, left, right, play, pause, stop, repeat, sound, muted, rows, sliders, keys, help, close }
+
+export function initIcons() {
+  for (const element of document.querySelectorAll<HTMLElement>('[data-icon]')) {
+    element.setAttribute('aria-hidden', 'true')
+    element.innerHTML = icons[element.dataset.icon as keyof typeof icons]
+  }
+}
+
+export function get<T extends HTMLElement = HTMLElement>(id: string) {
+  const element = document.getElementById(id)
+  if (!element) throw new Error(`Missing #${id}`)
+  return element as T
+}
+
+export function create<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
+  const element = document.createElement(tag)
+  element.className = className
+  element.textContent = text
+  return element
+}
+
+export function button(text: string, label: string, action: () => void) {
+  const element = create('button', '', text)
+  element.setAttribute('aria-label', label)
+  element.title = label
+  element.onclick = action
+  return element
+}
+
+export const pad = (n: number) => String(n).padStart(2, '0')
+export const pressed = (element: HTMLElement, on: boolean) => element.setAttribute('aria-pressed', String(on))
