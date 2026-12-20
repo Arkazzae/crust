@@ -4,6 +4,7 @@
 @import './projects.css';
 @import './roll.css';
 @import './mixer.css';
+@import './inspector.css';
 
 @font-face {
   font-family: Archivo;
@@ -229,5 +230,6 @@ dialog a { color: #ffa36d }
 }
 @media (max-width: 354px) {
   .master { display: none }
+  footer [aria-controls] { padding: 0 11px }
   .views button { padding: 0 6px }
 }

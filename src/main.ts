@@ -10,6 +10,7 @@ import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
 import { mountMixer } from './studio/mixer.ts'
+import { mountInspector } from './studio/inspector.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -57,6 +58,7 @@ async function openStudio() {
     changed: () => timeline.updateMix(),
     report: warn,
   })
+  const inspector = mountInspector(session, { code: range => code.edit(range), report: warn })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -109,11 +111,13 @@ async function openStudio() {
     devices.resetSelection(device)
     timeline.rebuild()
     mixer?.rebuild()
+    inspector.rebuild()
   }
 
   function syncEdit(change: Change) {
     if (change === 'view') {
       mixer?.render()
+      inspector.render()
       return saveView()
     }
     if (change === 'code') {
@@ -125,7 +129,8 @@ async function openStudio() {
       devices.refresh()
       timeline.paintMix()
       mixer?.render()
-      if (change === 'notes') timeline.refresh()
+      inspector.render()
+      if (change === 'notes' || change === 'control') timeline.refresh()
     }
     undo.disabled = !session.canUndo
     redo.disabled = !session.canRedo
@@ -273,6 +278,38 @@ async function openStudio() {
   for (const section of shown.slice(1)) prefs[section] = get<HTMLInputElement>(section + '-option').checked = false
   displays.forEach(display => display())
 
+  // Side panels sit beside the timeline on wide screens and open over it, one at a time, on narrow ones.
+  const sides = ['inspector'] as const
+  const narrow = matchMedia('(max-width: 1179px)')
+  const scrim = get('scrim')
+  function showSide(side: (typeof sides)[number], open: boolean, focus = false) {
+    if (open && narrow.matches) sides.forEach(other => other !== side && prefs[other] && showSide(other, false))
+    prefs[side] = open
+    get(side).hidden = !open
+    pressed(get(side + '-toggle'), open)
+    scrim.hidden = !narrow.matches || !sides.some(item => prefs[item])
+    if (side === 'inspector' && open) inspector.render()
+    if (side === 'inspector' && !open) inspector.cancel()
+    if (focus) get(open ? side + '-close' : side + '-toggle').focus()
+    saveView()
+  }
+  for (const side of sides) {
+    get(side + '-toggle').onclick = () => showSide(side, !prefs[side], narrow.matches)
+    get(side + '-close').onclick = () => showSide(side, false, true)
+    // A drawer never opens by itself over the page on a small screen.
+    showSide(side, prefs[side] && !narrow.matches)
+  }
+  function closeDrawer() {
+    const open = sides.find(side => prefs[side])
+    if (!narrow.matches || !open) return false
+    showSide(open, false, true)
+    return true
+  }
+  scrim.onclick = closeDrawer
+  narrow.addEventListener('change', () => {
+    scrim.hidden = !narrow.matches || !sides.some(item => prefs[item])
+  })
+
   projects = mountProjects(session, library, source, {
     closeMenu,
     view: () => ({ device: devices.name, code: code.open }),
@@ -328,6 +365,7 @@ async function openStudio() {
       if (event.key === 'Escape') closeMenu()
       return
     }
+    if (event.key === 'Escape' && closeDrawer()) return
     if (choosing) return
     if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()

@@ -2,7 +2,7 @@ import { parse, type CallExpression, type Expression } from 'acorn'
 
 export const bars = 8
 export const steps = 16
-const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square']
+export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square'] as const
 export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
   gain: [0, 1.5], pan: [0, 1], orbit: [0, 15],
@@ -21,6 +21,8 @@ export type Track = Span & {
   notes: string
   literal: Span
   synth: string
+  /** The quoted argument of .s(). */
+  sound: Span
   controls: Partial<Record<Parameter, Argument>>
 }
 
@@ -100,6 +102,7 @@ function dotAfter(source: string, from: number) {
 function track(source: string, expr: Expression, name: string): Track {
   const controls: Track['controls'] = {}
   let synth = ''
+  let sound: Span = { start: 0, end: 0 }
   let node = expr
   while (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
     const member = node.callee
@@ -111,9 +114,10 @@ function track(source: string, expr: Expression, name: string): Track {
       `Use a single literal value in .${key}().`)
     const value = arg.value
     if (key === 's') {
-      check(!synth && typeof value === 'string' && synths.includes(value), arg,
+      check(!synth && typeof value === 'string' && (synths as readonly string[]).includes(value), arg,
         `Choose one local synth with .s(). Available sounds include ${synths.join(', ')}.`)
       synth = value
+      sound = { start: arg.start, end: arg.end }
     } else {
       check(parameter(key), member.property, `Studio cannot play .${key}() yet.`)
       check(!controls[key], member.property, `Use .${key}() only once per track.`)
@@ -134,7 +138,7 @@ function track(source: string, expr: Expression, name: string): Track {
   checkNotes(arg.value, literal)
   // The calls were traversed from the outside in. Replay them in source order.
   return {
-    name, notes: arg.value, literal, synth, start: expr.start, end: expr.end,
+    name, notes: arg.value, literal, synth, sound, start: expr.start, end: expr.end,
     controls: Object.fromEntries(Object.entries(controls).reverse()),
   }
 }

@@ -443,7 +443,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     const { tracks } = session.project
     if (tracks.length !== rows.length || tracks.some((track, i) => track.id !== rows[i].id)) return rebuild()
     rows.forEach((item, i) => {
-      const changed = item.voice.events !== tracks[i].events
+      const changed = item.voice.events !== tracks[i].events || item.voice.synth !== tracks[i].synth
       item.voice = tracks[i]
       if (changed) paint(item.canvas, item.voice, item.color)
       fill(item)

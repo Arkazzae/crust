@@ -70,6 +70,40 @@
     </nav>
   </header>
 
+  <div id="desk">
+  <aside id="inspector" aria-labelledby="inspector-title" hidden>
+    <div class="sidehead">
+      <h2 id="inspector-title">Inspector</h2>
+      <button id="inspector-close" aria-label="Hide Inspector" title="Hide Inspector"><i data-icon="close"></i></button>
+    </div>
+    <div class="sidebody">
+      <section>
+        <h3 class="soundname"><span id="inspector-number"></span><span id="inspector-name"></span></h3>
+        <label class="prop pick-sound"><span>Sound</span><select id="sound"></select><i data-icon="down"></i></label>
+        <div id="track-faders"></div>
+      </section>
+      <section>
+        <h3>Envelope</h3>
+        <svg id="envelope" role="img" aria-label="Volume envelope" viewBox="0 0 180 62" preserveAspectRatio="none"></svg>
+        <div id="envelope-faders"></div>
+      </section>
+      <section class="bar-tools">
+        <h3><span id="inspector-bar"></span><span id="step-count"></span></h3>
+        <div id="pattern" aria-hidden="true"></div>
+        <div class="transform"><span>Transpose</span>
+          <button id="lower" aria-label="Transpose down a semitone" title="Down a semitone"><i data-icon="minus"></i></button>
+          <button id="raise" aria-label="Transpose up a semitone" title="Up a semitone"><i data-icon="plus"></i></button>
+        </div>
+        <div class="transform"><span>Shift</span>
+          <button id="shift-left" aria-label="Shift the bar left a step" title="Left a step"><i data-icon="left"></i></button>
+          <button id="shift-right" aria-label="Shift the bar right a step" title="Right a step"><i data-icon="right"></i></button>
+        </div>
+        <button id="reverse" class="wide">Reverse</button>
+        <button id="inspector-code" class="wide"><i data-icon="code"></i>Show in Code</button>
+      </section>
+    </div>
+  </aside>
+
   <main id="studio" aria-label="Studio">
     <div class="toolbar">
       <h1><i data-icon="rows"></i><span>Arranger</span></h1>
@@ -145,6 +179,8 @@
       <div id="strips"></div>
     </section>
   </main>
+  </div>
+  <div id="scrim" hidden></div>
 
   <main id="code" aria-label="Code" hidden>
     <div class="codebar">
@@ -168,6 +204,7 @@
   </main>
 
   <footer>
+    <button id="inspector-toggle" class="dock" aria-label="Inspector" aria-pressed="false" aria-controls="inspector"><i data-icon="sidebar"></i><span>Inspector</span></button>
     <button id="devices-toggle" aria-label="Devices" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i><span>Devices</span></button>
     <button id="roll-toggle" aria-label="Piano roll" aria-pressed="false" aria-controls="roll"><i data-icon="roll"></i><span>Piano roll</span></button>
     <button id="mixer-toggle" aria-label="Mixer" aria-pressed="false" aria-controls="mixer"><i data-icon="faders"></i><span>Mixer</span></button>
