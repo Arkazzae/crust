@@ -1,6 +1,6 @@
 # Design notes
 
-Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 2 supports playback, Prism Cutoff edits, history and plain Strudel export. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 3 connects Studio and Monaco to a shared session. Playback, Prism Cutoff, code edits, undo and both source exports work locally. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
@@ -28,13 +28,19 @@ Keep the playback clock, meters, monitor mix and panel visibility out of the pro
 
 ## Studio and Code
 
-Studio edits the selected clip or device. Code opens the corresponding source range in Monaco. A dial changes one parameter and its source range. A complete drag is one undo step. Keep a draft separate from the last valid session until the user applies it.
+Studio selects a track and device. [Code](src/code/view.ts) loads [Monaco](src/code/monaco.ts) on the first visit and selects the corresponding source range. The editor, JavaScript tokenizer and worker load from the same origin. The shared header owns the transport and output controls. Switching views leaves the scheduler running.
+
+The [reader](src/project/read.ts) accepts up to 32,000 characters, one to eight local synth tracks and an optional tempo from 45 to 200 BPM. Acorn provides source offsets. The reader checks the call structure, controls, note tokens, grouping depth and repeat bounds before Strudel builds any patterns. The playhead and the eight-cycle arrangement use the same event positions.
 
 The [session](src/session/session.ts) previews Cutoff on a temporary version of the selected Strudel pattern. Each movement starts from the same applied pattern. Release replaces only the numeric argument at its parsed offsets, then validates the new text. Re-reading the ranges keeps later edits accurate when the number of digits changes. Only the affected pattern needs rebuilding. The existing note data and transport position stay valid.
 
 Each committed drag records one source change and its track. Undo and redo select that track again. A gesture that ends at its original value leaves history intact. Escape, lost pointer capture and a cancelled touch all drop the preview. Export uses the last applied text, even during a drag.
 
-**Try it.** Change a parameter, switch views, introduce an error and apply. The editor should show where the edit failed. Playback and the saved session should stay intact.
+Monaco owns undo while typing. The session keeps the exact draft separate from the applied source. A [worker](src/code/editor.worker.ts) checks syntax and supported calls in the background. Results only update markers for the current draft. **Apply** checks again, builds the changed patterns and queries any changed notes before committing one revision. A failed edit leaves the previous patterns, tempo and history intact. **Revert** restores the source and **Export draft** saves a separate copy.
+
+A blocked editor download leaves Studio and applied export available. If just the worker is blocked, **Apply** still validates the draft. The [browser checks](test/browser/code.spec.ts) cover both failures and a tab switch while the import is pending.
+
+**Try it.** Remove the closing parenthesis from `stack` while the demo plays. Apply the draft, follow the marker to the unmatched opening parenthesis, then revert. The running loop should stay in time.
 
 ## Repeats
 

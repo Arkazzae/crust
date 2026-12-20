@@ -86,6 +86,8 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 3. Switch between Studio and Code
 
+[Try Studio and Code](../README.md#edit-the-same-project-in-code), [inspect the editor](../src/code/monaco.ts) or [read the cross-view tests](../test/browser/code.spec.ts).
+
 - Use a dynamic import to load Monaco on the first visit to **Code**. Keep the same transport and session through tab switches. Add **Apply**, **Revert**, diagnostics and draft export.
 - **Check** the [complete Cutoff example](#start-with-one-knob) in both directions. Run the independent comparison using the trusted demo fixture. If the editor fails to load, Studio and export remain usable.
 

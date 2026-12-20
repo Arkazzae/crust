@@ -28,9 +28,9 @@ npm run dev
 
 Open the local URL and press **Play**. Studio starts on **Glass Keys → Prism** in [Glass Prelude](src/project/glass-prelude.strudel). Drag **Cutoff** down to soften the sound or type `1200` in the Hz field and press Enter. Watch the value in `.lpf(1200)` change with the dial.
 
-![Prism Cutoff at 1200 Hz on Glass Keys](docs/assets/studio-cutoff.png)
+![Studio with the Prism Cutoff control at 1200 Hz on Glass Keys](docs/assets/studio-tabs.png)
 
-**Export before reloading.** Open the gear menu and choose **Export .strudel** or press Ctrl+S (⌘S on Mac). The file contains the applied Strudel source. Monitor levels, mute and solo stay in the browser. Refreshing opens the original demo.
+**Export before reloading.** The gear menu’s **Export .strudel** command and Ctrl+S (⌘S on Mac) download the applied Strudel source. Monitor levels, mute and solo stay in the browser. Refreshing opens the original demo.
 
 | Action | Control |
 | --- | --- |
@@ -41,7 +41,19 @@ Open the local URL and press **Play**. Studio starts on **Glass Keys → Prism**
 | Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
 | Undo / redo | Arranger buttons or Ctrl+Z / Ctrl+Shift+Z (⌘ on Mac) |
 
-Stage 2 makes **Prism Cutoff** editable on all five tracks. The other device parameters are read-only. The [Code view](docs/implementation-plan.md#3-switch-between-studio-and-code) is next.
+## Edit the same project in Code
+
+1. Start playback with **Glass Keys → Prism** selected. Press ↓ on the Cutoff dial to move from 3400 to 3030 Hz.
+2. Open **Code**. Monaco selects `3030` in the right track’s `.lpf(3030)`. Type `1200` and press **Apply** or Ctrl+Enter (⌘Enter on Mac).
+3. Return to **Studio**. The dial reads 1200 Hz. Undo once for 3030, again for 3400. The transport keeps running.
+
+![Monaco with an unapplied 1200 Hz edit on Glass Keys](docs/assets/studio-code.png)
+
+While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
+
+Stage 3 supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+
+Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [Saving and reopening projects](docs/implementation-plan.md#4-save-reopen-and-share-a-file) comes next.
 
 ## Crust 03 · Interactive mockup
 
@@ -61,7 +73,7 @@ Strudel has layers. Crust is the crispy one you get your hands on. Turn the cuto
 
 ## One project, two views
 
-In **Studio**, pick a sound, place a clip on the timeline and turn a dial while the loop plays. In **Code**, follow the selected track to its source. Both views should keep the same playback position, selection and undo history.
+In **Studio**, pick a track, cue a clip and turn Cutoff while the loop plays. In **Code**, follow the selected track to its source. Both views share the same playback position, track selection and applied revisions. Monaco keeps a separate typing history for the current draft.
 
 When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 
@@ -74,6 +86,6 @@ When a pattern varies on each pass, the timeline shows what Strudel plays over a
 
 The original files in this repository are [MIT licensed](LICENSE) © 2026 Arkazzae.
 
-Crust is an independent project. The web app and offline mockup include [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors. Both combined builds are distributed under AGPL-3.0-or-later. Open **About Crust** in a production build for the corresponding source and notices. [Crust 03 has its own source archive](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip).
+Crust is an independent project. Code uses Microsoft’s [Monaco Editor](https://github.com/microsoft/monaco-editor) under the MIT license. The web app and offline mockup include [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors. Both combined builds are distributed under AGPL-3.0-or-later. Open **About Crust** in a production build for the corresponding source and notices. [Crust 03 has its own source archive](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip).
 
 Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846, from the [public-domain Bach-Gesellschaft edition edited by Franz Kroll in 1866](https://imslp.org/wiki/Special:ReverseLookup/2206). Playback uses local synthesis.

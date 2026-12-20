@@ -53,10 +53,13 @@
         <input type="range" min="0" max="100" value="72" id="volume" aria-label="Master volume">
       </div>
     </div>
-    <div class="view"><i data-icon="rows"></i>Studio</div>
+    <nav class="views" aria-label="Workspace">
+      <button id="studio-tab" aria-controls="studio" aria-pressed="true" title="Studio"><i data-icon="rows"></i>Studio</button>
+      <button id="code-tab" aria-controls="code" aria-pressed="false" title="Code"><i data-icon="code"></i>Code</button>
+    </nav>
   </header>
 
-  <main>
+  <main id="studio" aria-label="Studio">
     <div class="toolbar">
       <h1><i data-icon="rows"></i>Arranger</h1>
       <button id="undo" aria-label="Undo" disabled><i data-icon="undo"></i></button>
@@ -97,12 +100,36 @@
     </section>
   </main>
 
+  <main id="code" aria-label="Code" hidden>
+    <div class="codebar">
+      <h1><i data-icon="file"></i><span id="filename"></span></h1>
+      <span class="spacer"></span>
+      <button id="export-draft" disabled><i data-icon="download"></i>Export draft</button>
+      <button id="revert" disabled>Revert</button>
+      <button id="apply" aria-label="Apply" disabled>Apply <kbd id="apply-keys"></kbd></button>
+    </div>
+    <div id="draft-guard" role="status" hidden>Apply or revert to return to Studio. Export draft keeps a separate copy.</div>
+    <div class="workspace">
+      <nav class="outline" aria-label="Source tracks">
+        <h2>Tracks <span id="source-count"></span></h2>
+        <div id="source-tracks"></div>
+      </nav>
+      <div id="editor-pane">
+        <div id="editor"></div>
+        <div id="loading" role="status">Loading Monaco…</div>
+      </div>
+    </div>
+  </main>
+
   <footer>
     <button id="devices-toggle" aria-pressed="true" aria-controls="devices"><i data-icon="sliders"></i>Devices</button>
     <button id="keys-toggle" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i>Keys</button>
+    <span id="source-language"><i data-icon="code"></i>Strudel</span>
+    <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
     <span class="hint">Space to play or pause · Drag the ruler to seek</span>
     <span class="spacer"></span>
+    <span id="caret"></span>
     <button id="credits">Strudel <span>· AGPLv3+</span></button>
     <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
   </footer>
@@ -110,7 +137,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Use the gear menu to export your changes as plain Strudel before reloading.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or key to cue playback. Open Prism and drag Cutoff or enter a value in Hz. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Use the gear menu to export the applied version before reloading.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
@@ -124,7 +151,9 @@
       <dt>Activate focused control</dt><dd>Enter</dd>
       <dt>Undo / redo</dt><dd id="history-keys"></dd>
       <dt>Export .strudel</dt><dd id="export-keys"></dd>
+      <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>
       <dt>Move Cutoff by 1 Hz</dt><dd>Shift + ↑ / ↓</dd>
+      <dt>Leave editor focus</dt><dd>Esc</dd>
       <dt>Close menu or cancel drag</dt><dd>Esc</dd>
     </dl>
   </dialog>

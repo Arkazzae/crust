@@ -1,8 +1,9 @@
 import { bars, steps } from '../project/read.ts'
-import type { Score, Voice, monitorMix } from '../audio/score.ts'
+import type { Session } from '../session/session.ts'
+import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 
-const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb']
+export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb']
 const total = bars * steps
 
 export function timeLabel(position: number, bpm: number, elapsed: boolean) {
@@ -16,7 +17,7 @@ export function timeLabel(position: number, bpm: number, elapsed: boolean) {
 
 function pitch(note: string) {
   const offset = [9, 11, 0, 2, 4, 5, 7][note.charCodeAt(0) - 97]
-  return Number(note.at(-1)) * 12 + offset + Number(note.includes('#'))
+  return Number(note.at(-1)) * 12 + offset + Number(note.includes('#')) - Number(note[1] === 'b')
 }
 
 // Paint the lane once per resize. A separate DOM playhead tracks the audio clock.
@@ -160,18 +161,16 @@ function mountKeys(seek: (at: number) => void) {
   }
 }
 
-export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>,
+export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMix>,
   seek: (at: number) => void, refresh: () => void, selectDevice: (index: number, focusCutoff: boolean) => void,
   invalidate: () => void) {
   const root = get('arrangement')
   const ruler = mountRuler(seek, invalidate)
   const updateKeys = mountKeys(seek)
-  get('count').textContent = pad(project.tracks.length)
-  root.style.setProperty('--tracks', String(project.tracks.length))
-  let selected = 2
+  let selected = session.selected
   let lastStep = -1
   let lastBar = -1
-  const rows = project.tracks.map((track, i) => {
+  function row(track: Voice, i: number) {
     const color = palette[i % palette.length]
     const channel = mix.channels[i]
     const header = create('div', 'track')
@@ -211,14 +210,31 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
       return clip
     })
     root.append(header, lane)
-    new ResizeObserver(() => paint(canvas, track, color)).observe(canvas)
-    return { name, header, lane, clips, mute, solo, slider, level }
-  })
+    const observer = new ResizeObserver(() => paint(canvas, track, color))
+    observer.observe(canvas)
+    return { name, header, lane, clips, mute, solo, slider, level, observer }
+  }
+
+  let rows: ReturnType<typeof row>[] = []
+  function rebuild() {
+    for (const { observer, header, lane } of rows) {
+      observer.disconnect()
+      header.remove()
+      lane.remove()
+    }
+    const { tracks } = session.project
+    get('count').textContent = pad(tracks.length)
+    root.style.setProperty('--tracks', String(tracks.length))
+    rows = tracks.map(row)
+    select(session.selected)
+    updateMix()
+  }
 
   function select(index: number, focusCutoff = false) {
     selected = index
+    session.select(index)
     lastStep = -1
-    const track = project.tracks[index]
+    const track = session.project.tracks[index]
     get('number').textContent = pad(index + 1)
     get('number').style.color = palette[index % palette.length]
     get('name').textContent = track.name
@@ -234,8 +250,9 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
   function updateMix() {
     rows.forEach((row, i) => {
       const { gain, muted, solo } = mix.channels[i]
+      row.slider.max = (session.project.tracks[i].controls.gain?.value ?? 1) > 1 || gain > 1 ? '150' : '100'
       row.slider.valueAsNumber = Math.round(gain * 100)
-      row.slider.style.setProperty('--gain', row.slider.value + '%')
+      row.slider.style.setProperty('--gain', row.slider.valueAsNumber / Number(row.slider.max) * 100 + '%')
       row.level.textContent = gain ? (20 * Math.log10(gain)).toFixed(1) + ' dB' : '−∞ dB'
       row.lane.classList.toggle('quiet', !mix.audible(i))
       pressed(row.mute, muted)
@@ -244,10 +261,9 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
     refresh()
   }
 
-  select(selected)
-  updateMix()
+  rebuild()
   return {
-    select,
+    select, rebuild,
     reset() {
       mix.reset()
       updateMix()
@@ -257,7 +273,7 @@ export function mountTimeline(project: Score, mix: ReturnType<typeof monitorMix>
       const step = Math.floor(time * steps)
       if (step !== lastStep) {
         lastStep = step
-        updateKeys(project.tracks[selected], time)
+        updateKeys(session.project.tracks[selected], time)
       }
       if (lastBar !== Math.floor(time)) {
         lastBar = Math.floor(time)

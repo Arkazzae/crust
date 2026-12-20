@@ -27,6 +27,8 @@ npm run test:browser
 
 The browser tests start a preview of the production build. Rebuild after a change. Use `npm run preview` to try it manually. Check the transport at desktop and phone widths, including pause, seeking and resuming after resize.
 
+For Code changes, open Studio with the network panel visible. Check that the first visit to **Code** requests Monaco and its worker, then try the [Cutoff round trip](docs/implementation-plan.md#start-with-one-knob). The editor is a large, separate dynamic import. Vite reports its size at build time.
+
 The build writes a static site to `dist/`. Serve the complete directory over HTTP on localhost or HTTPS on a host. Keep `crust-source.zip` beside `index.html`. When adding a runtime dependency, include its notices in [the source archive](scripts/source.ts).
 
 ## Commit subjects and pull request titles

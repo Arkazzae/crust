@@ -1,9 +1,9 @@
-import { parse, type Expression, type Program } from 'acorn'
+import { parse, type CallExpression, type Expression } from 'acorn'
 
 export const bars = 8
 export const steps = 16
 const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square']
-const ranges = {
+export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
   gain: [0, 1.5], pan: [0, 1], orbit: [0, 15],
   lpf: [20, 20000], lpq: [0, 18], hpf: [10, 16000],
@@ -12,28 +12,75 @@ const ranges = {
 } as const
 
 export type Parameter = keyof typeof ranges
-export type Argument = { value: number, start: number, end: number }
-export type Track = {
+export type Span = { start: number, end: number }
+export type Argument = Span & { value: number }
+export type Track = Span & {
   name: string
   notes: string
+  literal: Span
   synth: string
   controls: Partial<Record<Parameter, Argument>>
+}
+
+export class SourceError extends Error {
+  start: number
+  end: number
+
+  constructor(message: string, range: Span) {
+    super(message)
+    this.start = range.start
+    this.end = range.end
+  }
+}
+
+function check(ok: unknown, node: Span, message: string): asserts ok {
+  if (!ok) throw new SourceError(message, node)
 }
 
 function parameter(key: string): key is Parameter {
   return Object.hasOwn(ranges, key)
 }
 
-function requireShape(ok: unknown, message: string): asserts ok {
-  if (!ok) throw new Error(message)
+function isCall(node: Expression | undefined, name: string): node is CallExpression {
+  return node?.type === 'CallExpression' && !node.optional &&
+    node.callee.type === 'Identifier' && node.callee.name === name
 }
 
-function call(node: Program['body'][number], name: string) {
-  requireShape(node.type === 'ExpressionStatement', `Expected ${name}()`)
-  const expr = node.expression
-  requireShape(expr.type === 'CallExpression' && expr.callee.type === 'Identifier'
-    && !expr.optional && expr.callee.name === name, `Expected ${name}()`)
-  return expr.arguments
+// Bound work before passing any string to mini. Only literal pitches, rests,
+// simple groups and small repetitions are part of this editor's vocabulary.
+function checkNotes(notes: string, literal: Span) {
+  check(notes.length > 0 && notes.length <= 2300, literal, 'Use 1 to 2300 characters in note().')
+  const stack: { close: string, cost: number }[] = []
+  let cost = 0
+  let repeatable = false
+  const token = /\s+|[a-g][#b]?[0-8]|~|[<>[\],]|[*!/][1-8](?!\d)|./igy
+  for (const match of notes.matchAll(token)) {
+    const text = match[0]
+    const start = literal.start + 1 + match.index
+    const here = { start, end: start + text.length }
+    if (!text.trim()) continue
+    if (text === '[' || text === '<') {
+      check(stack.length < 6, here, 'Use at most six nested groups.')
+      stack.push({ close: text === '[' ? ']' : '>', cost })
+      cost = 0
+    } else if (text === ']' || text === '>') {
+      const group = stack.pop()
+      check(group && group.close === text && cost, here, 'Check the brackets and notes in this group.')
+      cost += group.cost
+    } else if (text === ',') {
+      check(cost, here, 'Expected a note before the comma.')
+    } else if (/^[*!/]/.test(text)) {
+      check(repeatable && text.length === 2, here, 'Use a single repeat or speed factor from 1 to 8.')
+      // Charge the whole group conservatively, even for a single repeated step.
+      if (text[0] !== '/') cost *= Number(text[1])
+    } else {
+      check(text === '~' || text.length >= 2, here, 'Use a pitch with an octave, a rest (~) or a note group.')
+      cost++
+    }
+    check(cost <= 512, here, 'Simplify the pattern or use fewer repeats.')
+    repeatable = text === ']' || text === '>' || /^[a-g~]/i.test(text)
+  }
+  check(!stack.length && cost, literal, 'Check the notes and close all pattern brackets.')
 }
 
 function track(expr: Expression, name: string): Track {
@@ -43,57 +90,95 @@ function track(expr: Expression, name: string): Track {
   while (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
     const member = node.callee
     const arg = node.arguments[0]
-    requireShape(!node.optional && !member.computed && !member.optional
-      && member.property.type === 'Identifier' && member.object.type !== 'Super'
-      && node.arguments.length === 1 && arg.type === 'Literal', 'Expected one literal control')
+    check(!node.optional && !member.computed && !member.optional && member.property.type === 'Identifier'
+      && member.object.type !== 'Super', member.property, 'Use a direct control call such as .lpf(1200).')
     const key = member.property.name
+    check(node.arguments.length === 1 && arg.type === 'Literal', arg ?? member.property,
+      `Use a single literal value in .${key}().`)
     const value = arg.value
     if (key === 's') {
-      requireShape(!synth && typeof value === 'string' && synths.includes(value), 'Unsupported synth')
+      check(!synth && typeof value === 'string' && synths.includes(value), arg,
+        `Choose one local synth with .s(). Available sounds include ${synths.join(', ')}.`)
       synth = value
     } else {
-      requireShape(parameter(key) && !controls[key] && typeof value === 'number', 'Unsupported control')
+      check(parameter(key), member.property, `Studio cannot play .${key}() yet.`)
+      check(!controls[key], member.property, `Use .${key}() only once per track.`)
       const [min, max] = ranges[key]
-      requireShape(value >= min && value <= max, `Invalid ${key}`)
-      if (key === 'orbit' || key === 'crush') requireShape(Number.isInteger(value), `Invalid ${key}`)
+      const integer = key === 'orbit' || key === 'crush'
+      check(typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value)),
+        arg, `.${key}() needs ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`)
       controls[key] = { value, start: arg.start, end: arg.end }
     }
     node = member.object
   }
-  requireShape(synth && node.type === 'CallExpression' && !node.optional
-    && node.callee.type === 'Identifier' && node.callee.name === 'note'
-    && node.arguments.length === 1, 'Expected a synth track')
-  const literal = node.arguments[0]
-  requireShape(literal.type === 'Literal' && typeof literal.value === 'string', 'Expected notes')
-  const notes = literal.value
-  const groups = notes.slice(2, -2).split('] [')
-  requireShape(notes.startsWith('<[') && notes.endsWith(']>') && groups.length === bars
-    && groups.every(group => {
-      const row = group.split(' ')
-      return row.length === steps && row.every(token => /^(?:~|[a-g]#?[1-7])$/.test(token))
-    }), 'Expected eight bars of sixteen steps')
+  check(isCall(node, 'note') && node.arguments.length === 1, node, 'Use a note("…").s("…") track.')
+  check(synth, node, 'Choose a local synth with .s("…").')
+  const arg = node.arguments[0]
+  check(arg.type === 'Literal' && typeof arg.value === 'string' && !arg.raw?.includes('\\'), arg,
+    'Use a plain quoted note pattern.')
+  const literal = { start: arg.start, end: arg.end }
+  checkNotes(arg.value, literal)
   // The calls were traversed from the outside in. Replay them in source order.
-  return { name, notes, synth, controls: Object.fromEntries(Object.entries(controls).reverse()) }
+  return {
+    name, notes: arg.value, literal, synth, start: expr.start, end: expr.end,
+    controls: Object.fromEntries(Object.entries(controls).reverse()),
+  }
 }
 
-// Read the fixed-grid demo and its edits without executing the input.
+function expressions(source: string) {
+  const openings: Span[] = []
+  try {
+    const body = parse(source, {
+      ecmaVersion: 2022,
+      onToken(token) {
+        if (token.type.label === '(') openings.push(token)
+        if (token.type.label === ')') openings.pop()
+      },
+    }).body
+    return body.filter(node => node.type !== 'EmptyStatement').map(node => {
+      check(node.type === 'ExpressionStatement', node, 'Use setcpm(), note() or stack().')
+      return node.expression
+    })
+  } catch (error) {
+    if (error instanceof SourceError) throw error
+    if (error instanceof SyntaxError && 'pos' in error && typeof error.pos === 'number') {
+      const start = error.pos
+      const open = openings.at(-1)
+      if (start === source.length && open) {
+        throw new SourceError('Missing a closing parenthesis for this call.', open)
+      }
+      throw new SourceError(error.message.replace(/ \(\d+:\d+\)$/, ''), { start, end: start + 1 })
+    }
+    throw new SourceError('Simplify the expression or reduce its nesting.', { start: 0, end: 1 })
+  }
+}
+
+// Read the program as data. Never evaluate editor text as JavaScript.
 export function readProject(source: string) {
-  requireShape(source.length < 32000, 'Source too large')
-  const body = parse(source, { ecmaVersion: 2022 }).body
-  requireShape(body.length === 2, 'Expected setcpm and one stack')
-  const tempo = call(body[0], 'setcpm')
-  const arg = tempo[0]
-  requireShape(tempo.length === 1 && arg.type === 'Literal' && typeof arg.value === 'number'
-    && arg.value >= 11.25 && arg.value <= 50, 'Invalid tempo')
-  const parts = call(body[1], 'stack')
-  requireShape(parts.length > 0 && parts.length <= 8, 'Expected up to eight tracks')
-  let previous = body[1].start
+  const first = { start: 0, end: 1 }
+  check(source.length <= 32000, first, 'Use at most 32,000 characters.')
+  const body = expressions(source)
+  let cpm = 30
+  if (isCall(body[0], 'setcpm')) {
+    const tempo = body[0]
+    const arg = tempo.arguments[0]
+    check(tempo.arguments.length === 1 && arg.type === 'Literal' && typeof arg.value === 'number'
+      && arg.value >= 11.25 && arg.value <= 50, arg ?? tempo, 'Use setcpm from 11.25 to 50 (45–200 BPM).')
+    cpm = arg.value
+    body.shift()
+  }
+  const root = body[0]
+  check(body.length === 1, body[1] ?? first, 'Use one note track or wrap the tracks in stack().')
+  const stacked = isCall(root, 'stack')
+  const parts = stacked ? root.arguments : [root]
+  check(parts.length > 0 && parts.length <= 8, root, 'Use one to eight tracks in stack().')
+  let previous = root.start
   const tracks = parts.map((part, i) => {
-    requireShape(part.type !== 'SpreadElement', 'Expected a track')
-    const name = source.slice(previous, part.start).match(/\/\/\s*([^\r\n]+)/)?.[1]?.trim()
+    check(part.type !== 'SpreadElement', part, 'Use a note track here.')
+    const label = source.slice(previous, part.start).trim().split('\n').at(-1)?.trim().match(/^\/\/[ \t]*(.+)$/)?.[1]
     previous = part.end
-    return track(part, name || `Track ${i + 1}`)
+    return track(part, label?.trim().slice(0, 64) || `Track ${i + 1}`)
   })
-  const title = source.match(/^\/\/\s*([^\r\n]+)/)?.[1]?.trim() || 'Untitled'
-  return { title, source, cps: arg.value / 60, bpm: arg.value * 4, tracks }
+  const title = source.match(/^\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
+  return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks }
 }
