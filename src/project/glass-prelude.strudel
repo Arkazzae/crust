@@ -1,0 +1,42 @@
+// Glass Prelude
+// J. S. Bach, BWV 846, bars 1–8. F. Kroll, 1866. Electronic adaptation.
+setcpm(26)
+
+stack(
+  // Pulse Drum
+  note("<[c2 ~ ~ ~ ~ ~ ~ ~ c2 ~ ~ ~ ~ ~ ~ ~] [c2 ~ ~ ~ ~ ~ ~ ~ c2 ~ ~ ~ ~ ~ ~ ~] [b1 ~ ~ ~ ~ ~ ~ ~ b1 ~ ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [c2 ~ ~ ~ ~ ~ ~ ~ c2 ~ ~ ~ ~ ~ ~ ~] [c2 ~ ~ ~ ~ ~ ~ ~ c2 ~ ~ ~ ~ ~ ~ ~] [b1 ~ ~ ~ ~ ~ ~ ~ b1 ~ ~ ~ ~ ~ ~ ~] [b1 ~ ~ ~ ~ ~ ~ ~ b1 ~ ~ ~ ~ ~ ~ ~]>").s("sbd")
+    .attack(0.001).decay(0.09).sustain(0.04).release(0.06)
+    .gain(0.36).pan(0.5).orbit(0)
+    .lpf(2800).lpq(0.5).hpf(20)
+    .distort(0.08).crush(14).postgain(0.91),
+
+  // Sub Bass
+  note("<[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [c3 ~ ~ ~ ~ ~ ~ ~ c3 ~ ~ ~ ~ ~ ~ ~] [b2 ~ ~ ~ ~ ~ ~ ~ b2 ~ ~ ~ ~ ~ ~ ~] [c3 ~ ~ ~ ~ ~ ~ ~ c3 ~ ~ ~ ~ ~ ~ ~] [c3 ~ ~ ~ ~ ~ ~ ~ c3 ~ ~ ~ ~ ~ ~ ~] [c3 ~ ~ ~ ~ ~ ~ ~ c3 ~ ~ ~ ~ ~ ~ ~] [b2 ~ ~ ~ ~ ~ ~ ~ b2 ~ ~ ~ ~ ~ ~ ~] [b2 ~ ~ ~ ~ ~ ~ ~ b2 ~ ~ ~ ~ ~ ~ ~]>").s("sine")
+    .attack(0.009).decay(0.12).sustain(0.8).release(0.2)
+    .gain(0.77).pan(0.5).orbit(1)
+    .lpf(1700).lpq(2).hpf(28)
+    .distort(0.05).crush(15).postgain(0.84),
+
+  // Glass Keys
+  note("<[c4 e4 g4 c5 e5 g4 c5 e5 c4 e4 g4 c5 e5 g4 c5 e5] [c4 d4 a4 d5 f5 a4 d5 f5 c4 d4 a4 d5 f5 a4 d5 f5] [b3 d4 g4 d5 f5 g4 d5 f5 b3 d4 g4 d5 f5 g4 d5 f5] [c4 e4 g4 c5 e5 g4 c5 e5 c4 e4 g4 c5 e5 g4 c5 e5] [c4 e4 a4 e5 a5 a4 e5 a5 c4 e4 a4 e5 a5 a4 e5 a5] [c4 d4 f#4 a4 d5 f#4 a4 d5 c4 d4 f#4 a4 d5 f#4 a4 d5] [b3 d4 g4 d5 g5 g4 d5 g5 b3 d4 g4 d5 g5 g4 d5 g5] [b3 c4 e4 g4 c5 e4 g4 c5 b3 c4 e4 g4 c5 e4 g4 c5]>").s("triangle")
+    .attack(0.003).decay(0.14).sustain(0.56).release(0.27)
+    .gain(0.54).pan(0.5).orbit(2)
+    .delay(0.29).delaytime(0.37).room(0.49)
+    .lpf(3400).lpq(2.2).hpf(90)
+    .distort(0.12).crush(13).postgain(0.83),
+
+  // Cloud Pad
+  note("<[~ e4 ~ ~ ~ ~ ~ ~ ~ e4 ~ ~ ~ ~ ~ ~] [~ d4 ~ ~ ~ ~ ~ ~ ~ d4 ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [~ e4 ~ ~ ~ ~ ~ ~ ~ e4 ~ ~ ~ ~ ~ ~] [~ d4 ~ ~ ~ ~ ~ ~ ~ d4 ~ ~ ~ ~ ~ ~] [~ d4 ~ ~ ~ ~ ~ ~ ~ d4 ~ ~ ~ ~ ~ ~] [~ c4 ~ ~ ~ ~ ~ ~ ~ c4 ~ ~ ~ ~ ~ ~]>").s("sawtooth")
+    .attack(0.16).decay(0.22).sustain(0.42).release(0.49)
+    .gain(0.21).pan(0.5).orbit(3)
+    .delay(0.065).delaytime(0.51).room(0.55)
+    .lpf(1280).lpq(0.6).hpf(80),
+
+  // Soft Pluck
+  note("<[~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ g4 d5 f5 ~ ~ ~ ~ ~ g4 d5 f5] [~ ~ ~ ~ ~ g4 c5 e5 ~ ~ ~ ~ ~ g4 c5 e5] [~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~] [~ ~ ~ ~ ~ f#4 a4 d5 ~ ~ ~ ~ ~ f#4 a4 d5] [~ ~ ~ ~ ~ g4 d5 g5 ~ ~ ~ ~ ~ g4 d5 g5] [~ ~ ~ ~ ~ e4 g4 c5 ~ ~ ~ ~ ~ e4 g4 c5]>").s("square")
+    .attack(0.003).decay(0.07).sustain(0.07).release(0.09)
+    .gain(0.17).pan(0.5).orbit(4)
+    .delay(0.21).delaytime(0.25).room(0.23)
+    .lpf(4400).lpq(0.4).hpf(100)
+    .distort(0.06).crush(12).postgain(0.77)
+)

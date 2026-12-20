@@ -13,6 +13,22 @@ sh test/contributions.sh
 
 The hook checks the message before Git creates a commit. The tests exercise it in a temporary repository and leave your working tree alone.
 
+## Studio development
+
+Use Node.js 24 or newer with npm at the repository root. Run `npm ci` once and `npm run dev` for the local Vite server. The [standalone mockup](docs/mockup/) keeps its own build and dependencies.
+
+```sh
+npm run check
+npm test
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+The browser tests start a preview of the production build. Rebuild after a change. Use `npm run preview` to try it manually. Check the transport at desktop and phone widths, including pause, seeking and resuming after resize.
+
+The build writes a static site to `dist/`. Serve the complete directory over HTTP on localhost or HTTPS on a host. Keep `crust-source.zip` beside `index.html`. When adding a runtime dependency, include its notices in [the source archive](scripts/source.ts).
+
 ## Commit subjects and pull request titles
 
 Use `type(scope): subject`. The scope is optional. Start the description with a lowercase verb, keep the full line within 72 characters and leave off the final period.

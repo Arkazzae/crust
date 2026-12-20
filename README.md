@@ -17,13 +17,28 @@
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
+## Stage 1 playback
+
+Run the playback preview with Node.js 24 or newer and npm from the repository root.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local URL and press **Play**. Drag the ruler to seek, click a track to inspect it or press a step key to jump to that point. **Space** pauses and resumes. **Shift + Space** stops and rewinds. The gear menu has display options and a monitor reset.
+
+![Glass Prelude playing in the TypeScript studio](docs/assets/studio-playback.png)
+
+The web app plays the eight bars of [Glass Prelude](src/project/glass-prelude.strudel) with Strudel. Mute, solo and level changes apply to monitoring. The device panel shows the current parameters. [Editing and the Code view](docs/implementation-plan.md#build-order) follow in the next two stages.
+
 ## Crust 03 · Interactive mockup
 
 [Download the offline HTML](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03.html) · [Explore the mockup source](docs/mockup/) · [Mobile preview](docs/mockup/images/mobile.png)
 
 Open the downloaded file in your browser and press **Play**. Select **Prism**, turn **Cutoff**, then switch to **Code** to see what changed in Strudel. The mockup runs offline without an account or installation.
 
-[![Crust 03 in Studio with five tracks, sixteen step keys and the Aura effect](docs/mockup/images/studio.png)](docs/mockup/)
+[View the original mockup in Studio](docs/mockup/images/studio.png)
 
 ## Why Crust?
 
@@ -48,4 +63,6 @@ When a pattern varies on each pass, the timeline shows what Strudel plays over a
 
 The original files in this repository are [MIT licensed](LICENSE) © 2026 Arkazzae.
 
-Crust is an independent project. The offline mockup includes [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later. Its [corresponding source and notices](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip) are also available inside the HTML via **About Crust**.
+Crust is an independent project. The web app and offline mockup include [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors. Both combined builds are distributed under AGPL-3.0-or-later. Open **About Crust** in a production build for the corresponding source and notices. [Crust 03 has its own source archive](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip).
+
+Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846, from the [public-domain Bach-Gesellschaft edition edited by Franz Kroll in 1866](https://imslp.org/wiki/Special:ReverseLookup/2206). Playback uses local synthesis.

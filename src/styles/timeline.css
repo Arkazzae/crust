@@ -1,0 +1,129 @@
+main { display: flex; flex-direction: column; flex: 1 0 auto }
+.toolbar, .caption { flex: none; display: flex; align-items: center }
+.toolbar { padding: 0 15px; height: 39px; background: var(--panel); border-bottom: 1px solid #111; box-shadow: var(--edge); font-size: 13px }
+.toolbar h1 { width: calc(var(--rail) - 15px); height: 100%; border-right: 1px solid #141517; display: flex; align-items: center; gap: 9px; font-weight: 580 }
+.toolbar button { width: 35px; height: 30px }
+.toolbar i { color: var(--soft) }
+#previous { margin-left: 6px }
+#length { color: var(--soft); font: 12px var(--mono) }
+#arrangement {
+  flex: 1 0 auto; position: relative; display: grid; overflow: clip;
+  grid-template-columns: var(--rail) 1fr;
+  grid-template-rows: 32px repeat(var(--tracks, 5), minmax(0, 1fr));
+  background: #101113;
+}
+.caption, .track { border-right: 1px solid #131416; background: #252628; border-bottom: 1px solid #101113 }
+.caption { justify-content: space-between; padding: 0 12px; color: var(--soft); font-size: 12px }
+.caption span span, .caption > span + span { font: 11px var(--mono) }
+#ruler { position: relative; background: #1d1e20; border-top: 2px solid #8e5536; border-bottom: 1px solid #343538 }
+#marks, .lane { display: grid; grid-template-columns: repeat(8, 1fr) }
+#marks { height: 100% }
+#marks span {
+  color: #b6b7ba; border-right: 1px solid #414246;
+  padding: 6px; font: 11px var(--mono);
+  background: repeating-linear-gradient(90deg, #393a3c 0 1px, transparent 1px 25%) bottom / 100% 5px no-repeat;
+}
+#marks .current { color: #ff9a67 }
+#seek { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none }
+#seek::-webkit-slider-thumb { opacity: 0 }
+#seek::-moz-range-thumb { opacity: 0 }
+#seek::-moz-range-track { background: transparent }
+#cursor {
+  grid-column: 2; grid-row: 1 / -1;
+  position: absolute; top: 5px; bottom: 0; z-index: 3; width: 1px; background: #ff914b; pointer-events: none;
+}
+#cursor::before { content: ''; position: absolute; width: 11px; height: 10px; left: -5px; background: inherit; clip-path: polygon(0 0,100% 0,100% 60%,50% 100%,0 60%) }
+
+.track {
+  display: grid; align-content: center; align-items: center; gap: 3px 4px;
+  grid-template-columns: minmax(0,1fr) 22px 22px;
+  padding: 0 12px;
+  background: linear-gradient(160deg, #2b2c2e, #202123);
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--tint) 75%, transparent), inset 0 1px #ffffff0a;
+}
+.track.selected { background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 23%, #28292b), #333438) }
+.track-name { justify-content: flex-start; font-size: 13px; font-weight: 560; height: 25px; overflow: hidden }
+.track-name span { font: 10px var(--mono); color: var(--tint) }
+.track button:not(.track-name), .rack button { box-shadow: var(--edge); background: linear-gradient(#494a4d,#353638); border-radius: 3px }
+.track button:not(.track-name) { height: 22px; font-size: 10px }
+.track button:hover { filter: brightness(1.25) }
+.track button:not(.track-name)[aria-pressed=true] { background: #ff985d; color: #211a16 }
+.track input { height: 20px; background: linear-gradient(to right, var(--tint) 0 var(--gain), #101113 var(--gain)) center / 100% 3px no-repeat }
+.track input[type=range]::-webkit-slider-thumb { height: 13px; width: 10px; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
+.track input[type=range]::-moz-range-thumb { height: 13px; width: 10px }
+.track output { grid-column: span 2; font: 10px var(--mono); white-space: nowrap; text-align: right; color: var(--soft) }
+.lane {
+  min-height: 0; position: relative; isolation: isolate;
+  background: repeating-linear-gradient(90deg,#ffffff0e 0 1px,transparent 1px 3.125%), #18191c;
+  border-bottom: 1px solid #0e0e10; padding: 3px 0;
+}
+.lane:nth-child(even) { background-color: #141518 }
+.lane button { border-radius: 0; border-right: 1px solid #090a0d88 }
+.lane .filled { background-color: color-mix(in srgb,var(--tint) 24%, transparent); box-shadow: inset 0 5px color-mix(in srgb,var(--tint) 85%, transparent) }
+.lane button:hover, .lane .selected { background-color: color-mix(in srgb,var(--tint) 40%, transparent) }
+.lane .selected { outline: 2px solid #e8e4f2; outline-offset: -2px }
+.lane button:focus-visible { outline: 2px solid #ffbc92 }
+.lane canvas { width: 100%; height: calc(100% - 8px); position: absolute; top: 5px; pointer-events: none; z-index: 1 }
+.lane.quiet { opacity: 0.3 }
+
+#keyboard {
+  flex: none; display: grid; grid-template-columns: var(--rail) 1fr; align-items: stretch;
+  background: linear-gradient(164deg,#424345,#2e2f31);
+  border-bottom: 1px solid #141517; box-shadow: inset 0 1px #ffffff21;
+}
+.selection { padding: 0 13px; display: flex; flex-direction: column; justify-content: center; gap: 12px; border-right: 1px solid #151517 }
+.selection h2 { display: flex; align-items: baseline; gap: 9px; font-size: 18px; font-weight: 620; text-shadow: 0 1px 2px #151517; white-space: nowrap }
+#number, #bar { font: 11px var(--mono) }
+#bar { text-transform: uppercase; letter-spacing: 1px; color: #dad9d7 }
+#steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; padding: clamp(9px, 1.7vh, 20px) 15px }
+.bank { display: flex; gap: 4px; background: linear-gradient(transparent 22px, #141517 22px); padding: 0 4px 5px; border-radius: 5px; box-shadow: 0 1px #ffffff25 }
+.bank button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px }
+.bank small { height: 20px; padding: 2px 3px; text-align: left; display: flex; align-items: center; justify-content: space-between; color: #cac9c7; font: 10px var(--mono) }
+.bank small::after { content: ''; width: 12px; height: 4px; border-radius: 2px; background: #191a1c; box-shadow: 0 1px #ffffff38, inset 0 1px #000b }
+.bank button.current small::after { background: #ff9552; box-shadow: 0 0 7px #ff692e, inset 0 1px #ffcf95 }
+.bank b {
+  display: grid; place-items: center;
+  font-size: clamp(15px,1.22vw,21px); font-weight: 640; height: clamp(50px,7vh,84px);
+  color: #262628; text-shadow: 0 1px #fff5;
+  background: linear-gradient(106deg, #d6d4cc, #f1f0eb 77%, #dbd9d3); border-radius: 4px; padding-bottom: 5px;
+  box-shadow: inset 0 1px 2px white, inset 0 -3px #0004, inset 0 -6px #0002,inset 0 -7px #fff8,0 2px 2px #000a;
+}
+.bank button.rest b { background: linear-gradient(#56575a,#3c3d3f); color: #eee; box-shadow: inset 0 1px #ffffff38,inset 0 -5px #0004,0 2px 2px #0008 }
+.bank button.current b { background: linear-gradient(110deg,#ff9a5c,#ff783e); color: #341d0f; box-shadow: inset 0 1px #ffddbc,inset 0 -5px #0004,inset 0 -6px #ffcb99 }
+.bank button:active b { transform: translateY(2px) }
+.bank button:hover b { filter: brightness(1.1) }
+.bank button:focus-visible { outline-offset: 1px }
+
+@media (max-width: 900px) {
+  :root { --rail: 146px }
+  .track { padding: 0 7px; grid-template-columns: minmax(0,1fr) 19px 19px; gap: 1px 3px }
+  .track output, .track-name span { display: none }
+  .track input { grid-column: 1/-1; height: 14px }
+  .track-name { font-size: 12px }
+  .selection h2 { font-size: 15px }
+  #steps { grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px 10px 8px }
+  .bank { padding: 0 3px 4px; background: linear-gradient(transparent 18px, #141517 18px) }
+  .bank button { gap: 2px }
+  .bank b { height: 42px }
+  .bank small { height: 18px; font-size: 9px }
+  .bank small::after { width: 8px }
+}
+@media (max-width: 540px) {
+  .toolbar { height: 33px; padding: 0 9px }
+  .toolbar h1 { width: calc(var(--rail) - 9px) }
+  .caption { padding: 0 7px }
+  .bank b { height: clamp(32px, 4.4vh, 44px) }
+  .track { padding: 0 6px; grid-template-columns: minmax(0,1fr) 17px 17px; column-gap: 2px }
+  .track-name { font-size: 11px }
+  .track button:not(.track-name) { height: 20px }
+  #marks span { padding: 6px 3px; font-size: 10px }
+  #length { font-size: 10px }
+  #keyboard { display: block }
+  .selection { flex-direction: row; justify-content: space-between; align-items: center; padding: 6px 11px 1px; border: 0 }
+}
+@media (max-height: 700px) {
+  .track { row-gap: 0 }
+  .track input { height: 14px }
+  .bank b { height: 32px }
+  #steps { padding-top: 4px; padding-bottom: 6px }
+}

@@ -1,6 +1,6 @@
 # Design notes
 
-Crust will run in the browser as a static site built with TypeScript, HTML, CSS and Vite. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 1 implements playback. The notes below also describe the editing behavior planned for later stages. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
