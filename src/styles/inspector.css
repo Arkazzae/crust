@@ -1,0 +1,72 @@
+/* The desk holds the Studio and its side panels. Code view hides the whole desk. */
+#desk { flex: 1 0 auto; display: flex; min-height: 0 }
+#desk > main { flex: 1 1 0; min-width: 0 }
+#desk:has(> #studio[hidden]), #desk:has(> #studio[hidden]) + #scrim { display: none }
+
+aside {
+  --side: 248px;
+  flex: none; width: var(--side); display: flex; flex-direction: column; min-height: 0;
+  background: #242527; color: var(--ink);
+  /* The panel takes the height of the Studio and scrolls inside it. */
+  contain: size;
+}
+#inspector { border-right: 2px solid #101113 }
+.sidehead {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  height: 39px; padding: 0 5px 0 14px; font-size: 13px;
+  background: linear-gradient(#303133, #2b2c2e); border-bottom: 1px solid #121315; box-shadow: inset 0 1px #ffffff0f;
+}
+.sidehead h2 { font-size: 13px; font-weight: 610 }
+.sidehead button { width: 32px; height: 30px; color: #babbbd }
+.sidehead button svg { width: 14px }
+.sidebody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin }
+.sidebody section { padding: 16px 14px; border-bottom: 1px solid #131416; box-shadow: 0 1px #ffffff0e }
+.sidebody section:first-child {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tint) 9%, #232426), #242527 55%);
+  box-shadow: inset 0 3px var(--tint);
+}
+.sidebody h3 { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 620 }
+.sidebody .soundname { justify-content: flex-start; gap: 9px; align-items: baseline; color: var(--tint); margin-bottom: 14px }
+#inspector-number { font: 11px var(--mono) }
+#inspector-name { font-size: 16px; font-weight: 640; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sidebody .prop { grid-template-columns: 50px minmax(0, 1fr) 56px; gap: 7px }
+.sidebody .pick-sound { position: relative; grid-template-columns: 50px minmax(0, 1fr); margin-bottom: 4px }
+.pick-sound select {
+  appearance: none; width: 100%; height: 28px; padding: 0 24px 0 9px; font-size: 12px; font-family: inherit;
+  color: #e8e6e1; background: #171819; border: 1px solid #3c3d3f; border-radius: 4px; cursor: pointer;
+}
+.pick-sound select:focus-visible { outline: 2px solid #ffc293; outline-offset: 1px }
+.pick-sound i { position: absolute; right: 8px; width: 12px; height: 12px; pointer-events: none; color: #bcbcbb }
+.pick-sound i svg { width: 100%; height: 100% }
+#envelope {
+  display: block; width: 100%; height: 64px; margin: 0 0 8px; padding: 3px; color: var(--tint); border-radius: 4px;
+  background: radial-gradient(#393b40 0.7px, transparent 0.9px) center / 9px 9px, #151618;
+  box-shadow: 0 1px #ffffff16, inset 0 2px 7px #0007;
+}
+#step-count { font: 11px var(--mono); color: #afafb1; font-weight: 400 }
+#pattern { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; margin: 0 0 14px }
+#pattern i { height: 10px; border-radius: 1px; background: #121315; box-shadow: 0 1px #ffffff12 }
+#pattern .on { background: var(--tint) }
+.transform { display: grid; grid-template-columns: 1fr 44px 44px; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: #c7c7c5 }
+.bar-tools button { height: 30px; font-size: 12px; background: linear-gradient(#3f4043, #333437); box-shadow: var(--edge); border-radius: 3px }
+.bar-tools button.wide { width: 100%; margin-top: 6px }
+#inspector-code { color: var(--soft) }
+
+#scrim { position: fixed; inset: 0; z-index: 7; background: #0a0b0cb3 }
+footer .dock { border-right: 1px solid #131416 }
+
+/* Below this width the panels open as drawers over the Studio, one at a time. */
+@media (max-width: 1179px) {
+  aside { position: fixed; top: 0; bottom: 0; z-index: 8; --side: min(84vw, 280px); box-shadow: 0 0 28px #0009 }
+  #inspector { left: 0 }
+  .sidehead { height: 44px }
+  .sidehead button { width: 40px; height: 40px }
+  .bar-tools button, .transform { min-height: 36px }
+  .sidebody .prop { height: 36px }
+}
+@media (max-width: 1179px) and (prefers-reduced-motion: no-preference) {
+  aside:not([hidden]) { animation: slide-in 0.16s ease-out }
+  #scrim:not([hidden]) { animation: fade-in 0.16s ease-out }
+}
+@keyframes slide-in { from { transform: translateX(-100%) } }
+@keyframes fade-in { from { opacity: 0 } }

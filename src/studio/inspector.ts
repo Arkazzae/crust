@@ -1,0 +1,145 @@
+import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
+import { steps, synths, type Parameter, type Span } from '../project/read.ts'
+import type { Session } from '../session/session.ts'
+import { create, get, pad } from './dom.ts'
+import { bindFader } from './fader.ts'
+import { palette } from './timeline.ts'
+
+export interface InspectorActions {
+  code(range: Span): void
+  report(error: unknown): void
+}
+
+const sounds: Record<(typeof synths)[number], string> = {
+  triangle: 'Triangle', sine: 'Sine', sawtooth: 'Sawtooth', square: 'Square', sbd: 'Kick drum',
+}
+// What superdough's synths use when a track has no envelope calls.
+const envelope: [Parameter, string, number][] = [
+  ['attack', 'Attack', 0.001], ['decay', 'Decay', 0.05], ['sustain', 'Sustain', 0.6], ['release', 'Release', 0.01],
+]
+
+// The Inspector edits the selected track: its sound, level, envelope and the focused bar.
+export function mountInspector(session: Session, actions: InspectorActions) {
+  const root = get('inspector')
+  const sound = get<HTMLSelectElement>('sound')
+  const pattern = get('pattern')
+  const svg = get('envelope')
+  const tools = ['lower', 'raise', 'shift-left', 'shift-right', 'reverse'].map(id => get<HTMLButtonElement>(id))
+  let shape = ''
+  let faders: ReturnType<typeof bindFader>[] = []
+
+  sound.replaceChildren(...synths.map(name => {
+    const option = create('option', '', sounds[name])
+    option.value = name
+    return option
+  }))
+  sound.onchange = () => attempt(() => session.setSound(session.selected, sound.value))
+  pattern.replaceChildren(...Array.from({ length: steps }, () => create('i')))
+
+  function attempt(change: () => void) {
+    try {
+      change()
+    } catch (error) {
+      actions.report(error)
+    }
+    render()
+  }
+
+  function fader(parent: HTMLElement, index: number, key: Parameter, label: string, fallback: number) {
+    const row = create('label', 'prop')
+    const input = create('input')
+    const output = create('output')
+    input.setAttribute('aria-label', label)
+    row.append(create('span', '', label), input, output)
+    parent.append(row)
+    return bindFader(input, { session, index, key, fallback, output, report: actions.report })
+  }
+
+  function build() {
+    faders.forEach(f => f.cancel())
+    const index = session.selected
+    const level = get('track-faders')
+    const shapes = get('envelope-faders')
+    level.replaceChildren()
+    shapes.replaceChildren()
+    faders = [
+      fader(level, index, 'gain', 'Volume', 1),
+      fader(level, index, 'pan', 'Pan', 0.5),
+      ...envelope.map(([key, label, fallback]) => fader(shapes, index, key, label, fallback)),
+    ]
+  }
+
+  function drawEnvelope() {
+    const index = session.selected
+    const [a, d, s, r] = envelope.map(([key, , fallback]) => session.controlAt(index, key) ?? fallback)
+    const peak = 7 + Math.sqrt(a) * 36
+    const hold = peak + Math.sqrt(d) * 35 + 7
+    const fall = hold + 26
+    const y = 53 - s * 46
+    const end = fall + Math.sqrt(r) * 38 + 6
+    const x = (n: number) => 4 + n * (171 / end)
+    const path = `M4 54 L${x(peak)} 7 Q${x(peak + (hold - peak) * 0.32)} ${y} ${x(hold)} ${y} H${x(fall)} `
+      + `Q${x(fall + (end - fall) * 0.28)} 53 175 54`
+    svg.innerHTML = `<path fill="currentColor" opacity=".14" d="${path}Z"/>`
+      + `<path d="${path}" fill="none" stroke="currentColor" stroke-width="1.7" vector-effect="non-scaling-stroke"/>`
+  }
+
+  function transform(change: (notes: string[]) => string[]) {
+    const index = session.selected
+    const bar = session.bar
+    attempt(() => session.setNotes(index, bar, change([...session.notesAt(index, bar)])))
+  }
+
+  function transpose(shift: number) {
+    transform(notes => {
+      if (notes.some(note => note !== rest && (midi(note) + shift < lowest || midi(note) + shift > highest))) {
+        throw new RangeError('Keep notes between C1 and B7.')
+      }
+      return notes.map(note => note === rest ? note : noteName(midi(note) + shift))
+    })
+  }
+
+  get('lower').onclick = () => transpose(-1)
+  get('raise').onclick = () => transpose(1)
+  get('shift-left').onclick = () => transform(notes => [...notes.slice(1), notes[0]])
+  get('shift-right').onclick = () => transform(notes => [notes.at(-1)!, ...notes.slice(0, -1)])
+  get('reverse').onclick = () => transform(notes => notes.reverse())
+  get('inspector-code').onclick = () => {
+    const track = session.project.tracks[session.selected]
+    actions.code(track.grid?.[session.bar] ?? track.literal)
+  }
+
+  function render() {
+    if (root.hidden) return
+    const index = session.selected
+    const track = session.project.tracks[index]
+    if (!track) return
+    const next = [track.id, index].join()
+    if (next !== shape) {
+      shape = next
+      build()
+    } else faders.forEach(f => f.paint())
+    root.style.setProperty('--tint', palette[index % palette.length])
+    get('inspector-number').textContent = pad(index + 1)
+    get('inspector-name').textContent = track.name
+    sound.value = track.synth
+    sound.ariaLabel = track.name + ' sound'
+    drawEnvelope()
+    const bar = session.bar
+    get('inspector-bar').textContent = 'Bar ' + pad(bar + 1)
+    const notes = track.grid ? session.notesAt(index, bar) : undefined
+    const count = notes?.filter(note => note !== rest).length ?? 0
+    get('step-count').textContent = notes ? `${count} / ${steps}` : 'Rule'
+    pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
+    for (const button of tools) button.disabled = !count
+  }
+
+  return {
+    render,
+    cancel() { faders.forEach(f => f.cancel()) },
+    rebuild() {
+      shape = ''
+      render()
+    },
+  }
+}

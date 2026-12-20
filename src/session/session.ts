@@ -2,7 +2,7 @@ import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
 import { applyPatches, barPatches, checkNotes, type Patch } from '../project/grid.ts'
 import { identity, type Identity } from '../project/identity.ts'
-import { bars, steps, type Parameter, type Span } from '../project/read.ts'
+import { bars, steps, synths, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -323,6 +323,18 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
   }
 
+  // The sound keeps its quote style. Only the name between the quotes changes.
+  function setSound(index: number, synth: string) {
+    requireClean()
+    if (!(synths as readonly string[]).includes(synth)) throw new RangeError(`Choose one of ${synths.join(', ')}.`)
+    const voice = track(index)
+    if (voice.synth === synth) return cancel()
+    const { start, end } = voice.sound
+    const next = score(applyPatches(project.source, [{ start: start + 1, end: end - 1, text: synth }]), project,
+      project.tracks.map(identity))
+    commit(next, index, 'control')
+  }
+
   function setControl(index: number, key: Parameter, value: number) {
     setControls(index, { [key]: value }, key)
   }
@@ -407,7 +419,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < bars) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, beginControl, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, beginControl, setNotes, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }
