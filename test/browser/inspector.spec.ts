@@ -103,6 +103,35 @@ test('on a small screen the Inspector opens as a drawer that Escape or the page 
   await page.mouse.click(360, 400)
   await expect(inspector).toBeHidden()
 
+  // The drawer leaves the transport and the footer in reach.
+  await toggle.click()
+  const drawer = (await inspector.boundingBox())!
+  const header = (await page.locator('body > header').boundingBox())!
+  const footer = (await page.locator('body > footer').boundingBox())!
+  expect(drawer.y).toBeGreaterThanOrEqual(Math.max(0, header.y + header.height) - 1)
+  expect(drawer.y + drawer.height).toBeLessThanOrEqual(footer.y + 1)
+
+  // Show in Code closes the drawer, so the Studio is clear on the way back.
+  await inspector.getByRole('button', { name: 'Show in Code' }).click()
+  await expect(page.locator('#code')).toBeVisible()
+  await page.locator('#code-tab').focus()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#code')).toBeVisible()
+  await page.locator('#studio-tab').click()
+  await expect(inspector).toBeHidden()
+  await expect(page.locator('#scrim')).toBeHidden()
+
+  // Escape in Code belongs to Code, even with a drawer left open in Studio.
+  await toggle.click()
+  await page.locator('#code-tab').click()
+  await expect(inspector).toBeHidden()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#code-tab')).toBeFocused()
+  await page.locator('#studio-tab').click()
+  await expect(inspector).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(inspector).toBeHidden()
+
   // An open drawer never covers the page again by itself.
   await toggle.click()
   await page.reload()

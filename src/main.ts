@@ -58,7 +58,14 @@ async function openStudio() {
     changed: () => timeline.updateMix(),
     report: warn,
   })
-  const inspector = mountInspector(session, { code: range => code.edit(range), report: warn })
+  const inspector = mountInspector(session, {
+    code(range) {
+      // A drawer would cover the Studio again on the way back from Code.
+      closeDrawer(false)
+      code.edit(range)
+    },
+    report: warn,
+  })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -288,6 +295,7 @@ async function openStudio() {
     get(side).hidden = !open
     pressed(get(side + '-toggle'), open)
     scrim.hidden = !narrow.matches || !sides.some(item => prefs[item])
+    placeDrawers()
     if (side === 'inspector' && open) inspector.render()
     if (side === 'inspector' && !open) inspector.cancel()
     if (focus) get(open ? side + '-close' : side + '-toggle').focus()
@@ -299,16 +307,26 @@ async function openStudio() {
     // A drawer never opens by itself over the page on a small screen.
     showSide(side, prefs[side] && !narrow.matches)
   }
-  function closeDrawer() {
+  function closeDrawer(focus = true) {
     const open = sides.find(side => prefs[side])
-    if (!narrow.matches || !open) return false
-    showSide(open, false, true)
+    if (!narrow.matches || !open || get('studio').hidden) return false
+    showSide(open, false, focus)
     return true
   }
-  scrim.onclick = closeDrawer
+  scrim.onclick = () => closeDrawer()
   narrow.addEventListener('change', () => {
     scrim.hidden = !narrow.matches || !sides.some(item => prefs[item])
+    placeDrawers()
   })
+  // A drawer fills the space between the header and the footer that are on screen, so the transport stays in reach.
+  const [top, bottom] = ['header', 'footer'].map(name => document.querySelector<HTMLElement>('body > ' + name)!)
+  function placeDrawers() {
+    if (scrim.hidden) return
+    document.body.style.setProperty('--drawer-top', Math.max(0, top.getBoundingClientRect().bottom) + 'px')
+    document.body.style.setProperty('--drawer-bottom', Math.max(0, innerHeight - bottom.getBoundingClientRect().top) + 'px')
+  }
+  addEventListener('scroll', placeDrawers, { passive: true })
+  addEventListener('resize', placeDrawers)
 
   projects = mountProjects(session, library, source, {
     closeMenu,
