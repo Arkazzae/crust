@@ -59,8 +59,8 @@ Only **Prism Cutoff** is editable by dial so far. Use Code for the other support
 
 Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on the keys below the arrangement.
 
-1. Press **Play** and click **Glass Keys** in bar 4. This bar repeats bar 1 note for note.
-2. Focus the first key and press ↑. The step changes from c4 to c#4 on the next pass. Open **Piano roll** to see the same bar as notes.
+1. Press **Play** and click **Glass Keys** in bar 4. This bar repeats bar 1 note for note. **Follow** turns off, so the keys stay on bar 4 while the loop plays on.
+2. Drag the first key up slightly, or give it focus and press ↑. The step rises from c4 to c#4 on the next pass. Open **Piano roll** to see the same bar as notes.
 3. Open **Code**. Only the first note of the fourth group changed. The other seven bars, comments and spacing stay as they were. Undo restores the original text.
 
 ![Glass Keys bar 4 with its first step raised to c#4 in the keys and piano roll](docs/assets/studio-arrange.png)

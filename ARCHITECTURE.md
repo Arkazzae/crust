@@ -64,7 +64,7 @@ The transport belongs to the session. Opening an editor or resizing the timeline
 
 Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels. Clips, keys and piano roll cells are buttons with a roving focus.
 
-With **Follow** on, the keys and the piano roll show the bar under the playhead, and a zoomed arrangement turns a page at a time. Clicking a clip cues playback there and keeps Follow on. Moving the focus to another bar with the arrow keys turns it off. Dragging a clip or tuning a key holds the current bar until release.
+With **Follow** on, the keys and the piano roll show the bar under the playhead, and a zoomed arrangement turns a page at a time. Clicking a clip during playback, moving the focus to another bar or editing a step turns Follow off, so the keys stay on the chosen bar. Dragging a clip or tuning a key holds the current bar until release.
 
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 
