@@ -140,6 +140,24 @@ test('more than eight parts or 32 bars, and tempos Crust cannot play, are report
   assert.match(quick.source, /setcpm\(50\)/)
 })
 
+test('a long file arranges without running out of stack', () => {
+  // Unclosed repeats of one pitch must not slow the reader down.
+  const held = smf(1, 96, [...Array.from({ length: 50_000 }, () => [0, 0x90, 60, 100]).flat(), ...end])
+  assert.equal(parseMidi(held).tracks[0].notes.length, 50_000)
+  // The reader allows 200,000 notes, more than a spread into Math.max can take.
+  const count = 200_000
+  const plan = arrangeMidi({
+    format: 1, division: 96, tempos: [], meters: [],
+    tracks: [{
+      name: 'Long', programs: new Map(), ignored: 0,
+      notes: Array.from({ length: count }, (_, i) => ({ tick: i * 12, duration: 12, pitch: 48 + (i % 24), velocity: 1 + (i % 127), channel: 0 })),
+    }],
+  }, 'Long')
+  assert.equal(plan.bars, 32)
+  assert.equal(plan.total, count)
+  assert.ok(plan.changes.includes(`Kept the first 32 bars. ${count - 32 * 32} later notes left out.`))
+})
+
 test('a file that fills every limit still opens', () => {
   // Eight tracks of 32 bars, a four-note chord on every thirty-second step, each a little softer than the last.
   const chord = [61, 63, 66, 68]

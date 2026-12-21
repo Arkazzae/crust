@@ -88,7 +88,9 @@ export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
     const start = Math.round(note.tick / unit)
     return { start, end: Math.max(start + 1, Math.round((note.tick + note.duration) / unit)) }
   }
-  const last = Math.max(...parts.flatMap(part => part.notes.map(note => place(note).start)))
+  // Loops, not spreads: a file may hold 200,000 notes.
+  let last = 0
+  for (const part of parts) for (const note of part.notes) last = Math.max(last, place(note).start)
   let bars = Math.floor(last / 32) + 1
   if (bars > maxBars) {
     const later = parts.reduce((sum, part) => sum + part.notes.filter(note => place(note).start >= maxBars * 32).length, 0)
@@ -130,7 +132,8 @@ export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
       steps.set(step, tones)
     }
     // Velocities are measured against the part's loudest note. The instrument's volume keeps the synths balanced.
-    const loudest = Math.max(1, ...[...steps.values()].flatMap(tones => [...tones.values()].map(tone => tone.velocity)))
+    let loudest = 1
+    for (const tones of steps.values()) for (const tone of tones.values()) loudest = Math.max(loudest, tone.velocity)
     const notes = Array.from({ length: bars }, () => [] as (Note & { velocity: number })[])
     for (const [step, tones] of [...steps].sort((a, b) => a[0] - b[0])) {
       const chosen = [...tones].sort((a, b) => b[1].velocity - a[1].velocity || b[0] - a[0]).slice(0, chordLimit)
