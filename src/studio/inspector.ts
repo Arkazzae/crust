@@ -1,6 +1,6 @@
 import { soundNames } from '../devices/devices.ts'
 import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
-import { steps, synths, type Parameter, type Span } from '../project/read.ts'
+import { synths, ticks, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad } from './dom.ts'
 import { bindFader } from './fader.ts'
@@ -32,7 +32,6 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     return option
   }))
   sound.onchange = () => attempt(() => session.setSound(session.selected, sound.value))
-  pattern.replaceChildren(...Array.from({ length: steps }, () => create('i')))
 
   function attempt(change: () => void) {
     try {
@@ -144,7 +143,9 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     get('inspector-bar').textContent = 'Bar ' + pad(bar + 1)
     const notes = track.grid ? session.notesAt(index, bar) : undefined
     const count = notes?.filter(note => note !== rest).length ?? 0
-    get('step-count').textContent = notes ? `${count} / ${steps}` : 'Rule'
+    const total = notes?.length ?? ticks
+    if (pattern.childElementCount !== total) pattern.replaceChildren(...Array.from({ length: total }, () => create('i')))
+    get('step-count').textContent = notes ? `${count} / ${total}` : 'Rule'
     pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
     for (const button of tools) button.disabled = !count
     const only = session.project.tracks.length === 1

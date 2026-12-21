@@ -1,4 +1,4 @@
-import { bars, steps } from '../project/read.ts'
+import { defaultBars, ticks } from '../project/read.ts'
 
 export interface Engine {
   prepare(): Promise<void>
@@ -12,6 +12,8 @@ export function createTransport(
   engine: Engine,
   report: (error: unknown) => void,
   invalidate: () => void = () => {},
+  /** The project's length in bars. Playback loops over it. */
+  length: () => number = () => defaultBars,
 ) {
   let state: 'idle' | 'starting' | 'playing' = 'idle'
   let cue = 0
@@ -23,7 +25,7 @@ export function createTransport(
   function position() {
     if (state !== 'playing') return cue
     const absolute = engine.position()
-    return absolute >= end ? 0 : absolute % bars
+    return absolute >= end ? 0 : absolute % length()
   }
 
   function stop(at = 0) {
@@ -38,6 +40,7 @@ export function createTransport(
   function setLoop(value: boolean) {
     loop = value
     const current = state === 'playing' ? engine.position() : cue
+    const bars = length()
     end = loop ? Infinity : (Math.floor(current / bars) + 1) * bars
     engine.setEnd(end)
     clearInterval(timer)
@@ -76,7 +79,7 @@ export function createTransport(
 
   function seek(at: number) {
     if (!Number.isFinite(at)) return
-    cue = Math.max(0, Math.min(bars - 1 / steps, at))
+    cue = Math.max(0, Math.min(length() - 1 / ticks, at))
     invalidate()
     if (state !== 'playing') return
     engine.stop()

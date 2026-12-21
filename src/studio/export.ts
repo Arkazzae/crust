@@ -7,7 +7,6 @@ import { encodeMp3 } from '../export/mp3.ts'
 import { midiTracks } from '../export/notes.ts'
 import { canEncodeOpus, encodeOpus, opusRate } from '../export/opus.ts'
 import { encodeWav, normalize, peak, type Audio, type Depth } from '../export/wav.ts'
-import { bars } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { safeName, save } from '../storage/files.ts'
 import { create, get } from './dom.ts'
@@ -70,6 +69,10 @@ export function mountExport(session: Session, actions: ExportActions) {
 
   const audioOnly = () => [...form.querySelectorAll<HTMLElement>('[data-audio]')]
 
+  // An export renders at most 128 bars, so a longer project offers fewer loops.
+  const mostLoops = () => Math.max(1, Math.floor(128 / session.project.length))
+  const loopCount = () => Math.max(1, Math.min(mostLoops(), Math.round(Number(loops.value)) || 1))
+
   function update() {
     const kind = format.value as Format
     const choices = qualities[kind]
@@ -91,9 +94,11 @@ export function mountExport(session: Session, actions: ExportActions) {
     option('stems').hidden = midi
     if (midi && content.value === 'stems') content.value = 'mix'
     normal.disabled = content.value === 'stems'
-    const count = Math.max(1, Math.min(16, Math.round(Number(loops.value)) || 1))
-    const length = count * bars / session.project.cps + (midi ? 0 : Number(tail.value) || 0)
-    summary.textContent = `${count * bars} bars at ${session.project.bpm} BPM · ${seconds(length)}`
+    loops.max = String(mostLoops())
+    const count = loopCount()
+    const bars = count * session.project.length
+    const length = bars / session.project.cps + (midi ? 0 : Number(tail.value) || 0)
+    summary.textContent = `${bars} bars at ${session.project.bpm} BPM · ${seconds(length)}`
   }
 
   form.oninput = update
@@ -111,8 +116,7 @@ export function mountExport(session: Session, actions: ExportActions) {
     const project: Score = session.project
     const kind = format.value as Format
     const scope = content.value as Content
-    const count = Math.max(1, Math.min(16, Math.round(Number(loops.value)) || 1))
-    const cycles = count * bars
+    const cycles = loopCount() * project.length
     const tracks = scope === 'track' ? [project.tracks[session.selected]] : project.tracks
     const title = safeName(project.title)
     if (kind === 'midi') {

@@ -1,6 +1,5 @@
 import type { Voice } from '../audio/score.ts'
 import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
-import { bars, steps } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad, pressed } from './dom.ts'
 
@@ -69,7 +68,23 @@ export function mountKeys(editor: BarEditor) {
     paint()
   }
 
-  const keys = Array.from({ length: steps }, (_, step) => {
+  let keys: HTMLButtonElement[] = []
+  // One key per step of the bar, in banks of four.
+  function layout(count: number) {
+    if (keys.length === count) return
+    keys = Array.from({ length: count }, (_, step) => make(step))
+    const banks = []
+    for (let i = 0; i < count; i += 4) {
+      const bank = create('div', 'bank')
+      bank.append(...keys.slice(i, i + 4))
+      banks.push(bank)
+    }
+    pads.replaceChildren(...banks)
+    pads.style.setProperty('--banks', String(banks.length))
+    current = -1
+  }
+
+  function make(step: number) {
     const key = create('button')
     key.append(create('small', '', pad(step + 1)), create('b'))
     key.tabIndex = step ? -1 : 0
@@ -109,7 +124,7 @@ export function mountKeys(editor: BarEditor) {
       if (event.metaKey || event.ctrlKey || event.altKey || gesture) return
       if (['ArrowRight', 'ArrowLeft'].includes(event.key)) {
         event.preventDefault()
-        const next = keys[(step + (event.key === 'ArrowRight' ? 1 : -1) + steps) % steps]
+        const next = keys[(step + (event.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length]
         key.tabIndex = -1
         next.tabIndex = 0
         next.focus()
@@ -126,15 +141,12 @@ export function mountKeys(editor: BarEditor) {
       }
     }
     return key
-  })
-  for (let i = 0; i < steps; i += 4) {
-    const bank = create('div', 'bank')
-    bank.append(...keys.slice(i, i + 4))
-    pads.append(bank)
   }
+  layout(16)
   rule.onclick = () => editor.code()
-  get('bar-back').onclick = () => editor.focus((bar + bars - 1) % bars)
-  get('bar-next').onclick = () => editor.focus((bar + 1) % bars)
+  const bars = () => session.project.length
+  get('bar-back').onclick = () => editor.focus((bar + bars() - 1) % bars())
+  get('bar-next').onclick = () => editor.focus((bar + 1) % bars())
 
   function paint() {
     if (!track) return
@@ -148,6 +160,7 @@ export function mountKeys(editor: BarEditor) {
       return
     }
     const notes = session.notesAt(index(), bar)
+    layout(notes.length)
     keys.forEach((key, step) => {
       const note = notes[step]
       const on = note !== rest
@@ -168,7 +181,8 @@ export function mountKeys(editor: BarEditor) {
       paint()
     },
     render(position: number) {
-      const step = Math.floor(position) === bar ? Math.floor(position * steps) % steps : -1
+      const count = keys.length
+      const step = Math.floor(position) === bar ? Math.floor(position * count) % count : -1
       if (step === current) return
       current = step
       keys.forEach((key, i) => key.classList.toggle('current', i === step))

@@ -1,4 +1,4 @@
-import { bars, type Parameter, type Track } from './read.ts'
+import { type Parameter, type Track } from './read.ts'
 
 export type Initial = Partial<Record<Parameter, number>>
 /** Track and clip IDs, and the control values a track opened with. A double-click on a dial restores them. */
@@ -39,12 +39,17 @@ function match<T>(before: T[], after: T[], tests: ((a: T, b: T) => boolean)[]) {
   return result
 }
 
-function groups(notes: string) {
+function groups(notes: string, length: number) {
   const parts = [...notes.matchAll(/\[([^[\]]*)\]/g)].map(m => m[1].trim().replace(/\s+/g, ' '))
-  return parts.length === bars && /^<\s*(\[[^[\]]*\]\s*){8}>$/.test(notes) ? parts : []
+  return parts.length === length && /^<\s*(\[[^[\]]*\]\s*)+>$/.test(notes) ? parts : []
 }
 
-export function assignIdentities(tracks: Track[], previous: (Track & Identity)[] = []) {
+/** A clip ID for every bar of the project, keeping the IDs that still fit. */
+function fit(clips: string[], length: number) {
+  return Array.from({ length }, (_, i) => clips[i] ?? newId())
+}
+
+export function assignIdentities(tracks: Track[], previous: (Track & Identity)[] = [], length: number) {
   const order = match<Track>(previous, tracks, [
     (a, b) => a.notes === b.notes && a.synth === b.synth && a.name === b.name,
     (a, b) => a.controls.orbit !== undefined && a.controls.orbit.value === b.controls.orbit?.value
@@ -57,11 +62,15 @@ export function assignIdentities(tracks: Track[], previous: (Track & Identity)[]
   return tracks.map((track, i): Identity => {
     const old = previous[order[i]]
     if (!old) return {
-      id: newId(), clips: Array.from({ length: bars }, newId),
+      id: newId(), clips: Array.from({ length }, newId),
       initial: initialValues(track),
     }
-    if (old.notes === track.notes) return identity(old)
-    const positions = match(groups(old.notes), groups(track.notes), [(a, b) => a === b, () => true])
-    return { ...identity(old), clips: old.clips.map((id, j) => old.clips[positions[j]] ?? id) }
+    if (old.notes === track.notes && old.clips.length === length) return identity(old)
+    const positions = match(groups(old.notes, old.clips.length), groups(track.notes, length), [(a, b) => a === b, () => true])
+    // Unmatched bars keep the ID of their place unless a moved bar took it.
+    const taken = new Set(positions.filter(j => j >= 0))
+    const clips = positions.length ? positions.map((j, i) => j >= 0 ? old.clips[j]
+      : !taken.has(i) && old.clips[i] ? old.clips[i] : newId()) : old.clips
+    return { ...identity(old), clips: fit(clips, length) }
   })
 }

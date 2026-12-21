@@ -1,8 +1,9 @@
-import { bars, steps, SourceError } from '../project/read.ts'
+import { resolution } from '../project/grid.ts'
+import { defaultBars, SourceError } from '../project/read.ts'
 
 export function blankProject(title: string) {
-  const rest = '[' + Array(steps).fill('~').join(' ') + ']'
-  const notes = '<' + Array(bars).fill(rest).join(' ') + '>'
+  const rest = '[' + Array(resolution).fill('~').join(' ') + ']'
+  const notes = '<' + Array(defaultBars).fill(rest).join(' ') + '>'
   return `// ${title}
 setcpm(26)
 

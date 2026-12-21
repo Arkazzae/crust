@@ -1,5 +1,4 @@
 import source from './project/glass-prelude.strudel?raw'
-import { bars } from './project/read.ts'
 import { monitorMix } from './audio/score.ts'
 import { openLibrary } from './storage/library.ts'
 import { mountProjects, reportStorage } from './storage/projects.ts'
@@ -48,7 +47,7 @@ async function openStudio() {
   const session = createSession(source, syncEdit)
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
-  const transport = createTransport(audio.engine, report, invalidate)
+  const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
   const exporter = mountExport(session, {
     release() {
       transport.stop()
@@ -208,7 +207,7 @@ async function openStudio() {
   redo.onclick = () => history(true)
 
   function labelProject() {
-    const { title, bpm } = session.project
+    const { title, bpm, length: bars } = session.project
     document.title = title + ' · Crust Studio'
     get('title').textContent = title
     get('bpm').textContent = String(Number(bpm.toFixed(2)))
@@ -259,8 +258,12 @@ async function openStudio() {
     transport.setLoop(!transport.loop)
     pressed(get('loop'), transport.loop)
   }
-  get('previous').onclick = () => seek((Math.floor(transport.position()) + bars - 1) % bars)
-  get('next').onclick = () => seek((Math.floor(transport.position()) + 1) % bars)
+  const step = (delta: number) => {
+    const bars = session.project.length
+    seek((Math.floor(transport.position()) + bars + delta) % bars)
+  }
+  get('previous').onclick = () => step(-1)
+  get('next').onclick = () => step(1)
   function labelPosition() {
     const title = elapsed.checked ? 'Show bar position' : 'Show elapsed time'
     position.title = title

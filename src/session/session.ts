@@ -1,9 +1,9 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
-import { applyPatches, barPatches, checkNotes, type Patch } from '../project/grid.ts'
+import { applyPatches, barPatches, checkNotes, resolution, type Patch } from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { envelope, instrument, level } from '../project/instruments.ts'
-import { bars, skipTrivia, steps, synths, type Parameter, type Span } from '../project/read.ts'
+import { skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -49,7 +49,7 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   function setCue(position: number) {
-    if (position === cue || !(position >= 0 && position < bars)) return
+    if (position === cue || !(position >= 0 && position < project.length)) return
     cue = position
     changed('view')
   }
@@ -59,7 +59,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     return {
       source: project.source, draft: dirty() ? draft : undefined,
       ids: project.tracks.map(identity), track: track.id,
-      clip: track.clips[Math.floor(cue)], step: Math.floor(cue * steps) % steps, fallback,
+      clip: track.clips[Math.floor(cue)], step: Math.floor(cue * ticks) % ticks, fallback,
     }
   }
 
@@ -76,7 +76,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     const index = project.tracks.findIndex(t => t.id === saved?.track)
     selected = index < 0 ? Math.min(2, project.tracks.length - 1) : index
     const clip = saved ? project.tracks[selected].clips.indexOf(saved.clip) : -1
-    cue = clip < 0 ? 0 : clip + (saved?.step ?? 0) / steps
+    cue = clip < 0 ? 0 : clip + (saved?.step ?? 0) / ticks
     bar = Math.floor(cue)
     past.length = future.length = 0
   }
@@ -168,7 +168,7 @@ export function createSession(source: string, changed: (change: Change) => void 
 
   function stepsAt(index: number, at: number) {
     const value = grid(index)[at]
-    if (!value) throw new RangeError(`Choose a bar from 1 to ${bars}.`)
+    if (!value) throw new RangeError(`Choose a bar from 1 to ${project.length}.`)
     return value.steps.map(step => step.note)
   }
 
@@ -363,7 +363,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     }
   }
 
-  // A new track comes last, with eight empty bars, a unique name and a free orbit.
+  // A new track comes last, with an empty bar for each bar of the project, a unique name and a free orbit.
   function addTrack(key: string) {
     requireClean()
     const kind = instrument(key)
@@ -379,8 +379,8 @@ export function createSession(source: string, changed: (change: Change) => void 
     const last = tracks.at(-1)!
     const lead = source.slice(source.lastIndexOf('\n', last.start - 1) + 1, last.start)
     const indent = root.open === undefined || lead.trim() ? '  ' : lead
-    const rest = Array.from({ length: steps }, () => '~').join(' ')
-    const notes = '<' + Array.from({ length: bars }, () => `[${rest}]`).join(' ') + '>'
+    const rest = Array.from({ length: resolution }, () => '~').join(' ')
+    const notes = '<' + Array.from({ length: project.length }, () => `[${rest}]`).join(' ') + '>'
     const calls = (keys: Parameter[]) => keys.map(k => `.${k}(${format(control(k), kind.controls[k]!)})`).join('')
     const extra = (Object.keys(kind.controls) as Parameter[]).filter(key => !envelope.includes(key) && !level.includes(key))
     const text = `// ${name}${eol}${indent}note("${notes}").s("${kind.synth}")`
@@ -391,7 +391,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     const patch = root.open === undefined
       ? { start: root.start, end: root.end, text: `stack(${eol}${indent}${source.slice(root.start, root.end)},${eol}${eol}${indent}${text}${eol})` }
       : { start: last.end, end: last.end, text: `,${eol}${eol}${indent}${text}` }
-    const fresh = { id: newId(), clips: Array.from({ length: bars }, newId), initial: { ...kind.controls, orbit } }
+    const fresh = { id: newId(), clips: Array.from({ length: project.length }, newId), initial: { ...kind.controls, orbit } }
     const next = attempt(applyPatches(source, [patch]), [...tracks.map(identity), fresh])
     if (!structural(next, tracks.map((_, i) => i), { name, synth: kind.synth, orbit })) unsafe('tracks')
     commit(next, tracks.length, 'code')
@@ -500,7 +500,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     /** The bar shown on the keys and in the piano roll. Playback keeps its own cue. */
     get bar() { return bar },
     focusBar(at: number) {
-      if (Number.isInteger(at) && at >= 0 && at < bars) bar = at
+      if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
     setControl, setControls, setSound, addTrack, removeTrack, beginControl, setNotes, moveBar, beginNotes, cancel,

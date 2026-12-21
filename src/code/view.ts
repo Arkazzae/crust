@@ -1,4 +1,4 @@
-import { bars, readProject, SourceError, type Parameter, type Span } from '../project/read.ts'
+import { readProject, SourceError, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from '../studio/dom.ts'
 import { palette } from '../studio/timeline.ts'
@@ -44,7 +44,7 @@ export function mountCode(session: Session, actions: Actions) {
     if (dirty) status('Unapplied draft. Playback uses the last applied version.', 'draft')
     else {
       const count = session.project.tracks.length
-      status(`Applied · ${count} ${count === 1 ? 'track' : 'tracks'} · ${bars} cycles`)
+      status(`Applied · ${count} ${count === 1 ? 'track' : 'tracks'} · ${session.project.length} cycles`)
     }
   }
 
