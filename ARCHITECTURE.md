@@ -158,6 +158,16 @@ A MIDI message is not a user gesture, so it cannot start audio. The Connect butt
 
 **Try it.** Connect a MIDI keyboard, hold a pad note through a few bars of playback and play fast runs over it. The arrangement's long notes should keep sounding. [Unit tests](test/live.test.ts) read MIDI messages, the key layout and links. [Browser tests](test/browser/live.spec.ts) play a simulated MIDI keyboard, learn a knob, change programs and check a browser without Web MIDI.
 
+## Recording notes
+
+A take places each note where the player heard the beat, not where its voice started. [The live controller](src/studio/live.ts) keeps the timestamp of each key, from the MIDI event or the keyboard event, and turns it into audio time with `getOutputTimestamp()`: the time of the sound coming out of the speakers at that moment. The [output](src/audio/output.ts) ties audio time to the transport's cycles with an anchor: each note the scheduler sends, and the time it sounds. Without an output timestamp, Crust estimates the same from the output latency.
+
+The count-in starts the transport a bar before the cue, and the scheduler drops notes before the cue, so a cue at the start does not wrap to the last bar. A click pattern joins the mix only while recording. It never reaches the source or an export, because exports render their own patterns. The position shows the count until the cue.
+
+[The recorder](src/studio/record.ts) keeps the take to itself and writes it once, with `replaceNotes`, when playback stops, seeks or Code opens: one revision and one undo step. It never holds the take in a session preview, because a linked knob would cancel it. A take is dropped, with a message, if its track was removed or the length, tempo, grid or a Code draft changed while it recorded. [Placing a take](src/live/take.ts) folds its cycles by the loop's length onto the track's own grid of 16 or 32 steps. Replace keeps, for each step, only the last pass that played it, and overdub keeps every note there. The notes then go through the same [placement](src/import/place.ts) as a MIDI import, which makes chords of up to four, ends a note where the next starts and counts what it changed for the summary. Bars the take did not reach stay exactly as they were.
+
+**Try it.** Loop a bar, record a few notes in overdub, go round twice and stop. One undo removes both passes. [Unit tests](test/take.test.ts) place takes with known times. [Browser tests](test/browser/record.spec.ts) count in, record from the computer keys in both modes and stop during the count-in.
+
 ## Input and dependencies
 
 Project files are data. Validate their shape, sizes and parameter ranges before changing the current session. Opening a file must never execute arbitrary JavaScript. Keep unrecognized source intact and explain which expressions are available in Code only. Include the Strudel copyright, license and corresponding source with integrated builds.

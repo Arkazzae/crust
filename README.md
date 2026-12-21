@@ -191,6 +191,22 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 | Play notes / octave / velocity | A MIDI keyboard | A to ’ and W to P / Z, X / C, V once the computer keys are on |
 | Link a dial or fader to a MIDI control | Right-click it, choose **Link to MIDI control…**, then move the knob | Shift + F10 on it, choose the same item, then move the knob. Esc cancels |
 
+## Record notes
+
+Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
+
+With **Loop** on, a take goes round the project until you stop it. **Live** chooses what happens to notes already there:
+
+- **Replace what the playhead passes** clears the steps the playhead went over and keeps the take's notes there. Going round again, the last pass over a step wins.
+- **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts.
+
+The click plays on every beat while recording, unless you switch it off in **Live**. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Seeking, opening Code or stopping ends it, and opening another project drops it.
+
+| Action | Pointer | Keyboard |
+| --- | --- | --- |
+| Record notes / stop and write the take | **Rec** in the transport | R, or Space to stop |
+| Stop during the count-in | **Rec** | Esc |
+
 ## Save and reopen projects
 
 Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device, view and master. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
