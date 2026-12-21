@@ -87,7 +87,7 @@ async function openStudio() {
     release() {
       transport.stop()
       live.release()
-      audio.detach()
+      return audio.detach()
     },
     master: () => master,
     async sounds(tracks) {

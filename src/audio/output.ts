@@ -124,14 +124,23 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     setEnd(cycle) { end = cycle },
   }
 
-  // An offline render closes the live context. The next Play prepares a new one.
-  function detach() {
+  /**
+   * An offline render takes SuperDough's context, so the live one closes first, and the next Play prepares a new one.
+   * SuperDough empties its pool of reusable nodes when the context changes, but a voice that ends while the old
+   * context closes hands its nodes back afterwards, and a render that reused one would fail. Resolves once the old
+   * context has closed and its last voices have ended.
+   */
+  async function detach() {
     clock?.stop()
     clock = undefined
     ready = undefined
     chain = undefined
     monitor = undefined
     analysers = []
+    const live = context as AudioContext | undefined
+    if (!live || live.state === 'closed') return
+    await live.close().catch(() => {})
+    await new Promise(resolve => setTimeout(resolve))
   }
 
   return {
