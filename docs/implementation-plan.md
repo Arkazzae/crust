@@ -129,6 +129,8 @@ Each stage follows the same rule as the first six: Studio writes ordinary Strude
 
 ### 8. A synth device for every built-in source
 
+[Try Nova](../README.md#shape-the-sound), [inspect its modules](../src/devices/devices.ts) or [read the synth tests](../test/browser/synth.spec.ts).
+
 Add a device that chooses the oscillator and sets unison, detune, pulse width, FM, the filter envelope and LFO and the pitch envelope. It needs choice controls next to dials and a larger panel, and it owns `.s()`. Phaser, chorus, tremolo and a per-track compressor follow as small devices. There is no modulation matrix: only what SuperDough offers as controls.
 
 ### 9. Presets
