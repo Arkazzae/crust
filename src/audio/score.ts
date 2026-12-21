@@ -2,7 +2,7 @@ import { note, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { readGrid, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
-import { defaultBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
+import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 function toPattern(track: Track) {
   let pattern = note(mini(track.notes)).s(track.synth)
@@ -23,7 +23,7 @@ function query(pattern: ReturnType<typeof toPattern>, length: number) {
         duration: Number(hap.duration),
         note: String(hap.value.note).toLowerCase(),
       })
-      if (events.length > 512) return events
+      if (events.length > limits.events) return events
     }
   }
   return events
@@ -48,9 +48,9 @@ function voice(track: Track & Identity, length: number, previous?: Voice, same =
       previous.controls.fast?.value === track.controls.fast?.value &&
       previous.controls.slow?.value === track.controls.slow?.value
     const events = sameNotes ? previous.events : query(pattern, length)
-    if (events.length > 512 || events.some(e => !/^[a-g][#b]?[0-8]$/.test(e.note)
+    if (events.length > limits.events || events.some(e => !/^[a-g][#b]?[0-8]$/.test(e.note)
       || !Number.isFinite(e.start) || !Number.isFinite(e.duration))) {
-      throw new SourceError(`Use up to 512 pitched notes per track over ${length} cycles.`, track.literal)
+      throw new SourceError(`Use up to 4096 pitched notes per track over ${length} cycles.`, track.literal)
     }
     return { ...track, pattern, events, grid: readGrid(track, length) }
   } catch (error) {
@@ -59,9 +59,20 @@ function voice(track: Track & Identity, length: number, previous?: Voice, same =
   }
 }
 
+// The bar count most step-grid tracks share sets the project's length, the longer one on a tie.
+// A track with another count plays as a rule until it is given the same length in Code.
+function lengthOf(tracks: Track[]) {
+  const counts = new Map<number, number>()
+  for (const track of tracks) {
+    const bars = readGrid(track)?.length
+    if (bars && bars <= maxBars) counts.set(bars, (counts.get(bars) ?? 0) + 1)
+  }
+  return [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? defaultBars
+}
+
 export function score(source: string, previous?: Score, ids?: Identity[]): Score {
   const project = readProject(source)
-  const length = defaultBars
+  const length = lengthOf(project.tracks)
   const identities = ids?.map(identity) ?? assignIdentities(project.tracks, previous?.tracks, length)
   if (identities.length !== project.tracks.length || identities.some(item => item.clips.length !== length)) {
     throw new Error('Track data does not match the saved source.')

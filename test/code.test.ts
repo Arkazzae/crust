@@ -96,10 +96,10 @@ test('single tracks, tempo, changed notes and missing devices work across undo',
 
 test('the reader bounds pattern work before playback and refuses executable input', () => {
   for (const text of [
-    'x'.repeat(32001), 'stack()', 'stack(...tracks)', 'setcpm(25)', 'play()',
+    'x'.repeat(240_001), 'stack()', 'stack(...tracks)', 'setcpm(25)', 'play()',
     'note("~").s("sine").pan(1 / 2)', 'note("~").s("sine").constructor(1)',
     'note("~").s("sine").gain(0.1).gain(0.2)', 'note("~").s("remote")',
-    ...['~*0', '~*9', '~!9', '~*2*2', '[[[~]*8]*8]*8!8', '[[[[[[[~]]]]]]]', '<[~>]', '~'.repeat(2301)]
+    ...['~*0', '~*9', '~!9', '~*2*2', '[[[[~]*8]*8]*8]*8!8', '[[[[[[[~]]]]]]]', '<[~>]', '~'.repeat(20_001), '[_ ~]', '[~, _]']
       .map(line => `note("${line}").s("sine")`),
   ]) assert.throws(() => readProject(text), SourceError)
 })

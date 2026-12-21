@@ -130,6 +130,7 @@
       <button id="paste-bar" aria-label="Paste bar" disabled><i data-icon="paste"></i></button>
       <button id="clear-bar" aria-label="Clear bar" title="Clear bar (Delete)" disabled><i data-icon="trash"></i></button>
       <span class="spacer"></span>
+      <label class="preset bar-count"><select id="bar-count" aria-label="Project length" title="Bars in one pass of the project"></select><i data-icon="down"></i></label>
       <span id="length"></span>
       <button id="follow" aria-pressed="true" title="Keep the keys and piano roll on the playing bar"><i data-icon="follow"></i><span>Follow</span></button>
       <div class="zoom" role="group" aria-label="Zoom">
@@ -284,6 +285,14 @@
     <div class="dialog-actions">
       <button type="button" id="cancel-remove" autofocus>Cancel</button>
       <button type="button" class="primary" id="confirm-remove">Remove</button>
+    </div>
+  </dialog>
+  <dialog id="length-dialog" aria-labelledby="length-title">
+    <form method="dialog"><h2 id="length-title">Remove bars?</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p>Their notes leave the source. Undo brings them back.</p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-length" autofocus>Cancel</button>
+      <button type="button" class="primary" id="confirm-length">Remove</button>
     </div>
   </dialog>
   <dialog id="preset-dialog" aria-labelledby="preset-title">

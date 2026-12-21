@@ -22,8 +22,20 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .toolbar #zoom-fit { width: 38px; font: 11px var(--mono); color: var(--soft) }
 .announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 #length { color: var(--soft); font: 12px var(--mono); white-space: nowrap }
+.toolbar .bar-count { margin-right: 8px }
+.toolbar .bar-count select { font: 12px var(--mono); color: var(--soft); padding: 4px 24px 4px 8px }
 @media (max-width: 820px) {
   #length { display: none }
+}
+@media (max-width: 540px) {
+  .toolbar .bar-count { margin: 0 2px; flex: none }
+  .toolbar .bar-count select { padding: 4px 15px 4px 5px; font-size: 10px }
+  .toolbar .bar-count i { right: 3px; width: 10px; height: 10px }
+}
+@media (max-width: 400px) {
+  .toolbar #zoom-fit { display: none }
+  .toolbar .bar-count select { padding: 4px 4px; text-align: center }
+  .toolbar .bar-count i { display: none }
 }
 @media (max-width: 540px) {
   .toolbar h1 span, #follow span { display: none }

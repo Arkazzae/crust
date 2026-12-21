@@ -1,9 +1,9 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
-import { applyPatches, barPatches, checkNotes, resolution, type Patch } from '../project/grid.ts'
+import { applyPatches, barPatches, checkNotes, lengthPatches, resolution, type Patch } from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { envelope, instrument, level } from '../project/instruments.ts'
-import { skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
+import { maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -103,7 +103,8 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (moved >= 0) cue = moved + cue % 1
     }
     const focused = after.indexOf(before[bar])
-    bar = at ?? (focused >= 0 ? focused : bar)
+    bar = Math.min(next.length - 1, at ?? (focused >= 0 ? focused : bar))
+    if (cue >= next.length) cue = 0
     project = withTitle(next)
     draft = project.source
     preview = undefined
@@ -397,6 +398,20 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next, tracks.length, 'code')
   }
 
+  // Every track on the step grid gains empty bars at its end or loses its last bars.
+  // Rules keep their text. Each track's clip IDs follow its bars.
+  function setLength(count: number) {
+    requireClean()
+    if (!Number.isInteger(count) || count < 1 || count > maxBars) throw new RangeError(`Use 1 to ${maxBars} bars.`)
+    const { tracks, source, length } = project
+    if (count === length) return
+    const patches = tracks.flatMap(track => track.grid ? lengthPatches(track.grid, count) : [])
+    const ids = tracks.map(track => ({ ...identity(track), clips: Array.from({ length: count }, (_, i) => track.clips[i] ?? newId()) }))
+    const next = attempt(applyPatches(source, patches), ids)
+    if (next.length !== count || next.tracks.some((track, i) => !!track.grid !== !!tracks[i].grid)) unsafe('tracks')
+    commit(next, selected, 'code')
+  }
+
   // A track leaves with its name comment and the comma that separates it from its neighbour.
   function removeTrack(index: number) {
     requireClean()
@@ -503,7 +518,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, addTrack, removeTrack, beginControl, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, addTrack, removeTrack, setLength, beginControl, setNotes, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }

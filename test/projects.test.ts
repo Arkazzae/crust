@@ -29,7 +29,7 @@ test('a project can start silent and gain a title without rewriting the imported
   assert.throws(() => session.rename('Overwrite'))
   assert.equal(session.snapshot().draft, '')
   await assert.rejects(readFile(new File([new Uint8Array([255])], 'binary')), /UTF-8/)
-  await assert.rejects(readFile(new File(['x'.repeat(128001)], 'large')), /128 KB/)
+  await assert.rejects(readFile(new File(['x'.repeat(1_000_001)], 'large')), /1 MB/)
 })
 
 test('track and clip IDs, selection and local mix follow a move, rename, undo and reopen', () => {
@@ -74,7 +74,7 @@ test('mockup speed and vibrato controls survive import and speed changes invalid
   session.setDraft(source + '.slow(2)')
   session.applyDraft()
   assert.equal(session.project.tracks[0].events.length, 64)
-  assert.throws(() => score(source + '.fast(4).slow(0.25)'), /512 pitched notes/)
+  assert.throws(() => score('note("[c4,e4,g4,b4,d5]*8").s("sine").fast(4).slow(0.25)'), /4096 pitched notes/)
   assert.throws(() => score(source + '.vib(100)'), /between 0 and 16/)
 })
 

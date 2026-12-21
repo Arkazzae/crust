@@ -13,6 +13,7 @@ import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
 import { mountExport } from './studio/export.ts'
+import { mountLength } from './studio/length.ts'
 import { mountPresets } from './studio/presets.ts'
 import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
@@ -80,6 +81,7 @@ async function openStudio() {
     changed: () => timeline.updateMix(),
     report: warn,
   })
+  const length = mountLength(session, warn)
   const inspector = mountInspector(session, {
     code(range) {
       // A drawer would cover the Studio again on the way back from Code.
@@ -211,7 +213,8 @@ async function openStudio() {
     document.title = title + ' · Crust Studio'
     get('title').textContent = title
     get('bpm').textContent = String(Number(bpm.toFixed(2)))
-    get('length').textContent = `${bars} bars · ${timeLabel(bars, bpm, true)}`
+    get('length').textContent = timeLabel(bars, bpm, true)
+    length.render()
   }
   labelProject()
   if (import.meta.env.PROD) {

@@ -32,7 +32,7 @@ export function download(title: string, value: string | File, draft = false) {
 }
 
 export async function readFile(file: File) {
-  if (file.size > 128000) throw new Error('Choose a UTF-8 file up to 128 KB and 32,000 characters.')
+  if (file.size > 1_000_000) throw new Error('Choose a UTF-8 file up to 1 MB and 240,000 characters.')
   const bytes = await file.arrayBuffer()
   try {
     // Preserve the BOM and line endings for byte-identical applied exports.

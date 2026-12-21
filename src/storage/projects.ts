@@ -1,6 +1,6 @@
 import { score, type Score } from '../audio/score.ts'
 import { identity, newId } from '../project/identity.ts'
-import { ticks } from '../project/read.ts'
+import { limits, ticks } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get } from '../studio/dom.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
@@ -76,7 +76,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     source.value = text ?? ''
     copy.hidden = !file && text === undefined
     copy.onclick = () => download(title, file ?? source.value)
-    edit.hidden = session.dirty || text === undefined || text.length > 32000
+    edit.hidden = session.dirty || text === undefined || text.length > limits.source
     edit.onclick = () => {
       if (session.dirty || text === undefined) return
       problem.close()
