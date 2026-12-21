@@ -17,6 +17,8 @@ export interface DialOptions {
   /** The value the track opened with. A double-click restores it. */
   original: number
   enabled: boolean
+  /** Replaces the reading, for example with the names of the tracks Pump lowers. */
+  describe?(value: number): { text: string, full: string, warn: boolean }
   report(error: unknown): void
   touched(): void
 }
@@ -62,11 +64,13 @@ export function bindDial(item: HTMLElement, options: DialOptions) {
     dial.ariaValueMin = String(Math.min(now, control.min))
     dial.ariaValueMax = String(Math.max(now, control.max))
     dial.ariaValueNow = String(now)
-    dial.ariaValueText = reading(control, now)
+    const described = options.describe?.(now)
+    dial.ariaValueText = described?.full ?? reading(control, now)
     item.style.setProperty('--angle', fraction(control, now) * 270 + 'deg')
     item.classList.toggle('unmapped', !mapped())
+    item.classList.toggle('warn', !!described?.warn)
     if (field && document.activeElement !== field) field.value = String(now)
-    else if (!field) item.querySelector('dd')!.textContent = reading(control, now)
+    else if (!field) item.querySelector('dd')!.textContent = described?.text ?? reading(control, now)
   }
 
   if (!options.enabled) {

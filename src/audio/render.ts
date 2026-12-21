@@ -26,7 +26,11 @@ const parts = 4
  */
 export async function renderPattern(pattern: Pattern, options: RenderOptions): Promise<Audio> {
   const { cps, cycles, tail, sampleRate } = options
-  const context = new OfflineAudioContext(2, Math.ceil((cycles / cps + tail) * sampleRate), sampleRate)
+  // A short silent lead, trimmed at the end, gives a duck on the first beat a moment before it.
+  const quantum = 128 / sampleRate
+  const lead = Math.ceil(0.02 / quantum) * quantum
+  const frames = Math.ceil((cycles / cps + tail) * sampleRate)
+  const context = new OfflineAudioContext(2, frames + Math.round(lead * sampleRate), sampleRate)
   // SuperDough closes the context it replaces, and an offline context has no close().
   Object.defineProperty(context, 'close', { value: () => Promise.resolve(), configurable: true })
   setAudioContext(context)
@@ -36,6 +40,18 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
     registerSynthSounds()
     const chunked = typeof context.suspend === 'function'
     let rendering: Promise<AudioBuffer> | undefined
+    // Pauses in time order. A beat pause lets the next beat be scheduled. A duck pause lets SuperDough
+    // read the context time 10 ms before a trigger, as it does while playing, so the duck lands on time.
+    const pauses: { time: number, beat: boolean, reached: Promise<void> }[] = []
+    const taken = new Set<number>()
+    const pause = (time: number, beat: boolean) => {
+      const step = Math.ceil(time / quantum - 1e-9)
+      if (taken.has(step) || step * quantum <= context.currentTime || step * quantum >= context.length / sampleRate) return
+      taken.add(step)
+      pauses.push({ time: step * quantum, beat, reached: context.suspend(step * quantum) })
+      pauses.sort((a, b) => a.time - b.time)
+    }
+    const settle = () => new Promise(resolve => setTimeout(resolve))
     const chunks = cycles * parts
     for (let chunk = 0; chunk < chunks; chunk++) {
       options.signal?.throwIfAborted()
@@ -43,23 +59,30 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
         .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin))
       for (const hap of haps) {
         const begin = Number(hap.whole.begin)
-        await superdough({ ...hap.value }, begin / cps, Number(hap.duration) / cps, cps, begin)
+        await superdough({ ...hap.value }, lead + begin / cps, Number(hap.duration) / cps, cps, begin)
+        if (chunked && hap.value.duckorbit !== undefined) pause(lead + begin / cps - 0.01, false)
       }
       if (!chunked) continue
-      const pause = chunk < chunks - 1 ? context.suspend((chunk + 1) / parts / cps - margin) : undefined
+      if (chunk < chunks - 1) pause(lead + (chunk + 1) / parts / cps - margin, true)
       if (rendering) await context.resume()
       else rendering = context.startRendering()
-      if (pause) {
-        await pause
-        // Let finished voices report their end before the next chunk counts them.
-        await new Promise(resolve => setTimeout(resolve))
+      // Run up to the next beat pause, stopping at each duck on the way.
+      while (pauses.length) {
+        const next = pauses.shift()!
+        await next.reached
+        // Let finished voices and duck timers report before anything reads the context again.
+        await settle()
+        if (next.beat) break
+        await context.resume()
       }
       options.progress?.((chunk + 1) / chunks)
     }
     rendering ??= context.startRendering()
     const buffer = await rendering
     options.progress?.(1)
-    return { sampleRate, channels: [buffer.getChannelData(0), buffer.getChannelData(1)] }
+    const start = Math.round(lead * sampleRate)
+    const channel = (index: number) => buffer.getChannelData(index).slice(start, start + frames)
+    return { sampleRate, channels: [channel(0), channel(1)] }
   } finally {
     setAudioContext(null)
     setSuperdoughAudioController(null)

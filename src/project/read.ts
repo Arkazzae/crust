@@ -26,10 +26,12 @@ export const ranges = {
   phaser: [0, 20], phaserdepth: [0, 1], phasercenter: [20, 16000],
   tremolo: [0, 40], tremolodepth: [0, 1],
   compressor: [-60, 0], compressorRatio: [1, 20], compressorRelease: [0, 1],
+  // Pump: this track lowers another orbit each time it plays
+  duckorbit: [0, 15], duckdepth: [0, 1], duckonset: [0, 0.5], duckattack: [0, 2],
 } as const
 
 /** Controls that take whole numbers. */
-export const integers: readonly Parameter[] = ['orbit', 'crush', 'unison']
+export const integers: readonly Parameter[] = ['orbit', 'crush', 'unison', 'duckorbit']
 
 export type Parameter = keyof typeof ranges
 export type Span = { start: number, end: number }

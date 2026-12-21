@@ -12,6 +12,7 @@ declare module '@strudel/core' {
     early(offset: number): Pattern
     s(synth: string): Pattern
     velocity(levels: Pattern): Pattern
+    withValue(change: (value: Hap['value']) => Hap['value']): Pattern
   } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
   export function note(pattern: Pattern): Pattern
   export function stack(...patterns: Pattern[]): Pattern

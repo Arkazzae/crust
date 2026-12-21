@@ -1,6 +1,6 @@
 import { ranges, type Parameter } from '../project/read.ts'
 
-export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan' | 'oct' | 'times' | 'ratio' | 'voices' | 'threshold'
+export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan' | 'oct' | 'times' | 'ratio' | 'voices' | 'threshold' | 'orbit'
 
 /** One Strudel control as Studio edits it. The reader may accept a wider range. */
 export interface Control {
@@ -60,6 +60,11 @@ const table: Control[] = [
   { key: 'compressor', label: 'Threshold', min: -48, max: 0, digits: 1, scale: 'linear', unit: 'threshold' },
   { key: 'compressorRatio', label: 'Ratio', min: 1, max: 20, digits: 1, scale: 'log', unit: 'ratio' },
   { key: 'compressorRelease', label: 'Release', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
+  // Pump
+  { key: 'duckorbit', label: 'Target', min: 0, max: 15, digits: 0, scale: 'linear', unit: 'orbit' },
+  { key: 'duckdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'duckonset', label: 'Dip', min: 0, max: 0.1, digits: 3, scale: 'linear', unit: 'ms' },
+  { key: 'duckattack', label: 'Recover', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
 ]
 
 for (const control of table) {
@@ -121,6 +126,7 @@ export function reading(item: Control, value: number) {
     case 'ratio': return value + ':1'
     case 'voices': return String(value)
     case 'threshold': return value + ' dB'
+    case 'orbit': return 'Orbit ' + value
     default: return Math.round(value * 100) + '%'
   }
 }

@@ -70,6 +70,8 @@
   padding: 0 12px 0 0; text-align: center;
   --dial: min(9.4vw,14.4vh,166px);
 }
+/* Pump has four controls. They share one row with smaller dials. */
+#readings:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); --dial: min(7.2vw,13vh,130px) }
 .dials div { position: relative; display: grid; place-items: center; gap: 4px }
 .dials div::before, .dials div::after { content: ''; width: var(--dial); aspect-ratio: 1; border-radius: 50% }
 .dials div::before {
@@ -117,6 +119,8 @@
 .dials .disabled::after { background: #292a2c }
 .dials dt { font-weight: 570; font-size: 15px }
 .dials dd { font: 13px var(--mono); color: var(--soft) }
+.dials dd { max-width: 100%; overflow: hidden; text-overflow: ellipsis }
+.dials .editable.warn dd { color: #ff915c }
 @media (min-width: 901px) and (max-width: 1060px) {
   .scope code { font-size: 12px }
 }
@@ -134,6 +138,7 @@
   .scope { margin: 7px; padding: 7px 0 }
   .scope code { font-size: 11px; padding: 0 7px }
   #readings { --dial: 10vw; padding: 0 6px 0 0 }
+  #readings:has(> :nth-child(4)) { --dial: 7.6vw }
   .dials dt { font-size: 13px }
   .dials dd { font-size: 11px }
 }

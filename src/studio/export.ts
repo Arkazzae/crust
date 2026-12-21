@@ -1,6 +1,6 @@
 import { stack } from '@strudel/core'
 import { renderPattern } from '../audio/render.ts'
-import type { Score } from '../audio/score.ts'
+import { stemPattern, type Score } from '../audio/score.ts'
 import { encodeFlac } from '../export/flac.ts'
 import { encodeMidi } from '../export/midi.ts'
 import { encodeMp3 } from '../export/mp3.ts'
@@ -130,7 +130,7 @@ export function mountExport(session: Session, actions: ExportActions) {
       ? [{ name: title, pattern: stack(...tracks.map(track => track.pattern)) }]
       : tracks.map((track, i) => ({
         name: scope === 'track' ? `${title} - ${track.name}` : `${String(i + 1).padStart(2, '0')} ${safeName(track.name)}`,
-        pattern: track.pattern,
+        pattern: stemPattern(project.tracks, project.tracks.indexOf(track)),
       }))
     const signal = running!.signal
     actions.release()

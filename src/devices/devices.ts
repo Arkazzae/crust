@@ -1,7 +1,7 @@
 import { synths, type Parameter } from '../project/read.ts'
 import { control, type Control } from './controls.ts'
 
-export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press'
+export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press' | 'pump'
 export type Sound = (typeof synths)[number]
 
 /** Values by control name. A Nova preset also names the sound. */
@@ -29,6 +29,8 @@ export interface Device {
   controls: Control[]
   /** Calls that switch the device on. Shared calls such as release stay when it is off. */
   owns: Parameter[]
+  /** Controls a preset leaves as they are, such as the track Pump lowers. */
+  keeps?: Parameter[]
   /** The first preset is the starting sound. */
   presets: Record<string, Preset>
   /** Nova only: modules that switch on and off on their own. The device itself is always on and owns .s(). */
@@ -140,6 +142,21 @@ export const devices: Device[] = [
       'Punch': [-20, 6, 0.08],
       'Squash': [-32, 12, 0.05],
     }),
+  // Pump lowers the tracks on another orbit each time this track plays, as a sidechain does.
+  // Its presets shape the dip and leave the target alone.
+  {
+    id: 'pump', name: 'Pump', kind: 'Sidechain', color: '#ff7070',
+    mark: '<path d="M1 4v16M1 4c4 0 5 16 10 16M11 4v16M11 4c4 0 5 16 10 16M21 4v16M21 4c4 0 5 16 10 16"/>',
+    controls: (['duckorbit', 'duckdepth', 'duckonset', 'duckattack'] as const).map(control),
+    owns: ['duckorbit', 'duckdepth', 'duckonset', 'duckattack'],
+    keeps: ['duckorbit'],
+    presets: {
+      'Classic pump': { duckdepth: 0.8, duckonset: 0.005, duckattack: 0.25 },
+      'Gentle duck': { duckdepth: 0.45, duckonset: 0.01, duckattack: 0.4 },
+      'Hard pump': { duckdepth: 1, duckonset: 0.002, duckattack: 0.18 },
+      'Long breath': { duckdepth: 0.7, duckonset: 0.02, duckattack: 0.7 },
+    },
+  },
 ]
 
 /** The device a control switches on. Shared controls such as release belong to no device. */
@@ -193,12 +210,12 @@ export function presetOf(item: Device, values: Partial<Record<Parameter, number>
   return Object.keys(presets).find(name => {
     const preset = presets[name]
     if (preset.sound !== undefined && preset.sound !== sound) return false
-    return item.controls.every(c => preset[c.key] === values[c.key])
+    return item.controls.every(c => item.keeps?.includes(c.key) || preset[c.key] === values[c.key])
   })
 }
 
-/** The changes that apply a preset. Nova controls a preset leaves out are removed. */
+/** The changes that apply a preset. Nova controls a preset leaves out are removed. Kept controls stay as they are. */
 export function presetChanges(item: Device, name: string): Partial<Record<Parameter, number | null>> {
   const preset = presetsOf(item)[name]
-  return Object.fromEntries(item.controls.map(c => [c.key, preset[c.key] ?? null]))
+  return Object.fromEntries(item.controls.filter(c => !item.keeps?.includes(c.key)).map(c => [c.key, preset[c.key] ?? null]))
 }

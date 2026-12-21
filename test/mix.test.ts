@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { stemPattern } from '../src/audio/score.ts'
+import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
+import { readPresets } from '../src/devices/presets.ts'
+import { defaultTarget, targetText } from '../src/project/orbits.ts'
+import { createSession } from '../src/session/session.ts'
+
+const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+const pump = devices.find(item => item.id === 'pump')!
+const drum = 0
+
+test('Pump writes a sidechain duck that Strudel plays, and its presets keep the target', () => {
+  const session = createSession(source)
+  const target = defaultTarget(session.project.tracks, drum)
+  // The drum skips its own orbit and lands on the first pitched track.
+  assert.equal(target, 1)
+  session.setControls(drum, { duckorbit: target, duckdepth: 0.8, duckonset: 0.005, duckattack: 0.25 }, 'duckorbit')
+  assert.ok(session.project.source.includes('.postgain(0.91)\n    .duckorbit(1).duckdepth(0.8).duckonset(0.005).duckattack(0.25),'))
+  const hap = session.project.tracks[drum].pattern.queryArc(0, 1)[0]
+  assert.equal(hap.value.duckorbit, 1)
+  assert.equal(hap.value.duckdepth, 0.8)
+
+  session.setControl(drum, 'duckorbit', 3)
+  const changes = presetChanges(pump, 'Hard pump')
+  assert.equal('duckorbit' in changes, false)
+  session.setControls(drum, changes, 'duckdepth')
+  assert.equal(session.project.tracks[drum].controls.duckorbit?.value, 3)
+  assert.equal(presetOf(pump, { duckorbit: 3, duckdepth: 1, duckonset: 0.002, duckattack: 0.18 }), 'Hard pump')
+  assert.equal(presetOf(pump, { duckorbit: 9, duckdepth: 1, duckonset: 0.002, duckattack: 0.18 }), 'Hard pump')
+})
+
+test('the Pump target names the tracks it lowers, and says when an orbit is empty', () => {
+  const tracks = createSession(source).project.tracks
+  assert.deepEqual(targetText(tracks, 1), { text: 'Sub Bass', full: 'Sub Bass, orbit 1', empty: false })
+  assert.deepEqual(targetText(tracks, 9), { text: 'Empty orbit 9', full: 'Orbit 9, no track plays on it', empty: true })
+  const shared = tracks.map((track, i) => i === 3 ? { ...track, controls: { ...track.controls, orbit: tracks[1].controls.orbit } } : track)
+  assert.deepEqual(targetText(shared, 1), { text: 'Sub Bass +1', full: 'Sub Bass and Cloud Pad, orbit 1', empty: false })
+  // A track without .orbit() plays on orbit 1.
+  const bare = createSession('stack(note("c2").s("sbd"), note("c4").s("sine"))').project.tracks
+  assert.equal(targetText(bare, 1).text, 'Track 1 +1')
+  assert.equal(defaultTarget(bare, 0), 2)
+})
+
+test('a saved Pump preset leaves the target out', () => {
+  const [saved] = readPresets([{ device: 'pump', name: 'Mine', values: { duckorbit: 4, duckdepth: 0.5, duckonset: 0.01, duckattack: 0.3 } }])
+  assert.deepEqual(saved.values, { duckdepth: 0.5, duckonset: 0.01, duckattack: 0.3 })
+  assert.throws(() => readPresets([{ device: 'pump', name: 'Half', values: { duckdepth: 0.5 } }]), /needs a value for every control/)
+})
+
+test('a stem keeps the dips from other tracks, silently, and drops its own dips on other orbits', () => {
+  const session = createSession(source)
+  session.setControls(drum, { duckorbit: 1, duckdepth: 0.8, duckonset: 0.005, duckattack: 0.25 }, 'duckorbit')
+  const tracks = session.project.tracks
+  const bass = stemPattern(tracks, 1).queryArc(1, 2).filter(hap => hap.hasOnset())
+  const kicks = bass.filter(hap => hap.value.s === 'sbd')
+  assert.equal(kicks.length, 2)
+  for (const hap of kicks) {
+    assert.equal(hap.value.duckorbit, 1)
+    assert.equal(hap.value.gain, 0)
+    assert.equal(hap.value.delay, 0)
+    assert.equal(hap.value.room, 0)
+  }
+  assert.equal(bass.filter(hap => hap.value.s === 'sine').every(hap => hap.value.gain === 0.77), true)
+  const kick = stemPattern(tracks, drum).queryArc(0, 1)
+  assert.equal(kick.length, 2)
+  assert.equal(kick.every(hap => hap.value.duckorbit === undefined && hap.value.duckdepth === 0.8), true)
+  // Tracks nothing lowers play as they are.
+  assert.equal(stemPattern(tracks, 2), tracks[2].pattern)
+})

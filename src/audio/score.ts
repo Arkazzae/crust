@@ -2,6 +2,7 @@ import { note, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { readGrid, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
+import { orbitOf } from '../project/orbits.ts'
 import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 function toPattern(track: Track) {
@@ -125,4 +126,22 @@ export function monitorMix(project: Score) {
     return stack(...tracks.map((track, i) => audible(i) ? track.pattern : track.pattern.gain(0)))
   }
   return { channels, audible, pattern, reset, update }
+}
+
+/**
+ * One track as its stem or a selected-track export plays it. Tracks that lower this one with Pump
+ * play along silently, so its dips land as they do in the mix. Its own dips on other orbits are left out,
+ * because nothing plays there.
+ */
+export function stemPattern(tracks: readonly Voice[], index: number) {
+  const track = tracks[index]
+  const orbit = orbitOf(track)
+  const target = track.controls.duckorbit?.value
+  const own = target !== undefined && target !== orbit ? track.pattern.withValue(value => {
+    const copy = { ...value }
+    delete copy.duckorbit
+    return copy
+  }) : track.pattern
+  const triggers = tracks.filter((other, i) => i !== index && other.controls.duckorbit?.value === orbit)
+  return triggers.length ? stack(own, ...triggers.map(other => other.pattern.gain(0).delay(0).room(0))) : own
 }
