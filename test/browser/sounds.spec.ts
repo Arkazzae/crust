@@ -61,10 +61,12 @@ async function hearOutput(page: Page) {
 async function open(page: Page) {
   const others: string[] = []
   const errors: string[] = []
+  const own = new URL(test.info().project.use.baseURL!).origin
   page.on('pageerror', error => errors.push(error.message))
   page.on('request', request => {
     const url = request.url()
-    if (/^https?:/.test(url) && new URL(url).hostname !== '127.0.0.1' && !url.startsWith(sampleHost)) others.push(url)
+    // The site's own files may come from any host it is served on, such as a preview or the published site.
+    if (/^https?:/.test(url) && new URL(url).origin !== own && !url.startsWith(sampleHost)) others.push(url)
   })
   await page.goto('./')
   await expect(page.locator('#play')).toBeEnabled()
