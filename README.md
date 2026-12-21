@@ -82,12 +82,12 @@ Studio edits steps only in tracks written like the demo: bracketed bars inside `
 
 ## Shape the sound
 
-Every track starts with **Nova**, its synth, followed by seven effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Tide** for tremolo and **Press** for compression. The **Inspector** and the **Browser** open from the footer. Both start closed.
+Every track starts with **Nova**, its synth, followed by eight effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Tide** for tremolo, **Press** for compression and **Pump** for sidechain ducking. The **Inspector** and the **Browser** open from the footer. Both start closed.
 
 1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with an empty bar for each bar of the project. Click a few keys to give bar 1 some notes.
 2. Under **Devices**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
 3. Open **Inspector**. Set **Sound** to **Square**, drag **Release** to the right and press **Transpose +** to raise the bar a semitone.
-4. Open **Mixer**. Volume and pan write `.gain()` and `.pan()` into the source. **M** and **S** change only what this tab plays.
+4. Open **Mixer**. Volume and pan write `.gain()` and `.pan()` into the source. **M** and **S** change only what this tab plays. [Mix](#mix) covers buses, sends, Pump and the master.
 
 ![Inspector, Arranger and Browser with Aura's Wide hall preset on a new Mono Lead track](docs/assets/studio-sound.png)
 
@@ -109,9 +109,31 @@ Each change is one undo step. **Remove track** in the Inspector asks first, and 
 
 On a narrow screen the side panels open one at a time over the Studio. Tap outside a panel to close it.
 
+## Mix
+
+The **Mixer** has a strip for each track. Every strip control writes a Strudel call, so it is one undo step and the Strudel REPL plays it the same way.
+
+- **Bus** writes `.orbit()`. Tracks on one bus share its echo and space. The menu lists the tracks already on each bus.
+- **Pan** and **Volume** write `.pan()` and `.gain()`. **Space** and **Echo** send the track to its bus reverb and echo with `.room()` and `.delay()`, the same calls Aura makes.
+- **M** and **S** change only what this tab plays. A muted track still ducks with Pump.
+
+A bus has one echo, and its latest note sets the echo time for every track on it. When tracks on a bus send to the echo with different times, their strips say **Echo times differ**. Give them the same time in Aura or move one to another bus.
+
+![Mixer with a strip per track and the master, after Pump on Pulse Drum](docs/assets/studio-mix.png)
+
+**Pump** ducks another bus each time its track plays, like a sidechain compressor.
+
+1. Select **Pulse Drum**, choose **Pump** under **Devices** and press its power button.
+2. **Target** names the tracks Pump lowers, here **Sub Bass**. The track gains `.duckorbit(1).duckdepth(0.8).duckonset(0.005).duckattack(0.25)`.
+3. Turn **Depth** for how far the target dips, **Dip** for how fast it falls and **Recover** for how long it takes to come back.
+
+A Pump preset changes the dip and keeps the target. A target with no track on it reads **Empty bus**.
+
+The **Master** strip at the end adds **Gain**, a three-band EQ and a **Limiter** that holds peaks under −0.3 dBFS. **Low** shelves at 120 Hz, **Mid** peaks at 1 kHz and **High** shelves at 8 kHz, each by up to ±12 dB. Double-click a master fader to return it to 0 dB. The master is not part of the source, because SuperDough has no EQ or master chain. Crust keeps it with the project in this browser, outside undo, and the `.strudel` file plays without it.
+
 ## Save and reopen projects
 
-Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device and view. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
+Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device, view and master. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
 
 ![Project menu with local save status, import and export](docs/assets/studio-projects.png)
 
@@ -135,7 +157,7 @@ Open the gear menu and choose **Export audio or MIDI…**.
 3. Set the number of **Loops** of the project's bars and a **Tail** for releases, echoes and reverb. **Normalize** raises or lowers the loudest peak to −1 dBFS.
 4. Press **Export**. Playback stops while Crust renders, and **Cancel** stops the render.
 
-The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the master level stay out. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Each note's MIDI velocity comes from its gain times its velocity, as SuperDough plays it. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
+The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the volume next to the meters stay out. **Apply the master** adds the mixer's master and names its settings. Turn it off to render exactly what the Strudel file plays. A flat master changes no sample either way. Stems always skip the master, so they add up to the mix as Strudel plays it. A stem or the selected track keeps the dips that Pump on other tracks gives it. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Each note's MIDI velocity comes from its gain times its velocity, as SuperDough plays it. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
 
 ## Crust 03 · Interactive mockup
 

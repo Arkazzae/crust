@@ -153,6 +153,8 @@ Turn the tracks of a MIDI file into Crust tracks with their tempo, and show what
 
 ### 12. Mix
 
+[Mix a project](../README.md#mix), [inspect the master](../src/audio/master.ts) or [read the mix tests](../test/browser/mix.spec.ts).
+
 Use what Strudel already offers: sidechain ducking between orbits and shared orbit reverb and delay as sends. SuperDough has no EQ bands and no master chain, so a master EQ and limiter can only exist locally in Crust. The audio export includes them by default, clearly labelled, with an option to render exactly what the Strudel file plays.
 
 ### 13. Network sounds
