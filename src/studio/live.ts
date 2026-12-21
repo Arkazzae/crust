@@ -72,6 +72,7 @@ export function mountLive(session: Session, actions: LiveActions) {
   const hint = get('live-hint')
   const hintText = get('live-hint-text')
   const hintCancel = get<HTMLButtonElement>('live-hint-cancel')
+  const hintAction = get<HTMLButtonElement>('live-hint-action')
 
   let connection: Connection | undefined
   let connecting = false
@@ -95,8 +96,22 @@ export function mountLive(session: Session, actions: LiveActions) {
     clearTimeout(hintTimer)
     hintText.textContent = text
     hintCancel.hidden = !sticky
+    hintCancel.textContent = 'Cancel'
+    hintAction.hidden = true
     hint.hidden = false
     if (!sticky) hintTimer = setTimeout(() => { hint.hidden = true }, 3200)
+  }
+
+  /** A message that stays until its button runs or it is dismissed. */
+  function offer(text: string, label: string, run: () => void) {
+    say(text, true)
+    hintCancel.textContent = 'Dismiss'
+    hintAction.textContent = label
+    hintAction.hidden = false
+    hintAction.onclick = () => {
+      hint.hidden = true
+      run()
+    }
   }
 
   // A value as Strudel builds it for one note of the track, with the calls a dial may be previewing.
@@ -532,6 +547,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     },
     /** Show a short message where the live hints appear. */
     say,
+    offer,
     /** Whether anything can play: the computer keys, or a MIDI input that is plugged in. */
     get armed() { return prefs.keyboard || (connection?.heard().length ?? 0) > 0 },
     /** Hear about each note played, for recording. Returns a function that stops listening. */

@@ -103,6 +103,16 @@ export function suggestName(file: string, taken: ReadonlySet<string>) {
   }
 }
 
+/**
+ * What counts against a project's limits: the files its tracks play, each once however many names play it. A file
+ * whose tracks were undone or removed does not count, though it stays for redo.
+ */
+export function keptBy(samples: readonly OwnSample[], played: Iterable<string>, except?: string) {
+  const names = new Set(played)
+  const files = new Map(samples.filter(item => names.has(item.name) && item.hash !== except).map(item => [item.hash, item.seconds]))
+  return { count: files.size, seconds: [...files.values()].reduce((sum, value) => sum + value, 0) }
+}
+
 /** SuperDough plays a one-item bank at its recorded pitch on c2. */
 export const drumNote = 36
 

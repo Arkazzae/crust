@@ -120,6 +120,11 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     return anchor && anchor.cycle + (time - anchor.time) * cps
   }
 
+  /** When a cycle of the transport plays on the audio clock, once playback has scheduled its first note. */
+  function timeAt(cycle: number) {
+    return anchor && anchor.time + (cycle - anchor.cycle) / cps
+  }
+
   // Called directly from a gesture. A rejected unlock can be retried.
   async function unlock() {
     context = getAudioContext()
@@ -186,7 +191,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   return {
-    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, cycleAt,
+    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, cycleAt, timeAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */

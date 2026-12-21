@@ -286,6 +286,7 @@
     <button id="mixer-toggle" aria-label="Mixer" aria-pressed="false" aria-controls="mixer"><i data-icon="faders"></i><span>Mixer</span></button>
     <button id="keys-toggle" aria-label="Keys" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i><span>Keys</span></button>
     <button id="live-open" aria-label="Play live" aria-haspopup="dialog" title="Play live"><i data-icon="keyboard"></i><span>Live</span></button>
+    <button id="voice-open" aria-label="Record audio" aria-haspopup="dialog" title="Record audio"><i data-icon="mic"></i><span>Audio</span></button>
     <span id="source-language"><i data-icon="code"></i>Strudel</span>
     <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
@@ -444,7 +445,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Hold Shift and drag on the ruler, or drag an end of its bracket, to loop over a few bars. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials, pick a preset or save your own, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, import a .strudel or MIDI file, export a .strudel file or render audio and MIDI. Drop a file on the page to open it, on the Arranger to add its MIDI parts as tracks, or on a track to replace its notes. Drop an audio file to add your own sample, which stays in this browser. Open Live in the footer to play the selected track from a MIDI keyboard or the computer keys, and choose Link to MIDI control in a dial’s or fader’s menu to link it to a knob.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Hold Shift and drag on the ruler, or drag an end of its bracket, to loop over a few bars. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials, pick a preset or save your own, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, import a .strudel or MIDI file, export a .strudel file or render audio and MIDI. Drop a file on the page to open it, on the Arranger to add its MIDI parts as tracks, or on a track to replace its notes. Drop an audio file to add your own sample, which stays in this browser. Open Live in the footer to play the selected track from a MIDI keyboard or the computer keys, and choose Link to MIDI control in a dial’s or fader’s menu to link it to a knob. Rec records what you play onto the grid, and Audio in the footer records a microphone onto a new track.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>After the first visit, Crust also works offline, except for sampled instruments. To install it as an app, choose Install Crust in the gear menu in Chrome or Edge, or in Safari use Share, then Add to Home Screen on iPhone and iPad, or File, then Add to Dock on a Mac.</p>
       <p>Sampled instruments load from strudel.b-cdn.net only after you allow it: the <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">Versilian Community Sample Library</a> (CC0 1.0) and the <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>).</p>
@@ -476,7 +477,7 @@
       <dt>Move a focused divider / by a quarter step</dt><dd>Arrows, Shift + arrows</dd>
       <dt>Play notes, once the computer keys are on in Live</dt><dd>A to ’, W to P</dd>
       <dt>Octave down / up, velocity down / up</dt><dd>Z / X, C / V</dd>
-      <dt>Record notes / stop recording</dt><dd>R</dd>
+      <dt>Record notes / stop a take of notes or audio</dt><dd>R</dd>
     </dl>
   </dialog>
   <dialog id="sounds-dialog" aria-labelledby="sounds-title">
@@ -518,7 +519,35 @@
     <ul id="midi-links"></ul>
     <p id="links-empty" class="hint">No links yet.</p>
   </dialog>
-  <div id="live-hint" hidden><span id="live-hint-text" role="status"></span><button type="button" id="live-hint-cancel" hidden>Cancel</button></div>
+  <dialog id="voice-dialog" aria-labelledby="voice-title">
+    <form method="dialog"><h2 id="voice-title">Record audio</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p id="voice-summary"></p>
+    <form id="voice-form">
+      <div id="voice-fields">
+        <label for="voice-input">Input</label>
+        <span class="preset"><select id="voice-input"></select><i data-icon="down"></i></span>
+        <span>Level</span>
+        <span id="voice-level" class="level"><i></i></span>
+        <label for="voice-bars">Bars</label>
+        <input id="voice-bars" type="number" min="1" step="1" value="4">
+        <label for="voice-latency">Latency</label>
+        <span class="latency"><input id="voice-latency" type="range" min="0" max="400" step="1" value="0"><output id="voice-latency-value" for="voice-latency"></output></span>
+        <span></span>
+        <span class="latency-row"><button type="button" id="voice-measure">Measure latency</button></span>
+        <label class="check"><input id="voice-click" type="checkbox">Click on every beat while recording</label>
+      </div>
+      <p id="voice-state" role="status"></p>
+      <p class="export-note">Measure plays a few clicks through your speakers and listens for them, so measure with speakers and record with wired headphones. The take is cut that much earlier, so it lines up with what you heard. Wireless headphones add a delay of their own: raise the latency by that much.</p>
+      <p class="export-note">The take stays in this browser with the project as a sample. Crust never uploads it.</p>
+      <div class="dialog-actions">
+        <button type="button" id="voice-retry" hidden>Try again</button>
+        <button type="button" id="voice-download" hidden>Download last take</button>
+        <button type="button" id="cancel-voice">Cancel</button>
+        <button class="primary" type="submit" id="voice-record">Record 4 bars</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="live-hint" hidden><span id="live-hint-text" role="status"></span><button type="button" id="live-hint-action" hidden></button><button type="button" id="live-hint-cancel" hidden>Cancel</button></div>
   <div id="drop-hint" role="status" hidden></div>
   <div id="error" role="alert" hidden></div>
   <noscript>Enable JavaScript to play Glass Prelude.</noscript>

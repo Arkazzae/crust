@@ -9,7 +9,7 @@ import { novaSections, shapes } from '../src/devices/devices.ts'
 import { playedEnvelope } from '../src/project/instruments.ts'
 import { synths } from '../src/project/read.ts'
 import {
-  baseOf, isAudioFile, isMidiFile, isOwnName, nameProblem, speedFor, suggestName,
+  baseOf, isAudioFile, isMidiFile, isOwnName, keptBy, nameProblem, speedFor, suggestName,
 } from '../src/project/samples.ts'
 import { isHit, sampleSounds } from '../src/project/sounds.ts'
 import { createSession } from '../src/session/session.ts'
@@ -131,4 +131,14 @@ test('Nova shapes an own sample with the modules it offers sampled instruments',
   }
   assert.ok(novaSections.some(part => shapes(part, 'vox')))
   assert.ok(novaSections.some(part => !shapes(part, 'vox')))
+})
+
+test('only the files a project plays count against its limits, each once', () => {
+  const item = (name: string, hash: string, seconds: number) => ({ name, hash, file: name + '.wav', type: 'audio/wav', seconds, bytes: 1000 })
+  const kept = [item('take', 'a'.repeat(64), 9), item('take_2', 'b'.repeat(64), 9), item('kick', 'c'.repeat(64), 1), item('kick_copy', 'c'.repeat(64), 1)]
+  // A take undone leaves its file for redo, and it stops counting. Two names of one file count once.
+  assert.deepEqual(keptBy(kept, ['take_2', 'kick', 'kick_copy']), { count: 2, seconds: 10 })
+  assert.deepEqual(keptBy(kept, []), { count: 0, seconds: 0 })
+  // The file being added again is left out, so it is not counted twice.
+  assert.deepEqual(keptBy(kept, ['take', 'take_2', 'kick'], 'a'.repeat(64)), { count: 2, seconds: 10 })
 })

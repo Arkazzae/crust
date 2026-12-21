@@ -60,6 +60,20 @@ test('screens up to 1440 × 900 keep the reference size', async ({ page }) => {
   }
 })
 
+test('the footer fits its buttons on tablets and laptops, with labels where they fit', async ({ page }) => {
+  await open(page, 1440, 900)
+  for (const [width, labels] of [[1024, true], [941, true], [940, false], [834, false]] as const) {
+    await page.setViewportSize({ width, height: 900 })
+    const footer = await page.evaluate(() => {
+      const footer = document.querySelector('footer')!
+      return { scroll: footer.scrollWidth, width: footer.clientWidth, page: document.documentElement.scrollWidth }
+    })
+    expect(footer.scroll, `footer at ${width}px`).toBeLessThanOrEqual(footer.width)
+    expect(footer.page, `page at ${width}px`).toBe(width)
+    await expect(page.locator('#voice-open span')).toBeVisible({ visible: labels })
+  }
+})
+
 test('Monaco text follows the interface scale', async ({ page }) => {
   await open(page, 2160, 1350)
   await page.locator('#code-tab').click()

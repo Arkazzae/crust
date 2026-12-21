@@ -29,11 +29,13 @@ export function createTransport(
   let timer: ReturnType<typeof setInterval> | undefined
   // Where playback starts after a count-in. Until then the position stays on the cue.
   let countFrom: number | undefined
+  // A take of a set number of bars stops playback where it ends.
+  let limit = Infinity
   let range: LoopRange | undefined
   const route = createRoute()
 
-  /** The range playback keeps to, if any. */
-  const held = () => loop ? range : undefined
+  /** The range playback keeps to, if any. A take of a set number of bars runs straight through them. */
+  const held = () => loop && limit === Infinity ? range : undefined
   const outside = (at: number, bars: LoopRange | undefined) => !!bars && (at < bars.from || at >= bars.to)
   /** The cycle that sounds now, or the cue's while the count-in plays. */
   const now = () => Math.max(engine.position(), countFrom ?? -Infinity)
@@ -62,6 +64,7 @@ export function createTransport(
     if (state === 'playing') engine.stop()
     state = 'idle'
     countFrom = undefined
+    limit = Infinity
     cue = at
     invalidate()
   }
@@ -71,7 +74,7 @@ export function createTransport(
     const bars = length()
     route.follow(cycle, held(), bars)
     engine.setRoute(route.straight ? undefined : route.at)
-    end = loop ? Infinity : Math.round(cycle - barAt(cycle)) + bars
+    end = Math.min(loop ? Infinity : Math.round(cycle - barAt(cycle)) + bars, limit)
     engine.setEnd(end)
     clearInterval(timer)
     // The scheduler gates the notes. This check also resets the controls in a hidden tab.
@@ -145,17 +148,25 @@ export function createTransport(
   }
 
   /**
-   * Play from the cue after a bar of count-in, for recording. Playback that is running stops first. A take keeps to
-   * the range, so a cue outside it moves to its first bar.
+   * Play from the cue after a bar of count-in, for recording, and stop at a cycle if one is given. Playback that is
+   * running stops first. A take without a set end keeps to the range, so a cue outside it moves to its first bar.
    */
-  async function record() {
+  async function record(until = Infinity) {
     if (state !== 'idle') stop(position())
+    limit = until
     if (outside(cue, held())) cue = held()!.from
     return begin(true)
   }
 
+  /** Playback that goes on after a take no longer stops where the take would have ended. */
+  function unlimit() {
+    limit = Infinity
+    if (state === 'playing') setLoop(loop)
+  }
+
   function seek(at: number) {
     if (!Number.isFinite(at)) return
+    limit = Infinity
     cue = Math.max(0, Math.min(length() - 1 / ticks, at))
     invalidate()
     if (state !== 'playing') return
@@ -164,7 +175,7 @@ export function createTransport(
   }
 
   return {
-    toggle, record, seek, stop, position, barAt, setLoop, setRange, fit, counting,
+    toggle, record, unlimit, seek, stop, position, barAt, setLoop, setRange, fit, counting,
     get state() { return state },
     get loop() { return loop },
     /** The bars to loop over, also while Loop is off, or nothing for the whole project. */
