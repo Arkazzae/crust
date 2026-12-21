@@ -215,6 +215,18 @@ test('a take of a set number of bars stops playback where it ends, until it lets
   } finally {
     transport.stop()
   }
+  // The take runs through its own bars, whatever the loop covers, and playback that goes on keeps to the loop again.
+  transport.setRange({ from: 2, to: 3 })
+  transport.seek(1)
+  const started = transport.record(5)
+  assert.equal(transport.position(), 1)
+  await started
+  assert.deepEqual([1, 2, 3, 4].map(cycle => clock.bar(cycle)), [1, 2, 3, 4])
+  clock.position = 2.5
+  transport.unlimit()
+  assert.deepEqual([3, 4].map(cycle => clock.bar(cycle)), [2, 2])
+  transport.stop()
+  transport.setRange(undefined)
   // Stopping forgets the end, so plain playback runs on.
   await transport.record(3)
   transport.stop()
