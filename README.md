@@ -77,6 +77,9 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | Set how hard a note plays | Drag across the **VEL** lane under the piano roll, or press ↑ / ↓ on a handle. Page Up / Page Down moves 25%, Home and End go to 0% and 100% |
 | Change the project length | Choose 1 to 32 bars in the menu next to the time. Removing bars with notes asks first |
 | Keep the playhead in view / zoom | **Follow** and the zoom buttons in the Arranger |
+| Open a bar in the piano roll | Double-click its clip. A rule opens in Code |
+| Bar tools for one clip | Right-click it, or press Shift + F10 on a focused clip |
+| Resize the track headers, the rows or the lower panel | Drag the edge, or focus it and press the arrows. Double-click an edge to fit the window again |
 
 On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
 
@@ -108,6 +111,10 @@ Each change is one undo step. **Remove track** in the Inspector asks first, and 
 | Save your own preset | **+** next to the preset menu |
 | Search the Browser | <kbd>/</kbd> |
 | Close a side panel | × in its header, or Esc when it covers the Studio |
+| Resize a side panel | Drag its inner edge |
+| Reset a fader | Double-click it |
+| Mute, solo or reset a track | Right-click its header or its mixer strip |
+| Switch a device, save a preset or show its code | Right-click it in the rack |
 
 On a narrow screen the side panels open one at a time over the Studio. Tap outside a panel to close it.
 
