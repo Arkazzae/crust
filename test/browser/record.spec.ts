@@ -136,9 +136,11 @@ test('a take goes round the chosen bars, starts in them and writes only there, i
   await page.keyboard.press('r')
   expect((await countIn(page)).after).toMatch(/^03\.1\./)
   await page.keyboard.press('s')
-  await expect(page.locator('#position')).toHaveText(/^03\.4\./)
+  // Checked on every frame, because the next key has to go down early in its beat.
+  const reach = (text: string) => page.waitForFunction(start => document.getElementById('position')!.textContent!.startsWith(start), text)
+  await reach('03.4.')
   // The second pass over the same bar.
-  await expect(page.locator('#position')).toHaveText(/^03\.2\./)
+  await reach('03.2.1')
   await page.keyboard.press('f')
   await page.waitForTimeout(200)
   await page.keyboard.press('r')
