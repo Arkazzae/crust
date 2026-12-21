@@ -135,3 +135,29 @@ test('the project length comes from the tracks and changes every step-grid track
   assert.equal(score(`stack(${bars(2)}, ${bars(3)})`).length, 3)
   assert.equal(score(`note("c4 e4").s("sine")`).length, 8)
 })
+
+test('a track moves between grids of 16 and 32 steps without changing its timing', () => {
+  const bar = 'c4 _ [e4,g4] ~ d4 ' + empty(11)
+  const session = createSession(project(bar))
+  const before = session.project
+  const events = (value = session.project) => value.tracks[0].events.map(event => [event.note, event.start, event.duration])
+  session.setResolution(0, 32)
+  assert.equal(session.project.tracks[0].grid![0].steps.length, 32)
+  assert.deepEqual(session.notesAt(0, 0).slice(0, 10), ['c4', '_', '_', '_', '[e4,g4]', '_', '~', '~', 'd4', '_'])
+  assert.deepEqual(events(), events(before))
+  session.setResolution(0, 16)
+  assert.equal(session.project.source, project(bar.replace('[e4,g4]', '[e4,g4]')).replace(/  +/g, ' '))
+  session.setResolution(0, 32)
+  const fine = [...session.notesAt(0, 0)]
+  fine[3] = '~'
+  session.setNotes(0, 0, fine)
+  assert.throws(() => session.setResolution(0, 16), /bar 1 start or end between sixteenth steps/)
+  assert.throws(() => session.setResolution(0, 24), /16 or 32/)
+
+  // A bar copied from a 16-step track keeps its timing on a 32-step track.
+  const two = createSession(`stack(${project(bar)}, ${project(empty())})`)
+  two.setResolution(1, 32)
+  two.moveBar({ track: 0, bar: 0 }, { track: 1, bar: 0 }, true)
+  assert.deepEqual(two.project.tracks[1].events.filter(event => event.start < 1).map(event => [event.note, event.start, event.duration]),
+    two.project.tracks[0].events.filter(event => event.start < 1).map(event => [event.note, event.start, event.duration]))
+})

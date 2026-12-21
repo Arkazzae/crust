@@ -214,6 +214,18 @@ export function barPatches(bar: Bar, notes: readonly string[]): Patch[] {
   })
 }
 
+/** A bar's tokens on a grid of 16 or 32 steps. Going coarser refuses notes that start or end between steps. */
+export function resample(tokens: readonly string[], count: number): string[] {
+  if (count === tokens.length) return [...tokens]
+  if (count === tokens.length * 2) return tokens.flatMap(token => [token, token === rest ? rest : hold])
+  if (count * 2 !== tokens.length) throw new RangeError('Use 16 or 32 steps.')
+  return Array.from({ length: count }, (_, i) => {
+    const [first, second] = [tokens[i * 2], tokens[i * 2 + 1]]
+    if (second === hold || (first === rest && second === rest)) return first
+    throw new RangeError(`Bar notes start or end between sixteenth steps. Move them first or keep 32 steps.`)
+  })
+}
+
 /** Patches that give a track a new number of bars: empty bars at the end, or its last bars removed. */
 export function lengthPatches(grid: readonly Bar[], count: number): Patch[] {
   const last = grid.at(-1)!
