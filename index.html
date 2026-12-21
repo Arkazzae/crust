@@ -61,19 +61,21 @@
       </div>
     </div>
 
-    <div class="output">
-      <button id="mute" aria-label="Mute master" aria-pressed="false" title="Mute master">
-        <i data-icon="sound"></i><i data-icon="muted"></i>
-      </button>
-      <div class="master">
-        <div class="meter" aria-hidden="true"><i></i><i></i></div>
-        <input type="range" min="0" max="100" value="72" id="volume" aria-label="Master volume">
+    <div class="corner">
+      <div class="output">
+        <button id="mute" aria-label="Mute master" aria-pressed="false" title="Mute master">
+          <i data-icon="sound"></i><i data-icon="muted"></i>
+        </button>
+        <div class="master">
+          <div class="meter" aria-hidden="true"><i></i><i></i></div>
+          <input type="range" min="0" max="100" value="72" id="volume" aria-label="Master volume">
+        </div>
       </div>
+      <nav class="views" aria-label="Workspace">
+        <button id="studio-tab" aria-controls="studio" aria-pressed="true" title="Studio"><i data-icon="rows"></i>Studio</button>
+        <button id="code-tab" aria-controls="code" aria-pressed="false" title="Code"><i data-icon="code"></i>Code</button>
+      </nav>
     </div>
-    <nav class="views" aria-label="Workspace">
-      <button id="studio-tab" aria-controls="studio" aria-pressed="true" title="Studio"><i data-icon="rows"></i>Studio</button>
-      <button id="code-tab" aria-controls="code" aria-pressed="false" title="Code"><i data-icon="code"></i>Code</button>
-    </nav>
   </header>
   <div id="sounds-note" role="status" hidden><span id="sounds-text"></span><button id="sounds-load">Load sounds</button></div>
 
@@ -147,7 +149,7 @@
       <span id="arrange-status" class="announce" role="status"></span>
     </div>
     <div id="arrangement">
-      <div class="caption"><span>Tracks <span id="count"></span></span><span>4 / 4</span></div>
+      <div class="caption"><span>Tracks <span id="count"></span></span></div>
       <div id="ruler">
         <div id="marks" aria-hidden="true"></div>
         <input id="seek" type="range" min="0" max="127" value="0" aria-label="Seek by step" title="Drag to seek">
@@ -261,10 +263,8 @@
     <span id="source-language"><i data-icon="code"></i>Strudel</span>
     <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
-    <span class="hint">Space to play or pause · Drag the ruler to seek</span>
-    <span class="spacer"></span>
     <span id="caret"></span>
-    <button id="credits">Strudel <span>· AGPLv3+</span></button>
+    <button id="credits">Strudel <span>(AGPLv3+)</span></button>
     <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
     <button id="browser-toggle" class="dock" aria-label="Browser" aria-pressed="false" aria-controls="browser"><i data-icon="search"></i><span>Browser</span></button>
   </footer>

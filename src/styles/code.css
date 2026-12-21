@@ -1,85 +1,85 @@
-body.coding { height: 100dvh; min-height: 340px }
+body.coding { height: 100dvh; min-height: 21.25rem }
 #code { min-height: 0; min-width: 0; flex: 1 1 0 }
 .codebar {
-  height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 15px;
+  height: 2.75rem; flex: none; display: flex; align-items: center; gap: 0.375rem; padding: 0 0.75rem 0 0.9375rem;
   background: var(--panel); border-bottom: 1px solid #111; box-shadow: var(--edge);
 }
-.codebar h1 { min-width: 0; display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 580 }
+.codebar h1 { min-width: 0; display: flex; align-items: center; gap: 0.5625rem; font-size: 0.8125rem; font-weight: 580 }
 .codebar h1 i { color: var(--orange) }
 .codebar h1 span, .outline button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-.codebar button { padding: 0 13px; height: 30px; font-size: 13px; font-weight: 540 }
+.codebar button { padding: 0 0.8125rem; height: 1.875rem; font-size: 0.8125rem; font-weight: 540 }
 #export-draft { color: var(--ink) }
-#revert, #apply { background: linear-gradient(#48494b, #36373a); box-shadow: var(--edge), inset 0 -2px #0003 }
+#revert, #apply { background: linear-gradient(#48494b, #36373a); box-shadow: var(--edge), inset 0 -0.125rem #0003 }
 #apply { background: linear-gradient(#ffb265, #ff803f); color: #311d15; font-weight: 680 }
-#apply kbd { font: 12px var(--mono); margin-left: 6px }
+#apply kbd { font: 0.75rem var(--mono); margin-left: 0.375rem }
 #apply:disabled { opacity: 0.58 }
 #apply:enabled:hover, #revert:enabled:hover { filter: brightness(1.13) }
 #apply:enabled:active, #revert:enabled:active { transform: translateY(1px) }
-#draft-guard { padding: 9px 16px; font-size: 13px; color: #ffcd99; background: #422e23; border-bottom: 1px solid #7d5034 }
+#draft-guard { padding: 0.5625rem 1rem; font-size: 0.8125rem; color: #ffcd99; background: #422e23; border-bottom: 1px solid #7d5034 }
 .workspace { display: grid; flex: 1; grid-template-columns: var(--rail) minmax(0, 1fr); min-height: 0 }
 .outline { background: #222325; border-right: 1px solid #101113; overflow-y: auto }
 .outline h2 {
-  display: flex; justify-content: space-between; padding: 0 14px; align-items: center; height: 34px;
-  background: #292a2c; font-size: 12px; font-weight: 500; color: var(--soft); border-bottom: 1px solid #17181a;
+  display: flex; justify-content: space-between; padding: 0 0.875rem; align-items: center; height: 2.125rem;
+  background: #292a2c; font-size: 0.75rem; font-weight: 500; color: var(--soft); border-bottom: 1px solid #17181a;
 }
-.outline h2 span { font: 11px var(--mono) }
+.outline h2 span { font: 0.6875rem var(--mono) }
 .outline button {
-  display: grid; width: 100%; text-align: left; height: 61px; padding: 0 14px; gap: 4px 10px;
+  display: grid; width: 100%; text-align: left; height: 3.8125rem; padding: 0 0.875rem; gap: 0.25rem 0.625rem;
   grid-template-columns: auto minmax(0,1fr); align-content: center; justify-items: start;
-  border-radius: 0; background: linear-gradient(#292a2d,#26272a); border-bottom: 1px solid #18191c;
+  border-radius: 0; background: #28292b; border-bottom: 1px solid #18191c;
   box-shadow: inset 0 1px #ffffff0c;
 }
 .outline button[aria-pressed=true] {
-  background: linear-gradient(90deg, color-mix(in srgb,var(--tint) 18%,#28292c),#323336);
-  box-shadow: inset 3px 0 var(--tint), inset 0 1px #ffffff15;
+  background: color-mix(in srgb, var(--tint) 12%, #2c2d30);
+  box-shadow: inset 0.1875rem 0 var(--tint), inset 0 1px #ffffff15;
 }
 .outline button:disabled { opacity: 0.71 }
 .outline button:enabled:hover { filter: brightness(1.15) }
-.outline small { color: var(--tint); font: 11px var(--mono) }
-.outline button span { font-size: 13px; font-weight: 560; max-width: 100% }
-.outline code { grid-column: 2; font: 11px var(--mono); color: var(--soft) }
+.outline small { color: var(--tint); font: 0.6875rem var(--mono) }
+.outline button span { font-size: 0.8125rem; font-weight: 560; max-width: 100% }
+.outline code { grid-column: 2; font: 0.6875rem var(--mono); color: var(--soft) }
 #editor-pane { min-width: 0; min-height: 0; position: relative; background: #141518 }
 #editor, #loading { position: absolute; inset: 0; overflow: hidden }
 #editor { user-select: text }
 #editor button { min-height: 0 }
-#loading { display: grid; place-items: center; text-align: center; color: var(--soft); padding: 18px }
+#loading { display: grid; place-items: center; text-align: center; color: var(--soft); padding: 1.125rem }
 #diagnostic { display: none }
-.coding footer { height: auto; min-height: 35px }
-.coding footer button { height: auto; min-height: 34px }
+.coding footer { height: auto; min-height: 2.1875rem }
+.coding footer button { height: auto; min-height: 2.125rem }
 .coding #diagnostic {
-  display: flex; align-items: center; min-width: 0; font-size: 12px; color: var(--ink); gap: 9px;
-  padding: 8px 15px; border-left: 1px solid #141517; overflow-wrap: anywhere;
+  display: flex; align-items: center; min-width: 0; font-size: 0.75rem; color: var(--ink); gap: 0.5625rem;
+  padding: 0.5rem 0.9375rem; border-left: 1px solid #141517; overflow-wrap: anywhere;
 }
-#diagnostic::before { content: ''; width: 7px; height: 7px; flex: none; border-radius: 50%; background: #71dcb4 }
+#diagnostic::before { content: ''; width: 0.4375rem; height: 0.4375rem; flex: none; border-radius: 50%; background: #71dcb4 }
 #diagnostic[data-state=draft]::before, #diagnostic[data-state=loading]::before { background: var(--orange) }
 .coding #diagnostic[data-state=error] { color: #ffbaaa; background: #3b2323; max-height: 24vh; overflow-y: auto }
 #diagnostic[data-state=error]::before { background: #ff765e }
 #source-language, #caret { display: none }
 /* Studio's panels and side panels have nothing to show in Code. */
 .coding footer #devices-toggle, .coding footer #keys-toggle, .coding footer #roll-toggle, .coding footer #mixer-toggle,
-.coding footer .dock, .coding footer .hint, .coding footer #credits { display: none }
-.coding #source-language, .coding #caret { display: flex; align-items: center; gap: 8px; padding: 0 15px }
+.coding footer .dock, .coding footer #credits { display: none }
+.coding #source-language, .coding #caret { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.9375rem }
 #source-language i { color: var(--orange) }
-#caret { font: 11px var(--mono); white-space: nowrap }
+#caret { font: 0.6875rem var(--mono); white-space: nowrap }
 @media (max-width: 650px) {
   .coding #source-language { display: none }
-  .coding #diagnostic { border: 0; padding: 8px 10px }
-  .coding #caret { padding: 0 6px }
+  .coding #diagnostic { border: 0; padding: 0.5rem 0.625rem }
+  .coding #caret { padding: 0 0.375rem }
   .coding #diagnostic:not([data-state=applied]) ~ #caret { display: none }
 }
 @media (max-width: 740px) {
   .workspace { grid-template-columns: minmax(0,1fr) }
   .outline { display: none }
-  .codebar { padding: 0 8px; gap: 5px }
-  .codebar button { padding: 0 9px; font-size: 12px }
+  .codebar { padding: 0 0.5rem; gap: 0.3125rem }
+  .codebar button { padding: 0 0.5625rem; font-size: 0.75rem }
   #apply kbd { display: none }
 }
 @media (max-width: 480px) {
   .codebar h1 span, #export-draft i { display: none }
-  .codebar h1::after { content: 'Source'; font-size: 12px }
-  .codebar h1 { gap: 4px }
+  .codebar h1::after { content: 'Source'; font-size: 0.75rem }
+  .codebar h1 { gap: 0.25rem }
 }
 @media (max-width: 354px) {
   .codebar h1 i { display: none }
-  .codebar button { padding: 0 7px }
+  .codebar button { padding: 0 0.4375rem }
 }

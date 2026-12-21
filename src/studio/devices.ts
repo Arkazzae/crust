@@ -7,6 +7,7 @@ import { defaultTarget, targetText } from '../project/orbits.ts'
 import type { Parameter, Span } from '../project/read.ts'
 import { bindDial } from './dial.ts'
 import { create, get, icon, pressed } from './dom.ts'
+import { scale } from './scale.ts'
 import { presetOptions } from './preset-menu.ts'
 import { mountSynth } from './synth.ts'
 
@@ -36,14 +37,15 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e]: number[], 
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   if (!w || !h) return
-  const scale = Math.min(2, devicePixelRatio)
-  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-    canvas.width = Math.round(w * scale)
-    canvas.height = Math.round(h * scale)
+  const density = Math.min(2, devicePixelRatio)
+  if (canvas.width !== Math.round(w * density) || canvas.height !== Math.round(h * density)) {
+    canvas.width = Math.round(w * density)
+    canvas.height = Math.round(h * density)
   }
   const c = canvas.getContext('2d')!
-  c.setTransform(scale, 0, 0, scale, 0, 0)
+  c.setTransform(density, 0, 0, density, 0, 0)
   c.clearRect(0, 0, w, h)
+  c.lineWidth = scale()
   const gradient = c.createLinearGradient(0, 0, w, 0)
   colors[id].forEach((value, i, all) => gradient.addColorStop(i / (all.length - 1), value))
   c.strokeStyle = gradient

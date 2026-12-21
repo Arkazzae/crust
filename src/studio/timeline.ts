@@ -4,6 +4,7 @@ import { rest } from '../project/grid.ts'
 import type { Restored, Session, Slot } from '../session/session.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
+import { scale } from './scale.ts'
 import { mountKeys, type BarEditor } from './keys.ts'
 import { mountRoll } from './roll.ts'
 import { bindFader } from './fader.ts'
@@ -30,11 +31,13 @@ function pitch(note: string) {
 function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: number) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
-  const scale = Math.min(3, Math.max(2, devicePixelRatio))
-  canvas.width = Math.round(w * scale)
-  canvas.height = Math.round(h * scale)
+  const density = Math.min(3, Math.max(2, devicePixelRatio))
+  canvas.width = Math.round(w * density)
+  canvas.height = Math.round(h * density)
   const c = canvas.getContext('2d')!
-  c.scale(scale, scale)
+  c.scale(density, density)
+  // Marks keep their weight on a magnified interface.
+  const u = scale()
   c.fillStyle = color
   const pitches = track.events.map(e => pitch(e.note))
   const low = Math.min(...pitches)
@@ -46,22 +49,22 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
     const length = event.duration * unit
     if (isHit(track.synth)) {
       const tail = Math.min(unit / 2, length * 3)
-      for (let k = 1; k < tail; k += 2) {
-        const height = h * 0.84 * Math.exp(-3.7 * k / tail) * (0.7 + 0.3 * Math.sin(k))
-        c.fillRect(x + k, (h - height) / 2, 1.3, height)
+      for (let k = u; k < tail; k += 2 * u) {
+        const height = h * 0.84 * Math.exp(-3.7 * k / tail) * (0.7 + 0.3 * Math.sin(k / u))
+        c.fillRect(x + k, (h - height) / 2, 1.3 * u, height)
       }
     } else if (track.synth === 'sine') {
-      const width = Math.max(2, length * 4)
+      const width = Math.max(2 * u, length * 4)
       c.beginPath()
-      c.moveTo(x + 1, y - 6)
-      c.lineTo(x + width * 0.67, y - 6)
-      c.quadraticCurveTo(x + width, y - 6, x + width, y + 5)
-      c.lineTo(x + 1, y + 5)
+      c.moveTo(x + u, y - 6 * u)
+      c.lineTo(x + width * 0.67, y - 6 * u)
+      c.quadraticCurveTo(x + width, y - 6 * u, x + width, y + 5 * u)
+      c.lineTo(x + u, y + 5 * u)
       c.fill()
     } else if (track.synth === 'sawtooth') {
-      c.fillRect(x, y - 2, length, 4)
+      c.fillRect(x, y - 2 * u, length, 4 * u)
     } else {
-      const width = Math.max(1.3, length * 0.55)
+      const width = Math.max(1.3 * u, length * 0.55)
       c.fillRect(x, y - h * 0.1, width, h * 0.2)
       c.globalAlpha = 0.38
       c.fillRect(x + width, y - h * 0.04, width * 0.6, h * 0.08)

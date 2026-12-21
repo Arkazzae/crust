@@ -82,6 +82,8 @@ The Inspector edits the selected track. Its sound menu replaces only the name be
 
 The Inspector and the Browser sit beside the Studio from 1180 px and side by side from 1440 px. Narrower screens open one at a time as a drawer between the header and the footer, so the transport stays in reach.
 
+Every size in the [stylesheets](src/styles/studio.css) is in rem, and the root font size is the scale of the whole interface. It stays at 16 px up to 1440 × 900, where the layout reflows at its breakpoints. A larger screen shows the 1440 × 900 layout magnified by the smaller of its width and height ratios, so its proportions hold and the timeline takes any extra width. A phone up to 540 px wide shows the 375 px layout magnified to its width. Sizes that follow the window stop at their 1440 × 900 value. Script that draws in pixels, the canvases and the Monaco text, multiplies by [the same scale](src/studio/scale.ts). [Scale tests](test/browser/scale.spec.ts) check that a 2160 × 1350 window is exactly 1.5 times the reference, and that phone buttons keep their size without overlapping.
+
 **Try it.** Add a track, give it a preset and a new sound, then export and open the file in the Strudel REPL. Remove the first track and undo. [Unit tests](test/tracks.test.ts) cover the text of each structural edit. [Browser tests](test/browser/devices.spec.ts) cover dials, presets and power, and [preset tests](test/browser/presets.spec.ts) cover saving, reloading, export and import.
 
 ## Buses, sidechain and master

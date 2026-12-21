@@ -1,78 +1,78 @@
 #devices {
   flex: none; display: grid; grid-template-columns: var(--rail) 1.03fr 1fr;
-  height: clamp(182px, 25.5vh, 312px);
-  background: linear-gradient(160deg,#353638,#262729); box-shadow: var(--edge);
+  height: clamp(11.375rem, 25.5vh, 14.3438rem);
+  background: var(--deck); box-shadow: var(--edge);
 }
 .rack { background: #222325; border-right: 1px solid #131416 }
 .rack { display: flex; flex-direction: column; min-height: 0 }
 .rack h2, .insert {
-  display: flex; height: clamp(36px,5.25vh,59px); width: 100%; flex: none;
+  display: flex; height: clamp(2.25rem,5.25vh,2.9531rem); width: 100%; flex: none;
   align-items: center; box-shadow: inset 0 1px #ffffff12; border-bottom: 1px solid #151517;
-  background: linear-gradient(170deg, #303133, #242527);
+  background: #2a2b2d;
 }
-.rack h2 { font-size: 13px; font-weight: 600; height: clamp(33px,4.2vh,49px); padding: 0 14px }
+.rack h2 { font-size: 0.8125rem; font-weight: 600; height: clamp(2.0625rem,4.2vh,2.3625rem); padding: 0 0.875rem }
 #choices { overflow: auto; min-height: 0 }
 .insert:has(.pick[aria-pressed=true]) {
   background: color-mix(in srgb, var(--accent) 10%, #252628);
-  box-shadow: inset 3px 0 var(--accent);
+  box-shadow: inset 0.1875rem 0 var(--accent);
 }
 .pick {
-  flex: 1; min-width: 0; height: 100%; display: flex; gap: 12px; align-items: center; justify-content: flex-start;
-  padding: 0 4px 0 14px; border-radius: 0; text-align: left; background: none; box-shadow: none;
+  flex: 1; min-width: 0; height: 100%; display: flex; gap: 0.75rem; align-items: center; justify-content: flex-start;
+  padding: 0 0.25rem 0 0.875rem; border-radius: 0; text-align: left; background: none; box-shadow: none;
 }
 .pick span { display: grid; min-width: 0; line-height: 1.15 }
 .pick strong { font-weight: 600 }
-.pick small { color: var(--soft); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pick small { color: var(--soft); font-size: 0.6875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .pick:hover, .power:hover { filter: brightness(1.2) }
 .insert.off .pick { color: #9d9da2 }
 .insert.off .pick svg { opacity: .55 }
 .power {
-  flex: none; width: 30px; height: 30px; margin-right: 10px; border-radius: 7px; display: grid; place-items: center;
-  color: #77787d; background: #1a1b1d; box-shadow: inset 0 1px 2px #000a, 0 1px #ffffff14;
+  flex: none; width: 1.875rem; height: 1.875rem; margin-right: 0.625rem; border-radius: 0.4375rem; display: grid; place-items: center;
+  color: #77787d; background: #1a1b1d; box-shadow: inset 0 1px 0.125rem #000a, 0 1px #ffffff14;
 }
 .power[aria-pressed=true] { color: var(--accent) }
-.power i, .power svg { width: 16px; height: 16px }
-#devices .pick svg, #devices h3 svg { width: 26px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.75 }
+.power i, .power svg { width: 1rem; height: 1rem }
+#devices .pick svg, #devices h3 svg { width: 1.625rem; height: 1.4375rem; fill: none; stroke: currentColor; stroke-width: 1.75 }
 .pick svg { color: var(--accent); flex: none }
 .scope {
-  margin: 14px; border: 3px solid #191a1d; border-radius: 9px; min-width: 0;
+  margin: 0.875rem; border: 0.1875rem solid #191a1d; border-radius: 0.5625rem; min-width: 0;
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto;
-  background: radial-gradient(circle,#ffffff19 0.75px, transparent 1px) 4px 4px / 13px 13px, #101115;
-  box-shadow: inset 0 2px 6px #000b, 0 1px #ffffff26;
-  padding: 12px 0; overflow: hidden;
+  background: radial-gradient(circle,#ffffff19 0.75px, transparent 1px) 0.25rem 0.25rem / 0.8125rem 0.8125rem, #101115;
+  box-shadow: inset 0 0.125rem 0.375rem #000b, 0 1px #ffffff26;
+  padding: 0.75rem 0; overflow: hidden;
 }
-.scope h3 { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 730; text-transform: uppercase; letter-spacing: 3px; margin-left: 14px }
-.preset { position: relative; align-self: center; margin-right: 14px; display: flex; align-items: center }
+.scope h3 { display: flex; align-items: center; gap: 0.5625rem; font-size: 1.125rem; font-weight: 700; margin-left: 0.875rem }
+.preset { position: relative; align-self: center; margin-right: 0.875rem; display: flex; align-items: center }
 .preset select {
-  appearance: none; font-size: 12px; font-family: inherit; color: #e8e6e1; cursor: pointer;
-  background: #1d1e21; border: 1px solid #ffffff1f; border-radius: 6px; padding: 5px 26px 5px 10px; max-width: 150px;
+  appearance: none; font-size: 0.75rem; font-family: inherit; color: #e8e6e1; cursor: pointer;
+  background: #1d1e21; border: 1px solid #ffffff1f; border-radius: 0.375rem; padding: 0.3125rem 1.625rem 0.3125rem 0.625rem; max-width: 9.375rem;
 }
-.preset select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-.preset i { position: absolute; right: 8px; width: 12px; height: 12px; pointer-events: none; color: #a8a8ad }
+.preset select:focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 1px }
+.preset i { position: absolute; right: 0.5rem; width: 0.75rem; height: 0.75rem; pointer-events: none; color: #a8a8ad }
 .preset i svg { width: 100%; height: 100% }
 .scope canvas { width: 100%; height: 100%; min-height: 0; grid-column: 1 / -1 }
 #device-code {
-  grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; justify-self: stretch;
-  margin: 0 8px; padding: 2px 6px; border-radius: 6px; color: #cbc9c6; text-align: left;
+  grid-column: 1 / -1; display: flex; align-items: center; gap: 0.5rem; min-width: 0; justify-self: stretch;
+  margin: 0 0.5rem; padding: 0.125rem 0.375rem; border-radius: 0.375rem; color: #cbc9c6; text-align: left;
 }
 #device-code:hover:not(:disabled) { background: #ffffff0d }
 #device-code:disabled { cursor: default }
-#device-code i, #device-code svg { width: 15px; height: 15px; flex: none; color: var(--accent) }
+#device-code i, #device-code svg { width: 0.9375rem; height: 0.9375rem; flex: none; color: var(--accent) }
 #device-code i:last-child { margin-left: auto; color: #8d8d92 }
 #device-code:disabled i { display: none }
-.scope code { font: 13px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
+.scope code { font: 0.8125rem var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0 }
 .scope code b { color: var(--accent); font-weight: 400 }
-.scope code b.chosen { text-decoration: underline; text-underline-offset: 3px }
+.scope code b.chosen { text-decoration: underline; text-underline-offset: 0.1875rem }
 #devices.off .scope canvas { opacity: .3 }
 #devices.off .scope code { color: #8d8d92 }
 #readings {
   display: grid; align-items: center; grid-template-columns: repeat(3, 1fr);
-  padding: 0 12px 0 0; text-align: center;
-  --dial: min(9.4vw,14.4vh,166px);
+  padding: 0 0.75rem 0 0; text-align: center;
+  --dial: min(9.4vw,14.4vh,8.1rem);
 }
 /* Pump has four controls. They share one row with smaller dials. */
-#readings:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); --dial: min(7.2vw,13vh,130px) }
-.dials div { position: relative; display: grid; place-items: center; gap: 4px }
+#readings:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); --dial: min(7.2vw,13vh,6.48rem) }
+.dials div { position: relative; display: grid; place-items: center; gap: 0.25rem }
 .dials div::before, .dials div::after { content: ''; width: var(--dial); aspect-ratio: 1; border-radius: 50% }
 .dials div::before {
   background:
@@ -92,19 +92,19 @@
   transform: rotate(calc(var(--angle) - 135deg)) scale(.7);
   background: linear-gradient(var(--accent),var(--accent)) center 13% / 5% 23% no-repeat,
     linear-gradient(calc(140deg + 135deg - var(--angle)), #4d4e52, #2a2b2f);
-  box-shadow: inset 0 0 0 2px #202124, inset 0 0 0 4px #ffffff12,0 0 7px #0009;
+  box-shadow: inset 0 0 0 0.125rem #202124, inset 0 0 0 0.25rem #ffffff12,0 0 0.4375rem #0009;
 }
 .dials .editable { color: color-mix(in srgb, var(--accent) 18%, #f4f2ee) }
 .dials .editable::after {
   pointer-events: none;
-  box-shadow: inset 0 0 0 2px #151519, inset 0 0 0 4px #ffffff25, 0 0 10px #000b;
+  box-shadow: inset 0 0 0 0.125rem #151519, inset 0 0 0 0.25rem #ffffff25, 0 0 0.625rem #000b;
 }
 .dial {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
   width: var(--dial); height: var(--dial); border-radius: 50%;
   cursor: ns-resize; touch-action: none; z-index: 1;
 }
-.dial:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.dial:focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 1px }
 .dials .editable:has(.dial:hover)::after, .dials .dragging::after { filter: brightness(1.25) }
 .dials .editable dd { color: var(--accent); white-space: nowrap }
 .dials input {
@@ -112,96 +112,101 @@
   border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); line-height: 1.25;
 }
 .dials input::-webkit-inner-spin-button, .dials input::-webkit-outer-spin-button { appearance: none }
-.dials input:focus { outline-offset: 2px }
+.dials input:focus { outline-offset: 0.125rem }
 .dials input:focus:invalid { color: #ff915c }
 .dials .unmapped { opacity: 0.55 }
 .dials .disabled { opacity: 0.4 }
 .dials .disabled::after { background: #292a2c }
-.dials dt { font-weight: 570; font-size: 15px }
-.dials dd { font: 13px var(--mono); color: var(--soft) }
+.dials dt { font-weight: 570; font-size: 0.9375rem }
+.dials dd { font: 0.8125rem var(--mono); color: var(--soft) }
 .dials dd { max-width: 100%; overflow: hidden; text-overflow: ellipsis }
 .dials .editable.warn dd { color: #ff915c }
 @media (min-width: 901px) and (max-width: 1060px) {
-  .scope code { font-size: 12px }
+  .scope code { font-size: 0.75rem }
 }
 @media (max-width: 900px) {
-  #devices { grid-template-columns: 1.1fr 1fr; grid-template-rows: 36px 1fr; height: 195px }
+  /* The lower panel takes the free height first, up to a third of the screen. The arrangement gets the rest. */
+  #devices {
+    --low: 12.1875rem; --high: min(30svh, 20rem);
+    grid-template-columns: 1.1fr 1fr; grid-template-rows: 2.25rem minmax(0, 1fr);
+    height: auto; flex: 100 0 var(--low); min-height: var(--low); max-height: max(var(--low), var(--high));
+  }
   .rack { grid-column: 1/-1 }
   .rack h2 { display: none }
   .rack { flex-direction: row }
   .rack { min-width: 0 }
   #choices { display: flex; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none }
-  .insert { flex: 1 0 auto; width: auto; height: 36px; border-right: 1px solid #151517; font-size: 13px }
-  .pick { padding: 0 6px 0 10px; gap: 8px }
+  .insert { flex: 1 0 auto; width: auto; height: 2.25rem; border-right: 1px solid #151517; font-size: 0.8125rem }
+  .pick { padding: 0 0.375rem 0 0.625rem; gap: 0.5rem }
   .pick small { display: none }
-  .power { width: 26px; height: 26px; margin-right: 5px }
-  .scope { margin: 7px; padding: 7px 0 }
-  .scope code { font-size: 11px; padding: 0 7px }
-  #readings { --dial: 10vw; padding: 0 6px 0 0 }
-  #readings:has(> :nth-child(4)) { --dial: 7.6vw }
-  .dials dt { font-size: 13px }
-  .dials dd { font-size: 11px }
+  .power { width: 1.625rem; height: 1.625rem; margin-right: 0.3125rem }
+  .scope { margin: 0.4375rem; padding: 0.4375rem 0 }
+  .scope code { font-size: 0.6875rem; padding: 0 0.4375rem }
+  #readings { --dial: min(12vw, 12svh); padding: 0 0.375rem 0 0 }
+  #readings:has(> :nth-child(4)) { --dial: min(9vw, 9svh) }
+  .dials dt { font-size: 0.8125rem }
+  .dials dd { font-size: 0.6875rem }
 }
 @media (max-width: 660px) {
-  #devices { grid-template-columns: 1fr; grid-template-rows: 36px minmax(0, 1fr) auto; height: clamp(226px, 100dvh - 561px, min(34vh, 360px)) }
-  .pick { justify-content: center; padding: 0 4px; gap: 6px }
+  #devices { --low: 14.125rem; --high: min(34svh, 22.5rem); grid-template-columns: 1fr; grid-template-rows: 2.25rem minmax(0, 1fr) auto }
+  .pick { justify-content: center; padding: 0 0.25rem; gap: 0.375rem }
   .pick svg { display: none }
-  .preset select { max-width: 118px; padding: 4px 24px 4px 8px }
-  #readings { --dial: clamp(54px, 9.6vh, 110px); padding: 0 4px 8px }
+  .preset select { max-width: 7.375rem; padding: 0.25rem 1.5rem 0.25rem 0.5rem }
+  #readings { --dial: clamp(3.375rem, 9.6vh, 6.875rem); padding: 0 0.25rem 0.5rem }
   .dials div { gap: 0 }
-  .scope { margin: 7px 10px 0; padding: 5px 0 }
-  .scope h3 { font-size: 14px; margin-left: 9px }
-  .scope code { font-size: clamp(10px, 3vw, 13px) }
+  .scope { margin: 0.4375rem 0.625rem 0; padding: 0.3125rem 0 }
+  .scope h3 { font-size: 0.875rem; margin-left: 0.5625rem }
+  .scope code { font-size: clamp(0.625rem, 3vw, 0.8125rem) }
 }
 @media (max-width: 900px) and (min-width: 661px) and (max-height: 716px) {
-  #devices { height: 170px }
-  #readings { --dial: min(9vw, 72px) }
+  #devices { --low: 10.625rem }
+  #readings { --dial: min(9vw, 4.5rem) }
 }
 
 /* Nova replaces the scope and dials with its oscillator and modules. */
-#synth { grid-column: 2 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; padding: 12px 14px 10px }
+#synth { grid-column: 2 / -1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; padding: 0.75rem 0.875rem 0.625rem }
 #synth[hidden], #devices.synth .scope, #devices.synth #readings { display: none }
-.synth-bar { display: flex; align-items: center; gap: 12px; min-width: 0 }
-.synth-bar h3 { display: flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 730; text-transform: uppercase; letter-spacing: 3px }
+.synth-bar { display: flex; align-items: center; gap: 0.75rem; min-width: 0 }
+.synth-bar h3 { display: flex; align-items: center; gap: 0.5625rem; font-size: 1.125rem; font-weight: 700 }
 .synth-bar .preset { margin: 0 0 0 auto }
-.oscillator { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 12px }
-#nova-code { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 6px; color: #cbc9c6; min-width: 0 }
+.oscillator { display: flex; align-items: center; gap: 0.5rem; color: var(--soft); font-size: 0.75rem }
+#nova-code { display: flex; align-items: center; gap: 0.375rem; padding: 0.1875rem 0.375rem; border-radius: 0.375rem; color: #cbc9c6; min-width: 0 }
 #nova-code:hover { background: #ffffff0d }
-#nova-code i, #nova-code svg { width: 15px; height: 15px; flex: none; color: var(--accent) }
-#nova-code code { font: 12px var(--mono); white-space: nowrap }
+#nova-code i, #nova-code svg { width: 0.9375rem; height: 0.9375rem; flex: none; color: var(--accent) }
+#nova-code code { font: 0.75rem var(--mono); white-space: nowrap }
 #nova-code b { color: var(--accent); font-weight: 400 }
 #modules {
-  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(176px, 1fr); gap: 10px;
-  margin-top: 10px; min-height: 0; overflow-x: auto; scrollbar-width: thin;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: 0.625rem;
+  margin-top: 0.625rem; min-height: 0; overflow-x: auto; scrollbar-width: thin;
 }
 .module {
   display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0;
-  border-radius: 9px; background: #18191c; box-shadow: inset 0 1px 3px #000a, 0 1px #ffffff1a; padding: 8px 8px 6px;
+  border-radius: 0.5625rem; background: #18191c; box-shadow: inset 0 1px 0.1875rem #000a, 0 1px #ffffff1a; padding: 0.5rem 0.5rem 0.375rem;
 }
-.module .head { display: flex; align-items: center; justify-content: space-between; gap: 6px }
-.module h4 { font-size: 12px; font-weight: 640; letter-spacing: .4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
-.module .power { width: 26px; height: 26px; margin: 0 }
+.module .head { display: flex; align-items: center; justify-content: space-between; gap: 0.375rem }
+.module h4 { font-size: 0.75rem; font-weight: 640; letter-spacing: .4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.module .power { width: 1.625rem; height: 1.625rem; margin: 0 }
 .module.off h4 { color: #9d9da2 }
 .module .dials {
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: center; text-align: center;
-  --dial: clamp(34px, min(4vw, 7vh), 64px); min-height: 0;
+  --dial: clamp(2.125rem, min(4vw, 7vh), 3.6rem); min-height: 0;
 }
-.module .dials dt { font-size: 12px }
-.module .dials dd { font-size: 11px }
-.module .note { grid-column: 1 / -1; color: var(--soft); font-size: 11px }
+.module .dials dt { font-size: 0.75rem }
+.module .dials dd { font-size: 0.6875rem }
+.module .note { grid-column: 1 / -1; color: var(--soft); font-size: 0.6875rem }
 @media (max-width: 900px) {
-  #synth { grid-column: 1 / -1; padding: 7px 10px 6px }
+  #synth { grid-column: 1 / -1; padding: 0.4375rem 0.625rem 0.375rem }
   .synth-bar h3 { display: none }
   #nova-code { display: none }
-  #modules { grid-auto-columns: minmax(196px, 64%) }
+  #modules { grid-auto-columns: minmax(12.25rem, 64%) }
 }
-.presets { display: flex; align-items: center; gap: 6px; margin-right: 14px; min-width: 0 }
+.presets { display: flex; align-items: center; gap: 0.375rem; margin-right: 0.875rem; min-width: 0 }
 .presets .preset { margin: 0 }
 .synth-bar .presets { margin: 0 0 0 auto }
 .save-preset {
-  flex: none; width: 27px; height: 27px; display: grid; place-items: center; border-radius: 6px;
+  flex: none; width: 1.6875rem; height: 1.6875rem; display: grid; place-items: center; border-radius: 0.375rem;
   color: #cfcdc9; background: #1d1e21; border: 1px solid #ffffff1f;
 }
 .save-preset:hover { filter: brightness(1.25) }
-.save-preset i, .save-preset svg { width: 14px; height: 14px }
+.save-preset i, .save-preset svg { width: 0.875rem; height: 0.875rem }
 .preset optgroup { color: var(--soft) }
