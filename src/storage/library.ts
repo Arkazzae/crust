@@ -1,6 +1,7 @@
 import type { Master } from '../audio/master.ts'
 import { newId } from '../project/identity.ts'
 import type { OwnSample } from '../project/samples.ts'
+import type { Link } from '../live/links.ts'
 import type { SessionData } from '../session/session.ts'
 
 export interface LocalProject extends SessionData {
@@ -13,6 +14,8 @@ export interface LocalProject extends SessionData {
   master?: Master
   /** The project's own samples. Their bytes are in the samples store, by hash. */
   samples?: OwnSample[]
+  /** MIDI controls linked to dials and faders. Records from before Play live have none. */
+  links?: Link[]
   revision: string
 }
 
@@ -29,6 +32,10 @@ export interface Preferences {
   network: boolean
   /** Sizes dragged in this browser, in rem. A missing size follows the window. */
   sizes?: Sizes
+  /** Play live: the computer keys play notes, a program change picks a preset, and MIDI connects again. */
+  keyboard: boolean
+  programs: boolean
+  midi: boolean
 }
 
 export type Sized = 'rail' | 'row' | 'devices' | 'roll' | 'mixer' | 'inspector' | 'browser'
@@ -163,7 +170,7 @@ export function library(report: (state: State) => void, write?: Write, records: 
   // Records from earlier versions lack newer fields. Default each one on its own.
   const preferences: Preferences = {
     active: '', elapsed: false, devices: true, roll: false, mixer: false, keys: true, inspector: false, browser: false,
-    network: false, ...prefs,
+    network: false, keyboard: false, programs: true, midi: false, ...prefs,
   }
   let tail = Promise.resolve()
   let latest = 0

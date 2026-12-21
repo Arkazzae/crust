@@ -1,6 +1,7 @@
 import { fraction, fromFraction, quantize, reading, type Control } from '../devices/controls.ts'
 import type { Session } from '../session/session.ts'
 import { create } from './dom.ts'
+import { learnable } from './learn.ts'
 
 const keySteps: Record<string, number> = {
   ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5,
@@ -85,6 +86,7 @@ export function bindDial(item: HTMLElement, options: DialOptions) {
   dial.tabIndex = 0
   dial.title = 'Drag up or down. Hold Shift for fine control. Double-click to reset.'
   item.classList.add('editable')
+  learnable(dial, () => ({ index, key: control.key, name: options.name, fallback: options.fallback }))
   if (field) {
     const input = field
     input.onfocus = () => input.select()

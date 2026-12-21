@@ -4,6 +4,7 @@ import {
   resetGlobalEffects, webaudioOutput,
 } from '@strudel/webaudio'
 import { openDuckTarget } from './duck.ts'
+import { polyphony } from './live.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import type { Engine } from './transport.ts'
 
@@ -61,7 +62,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   async function initialize() {
-    await initAudio({ maxPolyphony: 48 })
+    await initAudio({ maxPolyphony: polyphony })
     registerSynthSounds()
     clock = new Cyclist({
       interval, latency,
@@ -87,16 +88,20 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     if (clock) void clock.setPattern(mix().early(origin)).catch(report)
   }
 
+  // Called directly from a gesture. A rejected unlock can be retried.
+  async function unlock() {
+    context = getAudioContext()
+    const unlocked = context.resume()
+    ready ??= initialize().catch(error => {
+      ready = undefined
+      throw error
+    })
+    await Promise.all([unlocked, ready])
+  }
+
   const engine: Engine = {
     async prepare() {
-      // Called directly from a Play gesture. A rejected unlock can be retried.
-      context = getAudioContext()
-      const unlocked = context.resume()
-      ready ??= initialize().catch(error => {
-        ready = undefined
-        throw error
-      })
-      await Promise.all([unlocked, ready])
+      await unlock()
       await before()
     },
     start(at) {
@@ -129,5 +134,11 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     analysers = []
   }
 
-  return { engine, refresh, setTempo, setVolume, setMaster, level, detach }
+  return {
+    engine, refresh, setTempo, setVolume, setMaster, level, detach,
+    /** Start audio for live notes, without asking to load sampled instruments as Play does. */
+    unlock,
+    /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */
+    get live() { return !!clock && context === getAudioContext() && context.state === 'running' },
+  }
 }

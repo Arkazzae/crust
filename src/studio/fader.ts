@@ -1,6 +1,7 @@
 import { control, fraction, fromFraction, quantize, reading } from '../devices/controls.ts'
 import type { Parameter } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
+import { learnable } from './learn.ts'
 
 const keySteps: Record<string, number> = {
   ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 5, PageDown: -5,
@@ -100,6 +101,7 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
   input.ondblclick = reset
   input.title = (input.title ? input.title + '. ' : '') + 'Double-click to reset.'
 
+  learnable(input, () => input.disabled ? undefined : { index, key, name: input.ariaLabel || item.label, fallback: fallback() })
   paint()
   return { input, paint, reset, cancel() { edit?.cancel(); edit = undefined; paint() } }
 }

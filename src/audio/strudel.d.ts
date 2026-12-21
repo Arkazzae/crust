@@ -11,10 +11,10 @@ declare module '@strudel/core' {
     queryArc(start: number, end: number): Hap[]
     early(offset: number): Pattern
     s(synth: string): Pattern
-    velocity(levels: Pattern): Pattern
+    velocity(levels: Pattern | number): Pattern
     withValue(change: (value: Hap['value']) => Hap['value']): Pattern
   } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
-  export function note(pattern: Pattern): Pattern
+  export function note(pattern: Pattern | number): Pattern
   export function stack(...patterns: Pattern[]): Pattern
   export class Cyclist {
     constructor(config: {
@@ -46,6 +46,12 @@ declare module '@strudel/webaudio' {
   export function samples(map: object, base: string): Promise<void>
   export function loadBuffer(url: string, context: BaseAudioContext, sound?: string): Promise<AudioBuffer>
   export function webaudioOutput(event: import('@strudel/core').Hap, time: number, cps: number): Promise<void>
+  export function setMaxPolyphony(polyphony: number): void
+  export type SoundHandle = { node: AudioNode, nodes?: object, stop?(time: number): void }
+  export type Trigger = (time: number, value: Record<string, unknown>, onended: () => void, cps: number) =>
+    Promise<SoundHandle | undefined> | SoundHandle | undefined
+  export function registerSound(key: string, onTrigger: Trigger, data?: object): void
+  export function getSound(name: string): { onTrigger: Trigger, data: { type?: string } } | undefined
 }
 
 // Used by a test that checks the Inspector's envelope against SuperDough's own.
