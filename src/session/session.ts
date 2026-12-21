@@ -217,7 +217,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       initial,
       move(notes: readonly string[]) {
         if (preview !== gesture) return
-        checkNotes(notes)
+        checkNotes(notes, initial.length)
         if (notes.every((note, i) => note === gesture.notes![i])) return
         // An audition uses the same validation as the commit, without touching history.
         const next = candidate([{ track: index, bar: at, notes }], ids)

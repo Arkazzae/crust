@@ -31,6 +31,7 @@
 #piano .cell.beat { border-left: 1px solid #ffffff1f }
 #piano button.cell:hover { background: color-mix(in srgb, var(--tint) 22%, transparent) }
 #piano button.cell:focus-visible { outline-offset: -2px; z-index: 3 }
+#piano .cell.held { background: color-mix(in srgb, var(--tint) 10%, transparent) }
 #piano .notes { grid-column: 2 / -1; grid-row: 1 / -1; position: absolute; inset: 0; pointer-events: none }
 #piano .notes i {
   position: absolute; border: 1px solid transparent; background: var(--tint) padding-box; border-radius: 3px;

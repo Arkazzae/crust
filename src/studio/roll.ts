@@ -1,7 +1,8 @@
 import type { Voice } from '../audio/score.ts'
-import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
+import { highest, lowest, midi, noteAt, notesIn, noteName, resized, tokensFor, withNote, withoutNote, type Note } from '../project/grid.ts'
 import { ticks } from '../project/read.ts'
 import { create, get, pad, pressed } from './dom.ts'
+import type { Session } from '../session/session.ts'
 import type { BarEditor } from './keys.ts'
 
 const minRows = 13
@@ -27,6 +28,9 @@ export function mountRoll(editor: BarEditor) {
   const playhead = create('i', 'playhead')
   // One cell is in the tab order. Arrow keys move through the rest.
   let cursor = { row: 0, step: 0 }
+  // A drag to the right from a cell sets the length of the note that starts there.
+  let drag: { id: number, step: number, pitch: number, to: number, edit?: ReturnType<Session['beginNotes']> } | undefined
+  let swallow = false
 
   const index = () => session.selected
   // A rule has no steps of its own, so its cells follow the ruler.
@@ -44,10 +48,41 @@ export function mountRoll(editor: BarEditor) {
     base = Math.max(lowest, Math.min(highest - rows + 1, base))
   }
 
+  // A click places a pitch or takes it away. On the first step of a note it adds a chord tone.
+  // Inside a longer note it ends that note and starts a new one.
   function toggle(step: number, pitch: number) {
-    const notes = [...session.notesAt(index(), bar)]
-    notes[step] = notes[step] !== rest && midi(notes[step]) === pitch ? rest : noteName(pitch)
-    editor.edit(notes)
+    const tokens = session.notesAt(index(), bar)
+    const own = noteAt(tokens, step)
+    const name = noteName(pitch)
+    if (own?.pitches.some(note => midi(note) === pitch)) {
+      const left = own.pitches.filter(note => midi(note) !== pitch)
+      editor.edit(left.length ? withNote(tokens, { ...own, pitches: left }) : withoutNote(tokens, own.step))
+    } else if (own?.step === step) editor.edit(withNote(tokens, { ...own, pitches: [...own.pitches, name] }))
+    else editor.edit(stretch(tokens, step, pitch, 1))
+  }
+
+  // The note at a step with a pitch and a length, cutting a note that covers the step.
+  function stretch(tokens: readonly string[], step: number, pitch: number, length: number) {
+    const own = noteAt(tokens, step)
+    const name = noteName(pitch)
+    const pitches = own?.step === step ? own.pitches.some(note => midi(note) === pitch) ? own.pitches : [...own.pitches, name] : [name]
+    const notes: Note[] = notesIn(tokens).filter(note => note.step !== step)
+      .map(note => note.step === own?.step ? { ...note, length: step - note.step } : note)
+    return tokensFor([...notes, { step, length, pitches }], tokens.length)
+  }
+
+  function stepAt(x: number) {
+    const first = cells[0][0].getBoundingClientRect()
+    return Math.max(0, Math.min(steps() - 1, Math.floor((x - first.left) / first.width)))
+  }
+
+  function endDrag(commit: boolean) {
+    const active = drag
+    if (!active) return
+    drag = undefined
+    if (commit) active.edit?.finish()
+    else active.edit?.cancel()
+    paint()
   }
 
   function move(row: number, step: number) {
@@ -80,12 +115,48 @@ export function mountRoll(editor: BarEditor) {
         if (editable) {
           cell.tabIndex = -1
           cell.setAttribute('aria-label', `${name.toUpperCase()}, step ${step + 1}`)
-          cell.onclick = () => toggle(step, pitch)
+          cell.onclick = () => {
+            if (swallow) swallow = false
+            else toggle(step, pitch)
+          }
+          cell.onpointerdown = event => {
+            if (drag || !event.isPrimary || event.button !== 0 || event.pointerType === 'touch') return
+            swallow = false
+            drag = { id: event.pointerId, step, pitch, to: step }
+            cell.setPointerCapture(event.pointerId)
+          }
+          cell.onpointermove = event => {
+            const active = drag
+            if (active?.id !== event.pointerId) return
+            const to = stepAt(event.clientX)
+            if (to === active.to || (to <= active.step && !active.edit)) return
+            active.to = to
+            editor.engage()
+            active.edit ??= session.beginNotes(index(), bar)
+            swallow = true
+            active.edit.move(stretch(active.edit.initial, active.step, active.pitch, Math.max(1, to - active.step + 1)))
+            paint()
+          }
+          cell.onpointerup = event => {
+            if (drag?.id === event.pointerId) endDrag(true)
+          }
+          cell.onpointercancel = cell.onlostpointercapture = event => {
+            if (drag?.id === event.pointerId) endDrag(false)
+          }
           cell.onkeydown = event => {
+            if (event.key === 'Escape' && drag) return endDrag(false)
             const delta = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as const)[
               event.key as 'ArrowUp']
-            if (!delta || event.altKey || event.metaKey || event.ctrlKey) return
+            if (!delta || event.altKey || event.metaKey || event.ctrlKey || drag) return
             event.preventDefault()
+            if (event.shiftKey && delta[1]) {
+              // Shift with ← or → shortens or lengthens the note at this step.
+              const tokens = session.notesAt(index(), bar)
+              const note = noteAt(tokens, step)
+              const next = note && resized(tokens, note, delta[1])
+              if (next) editor.edit(next)
+              return
+            }
             move(row + delta[0], step + delta[1])
           }
           line.push(cell)
@@ -121,16 +192,21 @@ export function mountRoll(editor: BarEditor) {
       return block
     }))
     if (track.grid) {
-      const notes = session.notesAt(index(), bar)
-      cells.forEach((line, row) => line.forEach((cell, step) =>
-        pressed(cell, notes[step] !== rest && midi(notes[step]) === base + rows - 1 - row)))
+      const notes = notesIn(session.notesAt(index(), bar))
+      cells.forEach((line, row) => line.forEach((cell, step) => {
+        const pitch = base + rows - 1 - row
+        const note = notes.find(item => step >= item.step && step < item.step + item.length
+          && item.pitches.some(name => midi(name) === pitch))
+        pressed(cell, note?.step === step)
+        cell.classList.toggle('held', !!note && note.step !== step)
+      }))
     }
     label.textContent = 'Bar ' + pad(bar + 1)
     octave.textContent = noteName(base).toUpperCase()
     down.disabled = base - 12 < lowest
     up.disabled = base + 12 + rows - 1 > highest
     const out = outside ? ` · ${outside} ${outside === 1 ? 'note' : 'notes'} out of view` : ''
-    hint.textContent = (track.grid ? 'Click a cell to place or remove a note' : 'Rule outside the 16-step grid') + out
+    hint.textContent = (track.grid ? 'Click to place or remove a note · Drag right to hold it' : 'Rule outside the step grid') + out
     root.classList.toggle('rule', !track.grid)
   }
 

@@ -1,20 +1,26 @@
-import { defaultBars, type Span, type Track } from './read.ts'
+import { type Span, type Track } from './read.ts'
 
 export type Step = Span & { note: string }
 export type Bar = Span & { steps: Step[] }
 export type Patch = Span & { text: string }
 
 export const rest = '~'
+/** Holds the note before it for one more step. */
+export const hold = '_'
 export const lowest = 24
 export const highest = 107
-/** Steps in each bar of an editable track. */
+/** Steps a bar can have: sixteenths or thirty-second notes. */
+export const resolutions = [16, 32] as const
+/** Steps in each bar of a new track. */
 export const resolution = 16
+/** Tones in one chord. */
+export const chordLimit = 4
 const names = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b']
 const offsets: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
-const token = /^(?:~|[a-g][#b]?[0-8])$/i
+const pitch = /^[a-g][#b]?[0-8]$/i
 
-export function isNote(text: string) {
-  return token.test(text)
+export function isPitch(text: string) {
+  return pitch.test(text)
 }
 
 // MIDI numbers, with c4 at 60.
@@ -28,45 +34,184 @@ export function noteName(value: number) {
   return names[value % 12] + (Math.floor(value / 12) - 1)
 }
 
-// Studio edits one shape: eight bracketed bars of sixteen pitches or rests
-// inside <…>. Every other playable rule stays read-only until edited in Code.
-export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>, length = defaultBars): Bar[] | undefined {
+/** One step token for some pitches, lowest first: a rest, a pitch or a chord such as [c4,e4,g4]. */
+export function chordOf(pitches: readonly string[]) {
+  const unique = new Map<number, string>()
+  for (const note of pitches) if (!unique.has(midi(note))) unique.set(midi(note), note.toLowerCase())
+  const sorted = [...unique].sort((a, b) => a[0] - b[0]).map(([, note]) => note)
+  return !sorted.length ? rest : sorted.length === 1 ? sorted[0] : `[${sorted.join(',')}]`
+}
+
+/** The pitches a step starts: none for a rest or a hold. */
+export function pitchesOf(token: string) {
+  if (token.startsWith('[')) return token.slice(1, -1).split(',').map(note => note.trim().toLowerCase())
+  return isPitch(token) ? [token.toLowerCase()] : []
+}
+
+/** A step token in its stored form, or undefined when Studio cannot edit it. */
+export function normalize(token: string) {
+  if (token === rest || token === hold) return token
+  if (isPitch(token)) return token.toLowerCase()
+  const chord = /^\[([^[\]]*)\]$/.exec(token)
+  if (!chord) return
+  const notes = chord[1].split(',').map(note => note.trim())
+  if (notes.length < 2 || notes.length > chordLimit || !notes.every(isPitch)) return
+  const text = chordOf(notes)
+  return pitchesOf(text).length === notes.length ? text : undefined
+}
+
+/** Parts of a pattern at one nesting level: bracketed groups, or tokens separated by spaces. */
+function split(text: string, groups: boolean) {
+  const parts: { index: number, text: string }[] = []
+  let depth = 0
+  let start = -1
+  for (let i = 0; i <= text.length; i++) {
+    const char = text[i] ?? ' '
+    if (char === '<' || char === '>') return
+    if (depth === 0 && /\s/.test(char)) {
+      if (start >= 0) parts.push({ index: start, text: text.slice(start, i) })
+      start = -1
+      continue
+    }
+    if (start < 0) {
+      if (groups && char !== '[') return
+      start = i
+    }
+    if (char === '[') depth++
+    else if (char === ']' && --depth < 0) return
+    if (groups && depth === 0) {
+      parts.push({ index: start, text: text.slice(start, i + 1) })
+      start = -1
+    }
+  }
+  return depth ? undefined : parts
+}
+
+/** The bracketed bars inside <…>, with their offsets in the pattern. */
+function barsOf(notes: string) {
+  const outer = /^(\s*<)([^<>]*)>\s*$/.exec(notes)
+  if (!outer) return
+  return split(outer[2], true)?.map(group => ({ index: outer[1].length + group.index, text: group.text }))
+}
+
+export type Note = { step: number, length: number, pitches: string[] }
+
+/** The notes of a bar: the step each starts on, how many steps it lasts and its pitches. */
+export function notesIn(tokens: readonly string[]): Note[] {
+  const notes: Note[] = []
+  tokens.forEach((token, step) => {
+    if (token === hold && notes.at(-1) && notes.at(-1)!.step + notes.at(-1)!.length === step) notes.at(-1)!.length++
+    else if (pitchesOf(token).length) notes.push({ step, length: 1, pitches: pitchesOf(token) })
+  })
+  return notes
+}
+
+/** The tokens for notes in a bar. A note ends where the next one starts or the bar ends. */
+export function tokensFor(notes: readonly Note[], count: number) {
+  const tokens = Array<string>(count).fill(rest)
+  const sorted = notes.filter(note => note.pitches.length && note.step >= 0 && note.step < count)
+    .sort((a, b) => a.step - b.step)
+  sorted.forEach((note, i) => {
+    const end = Math.min(count, note.step + Math.max(1, note.length), sorted[i + 1]?.step ?? count)
+    tokens[note.step] = chordOf(note.pitches)
+    for (let step = note.step + 1; step < end; step++) tokens[step] = hold
+  })
+  return tokens
+}
+
+/** The note sounding at a step, if any. */
+export function noteAt(tokens: readonly string[], step: number) {
+  return notesIn(tokens).find(note => step >= note.step && step < note.step + note.length)
+}
+
+/** Move a step token by semitones. Rests and holds stay. */
+export function transposeToken(token: string, shift: number) {
+  const notes = pitchesOf(token)
+  if (!notes.length) return token
+  if (notes.some(note => midi(note) + shift < lowest || midi(note) + shift > highest)) {
+    throw new RangeError('Keep notes between C1 and B7.')
+  }
+  return chordOf(notes.map(note => noteName(midi(note) + shift)))
+}
+
+// Move pitches by semitones, as far as the keyboard allows.
+export function shifted(pitches: readonly string[], delta: number) {
+  const values = pitches.map(midi)
+  const by = Math.max(lowest - Math.min(...values), Math.min(highest - Math.max(...values), delta))
+  return values.map(value => noteName(value + by))
+}
+
+/** A bar's tokens with one note added or replaced. The note keeps its length up to the next note. */
+export function withNote(tokens: readonly string[], note: Note, from = note.step) {
+  return tokensFor([...notesIn(tokens).filter(other => other.step !== from), note], tokens.length)
+}
+
+/** A bar's tokens without the note that starts at a step. */
+export function withoutNote(tokens: readonly string[], step: number) {
+  return tokensFor(notesIn(tokens).filter(note => note.step !== step), tokens.length)
+}
+
+/** Lengthen or shorten a note by steps, up to the next note or the end of the bar. */
+export function resized(tokens: readonly string[], note: Note, delta: number) {
+  const next = notesIn(tokens).find(other => other.step > note.step)
+  const length = Math.max(1, Math.min((next?.step ?? tokens.length) - note.step, note.length + delta))
+  return length === note.length ? undefined : withNote(tokens, { ...note, length })
+}
+
+/** Each bar's text with its spacing collapsed, to match bars across edits. */
+export function barTexts(notes: string) {
+  return barsOf(notes)?.map(group => group.text.slice(1, -1).trim().replace(/\s+/g, ' ')) ?? []
+}
+
+// Studio edits one shape: bracketed bars inside <…>, each with 16 or 32 steps.
+// A step is a pitch, a chord, a hold (_) or a rest (~). A hold follows a note in its
+// own bar, because a note cannot continue past ]. Every other rule stays read-only.
+export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>, length?: number): Bar[] | undefined {
   if (track.controls.fast || track.controls.slow) return
-  const { notes } = track
-  const outer = /^\s*<([^<>]*)>\s*$/.exec(notes)
-  if (!outer || outer[1].replace(/\[[^[\]]*\]/g, '').trim()) return
-  const groups = [...notes.matchAll(/\[([^[\]]*)\]/g)]
-  if (groups.length !== length) return
+  const groups = barsOf(track.notes)
+  if (!groups?.length || (length !== undefined && groups.length !== length)) return
   // The reader rejects escapes, so the literal's text starts one character after its quote.
   const base = track.literal.start + 1
   const grid: Bar[] = []
   for (const group of groups) {
     const start = base + group.index
-    const items = [...group[1].matchAll(/\S+/g)]
-    if (items.length !== resolution || items.some(item => !isNote(item[0]))) return
-    grid.push({
-      start, end: start + group[0].length,
-      steps: items.map(item => ({
-        note: item[0].toLowerCase(),
-        start: start + 1 + item.index,
-        end: start + 1 + item.index + item[0].length,
-      })),
-    })
+    const items = split(group.text.slice(1, -1), false)
+    if (!items || !(resolutions as readonly number[]).includes(items.length)) return
+    if (grid.length && items.length !== grid[0].steps.length) return
+    const steps = items.map(item => ({
+      note: normalize(item.text) ?? '',
+      start: start + 1 + item.index,
+      end: start + 1 + item.index + item.text.length,
+    }))
+    try {
+      checkNotes(steps.map(step => step.note), items.length)
+    } catch {
+      return
+    }
+    grid.push({ start, end: start + group.text.length, steps })
   }
   return grid
 }
 
-export function checkNotes(notes: readonly string[], count = resolution) {
-  if (notes.length !== count || !notes.every(isNote)) {
-    throw new RangeError(`Use ${count} pitches with an octave or rests (~).`)
-  }
+export function checkNotes(notes: readonly string[], count: number) {
+  if (notes.length !== count) throw new RangeError(`Use ${count} steps in this bar.`)
+  notes.forEach((note, i) => {
+    if (normalize(note) === undefined) {
+      throw new RangeError(`Use pitches with an octave, chords of up to ${chordLimit} notes such as [c4,e4,g4], holds (_) or rests (~).`)
+    }
+    if (note === hold && (i === 0 || notes[i - 1] === rest)) {
+      throw new RangeError('A hold (_) continues the note before it in the same bar.')
+    }
+  })
 }
 
 // Replace only the tokens that differ. Spacing, comments and equal steps stay byte-identical.
 export function barPatches(bar: Bar, notes: readonly string[]): Patch[] {
-  checkNotes(notes)
-  return bar.steps.flatMap((step, i) => step.note === notes[i].toLowerCase() ? []
-    : [{ start: step.start, end: step.end, text: notes[i].toLowerCase() }])
+  checkNotes(notes, bar.steps.length)
+  return bar.steps.flatMap((step, i) => {
+    const text = normalize(notes[i])!
+    return step.note === text ? [] : [{ start: step.start, end: step.end, text }]
+  })
 }
 
 export function applyPatches(source: string, patches: Patch[]) {
