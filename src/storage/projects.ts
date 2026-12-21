@@ -9,11 +9,12 @@ import { midiLimits, parseMidi } from '../import/midi.ts'
 import { showAddition, showMidi, showReplacement } from '../studio/midi.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
 import type { Library, LocalProject, State } from './library.ts'
+import { isAudioFile, isMidiFile, type OwnSample } from '../project/samples.ts'
+import type { SampleTarget } from '../studio/samples.ts'
 
 /** Where a file was dropped: anywhere, onto the Arranger or Browser, or onto one track. */
 export type DropTarget = { kind: 'open' } | { kind: 'add' } | { kind: 'track', index: number }
 
-const isMidi = (file: File) => /\.midi?$/i.test(file.name) || /^audio\/(x-)?midi?$/.test(file.type)
 const isText = (file: File) => /\.(strudel|txt)$/i.test(file.name)
 
 interface Actions {
@@ -22,6 +23,12 @@ interface Actions {
   view(): { device: string, code: boolean, master: Master }
   refreshCode(): void
   openDraft(): void
+  samples: {
+    /** The project that just opened keeps these samples. */
+    open(records: unknown): Promise<void>
+    list(): OwnSample[]
+    receive(file: File, target: SampleTarget): Promise<void>
+  }
 }
 
 export function reportStorage(state: State) {
@@ -60,7 +67,8 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     rename.disabled = session.dirty
     rename.title = session.dirty ? 'Apply or revert the Code draft to rename this project.' : ''
     void library.save({
-      ...session.snapshot(), ...actions.view(), id: active, title: session.project.title, modified,
+      ...session.snapshot(), ...actions.view(), samples: actions.samples.list(), id: active, title: session.project.title,
+      modified,
     })
   }
 
@@ -70,6 +78,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     try {
       active = saved?.id ?? newId()
       session.open(next, saved, name)
+      void actions.samples.open(saved?.samples)
       actions.activate(saved?.device ?? 'Prism', saved?.code ?? false, readMaster(saved?.master))
     } finally {
       switching = false
@@ -242,15 +251,19 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     }
   }
 
-  /** Files dropped on the page. One file at a time: a .strudel file opens, a MIDI file goes where it was dropped. */
+  /**
+   * Files dropped on the page. One file at a time: a .strudel file opens, a MIDI file goes where it was dropped, and
+   * an audio file becomes a new track, or the sound of the track it was dropped on.
+   */
   function drop(files: readonly File[], target: DropTarget) {
     const file = files[0]
     if (!file) return
     const title = file.name.trim().slice(0, 80) || 'Untitled'
     if (files.length > 1) return showError(new RangeError('Drop one file at a time.'), title)
-    if (isMidi(file)) return void openMidi(file, target)
+    if (isMidiFile(file)) return void openMidi(file, target)
+    if (isAudioFile(file)) return void actions.samples.receive(file, target.kind === 'track' ? target : { kind: 'add' })
     if (isText(file)) return void openText(file)
-    showError(new RangeError('Crust opens .strudel and MIDI files. Drop one of those.'), title)
+    showError(new RangeError('Crust opens .strudel, MIDI and audio files. Drop one of those.'), title)
   }
 
   const dialog = get<HTMLDialogElement>('rename-dialog')

@@ -1,13 +1,13 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
 import {
-  applyPatches, barPatches, checkNotes, full, isOnset, lengthPatches, resample, resampleLevels, resolution, resolutions,
+  applyPatches, barPatches, checkNotes, full, isOnset, lengthPatches, noteName, resample, resampleLevels, resolution, resolutions,
   roundLevel, velocitiesOf, velocityCall, velocityPatches, velocityTokens, type Patch,
 } from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
-import { instrument, trackText } from '../project/instruments.ts'
-import { maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
-import { sampleOf } from '../project/sounds.ts'
+import { instrument, sampleTrackName, sampleTrackText, trackText } from '../project/instruments.ts'
+import { drumNote, speedFor } from '../project/samples.ts'
+import { isSound, maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -362,8 +362,8 @@ export function createSession(source: string, changed: (change: Change) => void 
    */
   function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string, group?: string) {
     requireClean()
-    if (sound !== undefined && !(synths as readonly string[]).includes(sound) && !sampleOf(sound)) {
-      throw new RangeError(`Choose one of ${synths.join(', ')}, or a sampled instrument.`)
+    if (sound !== undefined && !isSound(sound)) {
+      throw new RangeError(`Choose one of ${synths.join(', ')}, a sampled instrument or one of your samples.`)
     }
     const ids = project.tracks.map(identity)
     let next: Score | undefined
@@ -465,6 +465,29 @@ export function createSession(source: string, changed: (change: Change) => void 
     appendTracks([{ name, synth: kind.synth, orbit, text, controls: kind.controls }])
   }
 
+  /**
+   * A new track plays an own sample, with one note at the start of a bar: c2 for a drum, the base note for an
+   * instrument. It takes a unique name and a free orbit like any new track.
+   */
+  function addSampleTrack(sample: string, base: number | undefined, at = bar) {
+    requireClean()
+    const { tracks } = project
+    if (tracks.length >= 8) throw new RangeError('A project holds up to eight tracks. Remove one to add another.')
+    if (!isSound(sample) || synths.includes(sample as never)) throw new RangeError('Choose a name for your sample.')
+    const names = new Set(tracks.map(t => t.name))
+    const stem = sampleTrackName(sample)
+    let name = stem
+    for (let n = 2; names.has(name); n++) name = `${stem} ${n}`
+    const used = new Set(tracks.map(t => t.controls.orbit?.value ?? 1))
+    const orbit = Array.from({ length: 16 }, (_, i) => i).find(i => !used.has(i))!
+    const rest = Array.from({ length: resolution }, () => '~')
+    const first = [noteName(base ?? drumNote), ...rest.slice(1)]
+    const bars = Array.from({ length: project.length }, (_, i) => `[${(i === Math.min(at, project.length - 1) ? first : rest).join(' ')}]`)
+    const speed = base === undefined ? undefined : speedFor(base)
+    const text = sampleTrackText(sample, { name, notes: '<' + bars.join(' ') + '>', orbit, speed, ...layout() })
+    appendTracks([{ name, synth: sample, orbit, text, controls: { gain: 0.8, pan: 0.5, ...speed === undefined ? {} : { speed } } }])
+  }
+
   /** Replace every bar of a step-grid track in one revision. Bars on another grid are resampled to the track's. */
   function replaceNotes(index: number, bars: readonly { tokens: readonly string[], values?: readonly number[] }[]) {
     requireClean()
@@ -473,6 +496,27 @@ export function createSession(source: string, changed: (change: Change) => void 
       project.tracks.map(identity))
     if (!next) return cancel()
     commit(next, index, 'notes', { at: bar })
+  }
+
+  /**
+   * Every track that plays one sound plays another instead, as one revision. Only the names inside .s() change, so an
+   * own sample keeps its tracks when it is renamed.
+   */
+  function renameSound(from: string, to: string) {
+    requireClean()
+    if (!isSound(to)) throw new RangeError('Choose a name for your sample.')
+    const using = project.tracks.flatMap((track, i) => track.synth === from ? [i] : [])
+    if (!using.length || from === to) return cancel()
+    const patches = using.map(i => {
+      const { sound } = project.tracks[i]
+      const quote = project.source[sound.start]
+      return { start: sound.start, end: sound.end, text: quote + to + quote }
+    })
+    const next = attempt(applyPatches(project.source, patches), project.tracks.map(identity))
+    const same = next.tracks.length === project.tracks.length && next.tracks.every((track, i) => using.includes(i)
+      ? track.synth === to : next.source.slice(track.start, track.end) === project.source.slice(project.tracks[i].start, project.tracks[i].end))
+    if (!same) unsafe()
+    commit(next, using.includes(selected) ? selected : using[0], 'control')
   }
 
   // A track's bars move to a grid of 16 or 32 steps. Each bar is written again, with its notes in place.
@@ -659,7 +703,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, addTrack, appendTracks, replaceNotes, layout, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, renameSound, addTrack, addSampleTrack, appendTracks, replaceNotes, layout, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }

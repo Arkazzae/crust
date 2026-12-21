@@ -1,8 +1,10 @@
-import { moveNotes, rest, transposeToken, type Note } from '../project/grid.ts'
+import { moveNotes, noteName, rest, transposeToken, type Note } from '../project/grid.ts'
 import { ticks, type Parameter, type Span } from '../project/read.ts'
+import { baseNotes, baseOf, isOwnName, speedFor } from '../project/samples.ts'
 import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad } from './dom.ts'
+import type { Samples } from './samples.ts'
 import { bindFader } from './fader.ts'
 import { soundOptions } from './sound-menu.ts'
 import { palette } from './timeline.ts'
@@ -14,6 +16,7 @@ export interface InspectorActions {
   sounds(): void
   /** Pick a MIDI file whose notes replace this track's. */
   midi(index: number): void
+  samples: Pick<Samples, 'choose' | 'rename' | 'info' | 'ready'>
 }
 
 // What superdough's synths use when a track has no envelope calls.
@@ -39,6 +42,43 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   const grid = get<HTMLSelectElement>('resolution')
   grid.onchange = () => attempt(() => session.setResolution(session.selected, Number(grid.value)))
 
+  // An own sample: its name, base note, how long it plays and where it starts and ends.
+  const own = get('own-sample')
+  const rename = get<HTMLInputElement>('sample-rename')
+  const base = get<HTMLSelectElement>('base-note')
+  const play = get<HTMLSelectElement>('sample-play')
+  const fileNote = get('sample-file-note')
+  const relink = get<HTMLButtonElement>('relink-sample')
+  const option = (value: string, label: string) => Object.assign(create('option', '', label), { value })
+  const custom = option('custom', 'Custom speed')
+  custom.disabled = true
+  base.replaceChildren(option('drum', 'None (drum, c2)'), ...baseNotes.map(note => option(String(note), noteName(note))), custom)
+  base.onchange = () => attempt(() => session.setControls(session.selected,
+    { speed: base.value === 'drum' ? null : speedFor(Number(base.value)) }, 'speed'))
+  play.onchange = () => attempt(() => session.setControls(session.selected, { release: play.value === 'held' ? 0.1 : null }, 'release'))
+  rename.onchange = () => {
+    const from = session.project.tracks[session.selected].synth
+    const to = rename.value.trim()
+    if (to === from) return
+    try {
+      actions.samples.rename(from, to)
+      rename.removeAttribute('aria-invalid')
+    } catch (error) {
+      rename.setAttribute('aria-invalid', 'true')
+      actions.report(error)
+    }
+    render()
+  }
+  rename.onkeydown = event => {
+    if (event.key === 'Escape') {
+      rename.value = session.project.tracks[session.selected].synth
+      rename.removeAttribute('aria-invalid')
+    }
+  }
+  relink.onclick = () => actions.samples.choose({ kind: 'relink', name: session.project.tracks[session.selected].synth })
+  get('load-sample').onclick = () => actions.samples.choose({ kind: 'track', index: session.selected })
+  let ends: ReturnType<typeof bindFader> | undefined
+
   function attempt(change: () => void) {
     try {
       change()
@@ -63,13 +103,46 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     const index = session.selected
     const level = get('track-faders')
     const shapes = get('envelope-faders')
+    const trims = get('sample-faders')
     level.replaceChildren()
     shapes.replaceChildren()
+    trims.replaceChildren()
+    const sampled = isOwnName(session.project.tracks[index].synth)
+    const trim = sampled ? [fader(trims, index, 'begin', 'Start', 0), fader(trims, index, 'end', 'End', 1)] : []
+    ends = trim[1]
     faders = [
+      ...trim,
       fader(level, index, 'gain', 'Volume', 1),
       fader(level, index, 'pan', 'Pan', 0.5),
       ...envelope.map(([key, label, fallback]) => fader(shapes, index, key, label, fallback)),
     ]
+  }
+
+  function renderSample(index: number) {
+    const track = session.project.tracks[index]
+    own.hidden = !isOwnName(track.synth)
+    if (own.hidden) return
+    if (document.activeElement !== rename) rename.value = track.synth
+    rename.ariaLabel = track.name + ' sample name'
+    const speed = track.controls.speed?.value
+    const note = speed === undefined ? 'drum' : String(baseOf(speed) ?? 'custom')
+    base.value = [...base.options].some(item => item.value === note) ? note : 'custom'
+    base.ariaLabel = track.name + ' base note'
+    const held = track.controls.release !== undefined
+    play.value = held ? 'held' : 'whole'
+    play.ariaLabel = track.name + ' plays'
+    const end = ends?.input
+    if (end) {
+      end.disabled = held
+      end.title = held ? 'The note’s length and the release decide where the sound stops.' : ''
+    }
+    const info = actions.samples.info(track.synth)
+    const ready = actions.samples.ready(track.synth)
+    fileNote.classList.toggle('missing', !ready)
+    fileNote.textContent = ready && info
+      ? `${info.file} · ${info.seconds < 10 ? info.seconds.toFixed(2) : info.seconds.toFixed(1)} s · kept in this browser`
+      : `This browser has no file for ${track.synth}, so its track is silent.`
+    relink.hidden = ready
   }
 
   function drawEnvelope() {
@@ -153,7 +226,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     const index = session.selected
     const track = session.project.tracks[index]
     if (!track) return
-    const next = [track.id, index].join()
+    const next = [track.id, index, isOwnName(track.synth)].join()
     if (next !== shape) {
       shape = next
       build()
@@ -179,6 +252,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     for (const button of tools) button.disabled = !count
     replace.disabled = !track.grid
     replace.title = track.grid ? '' : 'Only a track on the step grid takes notes from a MIDI file.'
+    renderSample(index)
     const only = session.project.tracks.length === 1
     remove.disabled = only
     remove.title = only ? 'A project keeps at least one track.' : ''

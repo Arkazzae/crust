@@ -1,5 +1,6 @@
 import type { Master } from '../audio/master.ts'
 import { newId } from '../project/identity.ts'
+import type { OwnSample } from '../project/samples.ts'
 import type { SessionData } from '../session/session.ts'
 
 export interface LocalProject extends SessionData {
@@ -10,6 +11,8 @@ export interface LocalProject extends SessionData {
   code: boolean
   /** The mixer's master. Records from before it existed have none. */
   master?: Master
+  /** The project's own samples. Their bytes are in the samples store, by hash. */
+  samples?: OwnSample[]
   revision: string
 }
 
@@ -53,7 +56,7 @@ function writer(db: IDBDatabase): Write {
 
 function connect() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('crust-studio', 1)
+    const request = indexedDB.open('crust-studio', 2)
     let abandoned = false
     const timeout = setTimeout(fail, 2500)
     function fail() {
@@ -62,9 +65,14 @@ function connect() {
       reject(new Error('Local storage unavailable'))
     }
     request.onblocked = request.onerror = fail
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('projects', { keyPath: 'id' })
-      request.result.createObjectStore('workspace')
+    // Each version adds stores to what an earlier one made, so a browser that saved projects keeps them.
+    request.onupgradeneeded = event => {
+      const db = request.result
+      if (event.oldVersion < 1) {
+        db.createObjectStore('projects', { keyPath: 'id' })
+        db.createObjectStore('workspace')
+      }
+      if (event.oldVersion < 2) db.createObjectStore('samples', { keyPath: 'hash' })
     }
     request.onsuccess = () => {
       clearTimeout(timeout)
@@ -88,9 +96,55 @@ export async function openLibrary(report: (state: State) => void) {
       tx.onabort = () => reject(tx.error)
     })
     return { ...library(report, writer(db), projects.result, workspace.result), presets: presets.result as unknown,
-      savePresets: presetWriter(db) }
+      savePresets: presetWriter(db), blobs: blobStore(db) }
   } catch {
-    return { ...library(report), presets: undefined as unknown, savePresets: undefined }
+    return { ...library(report), presets: undefined as unknown, savePresets: undefined, blobs: undefined }
+  }
+}
+
+/** The bytes of own samples, once per content hash, shared by every project that uses them. */
+export interface BlobStore {
+  put(hash: string, blob: Blob): Promise<void>
+  get(hashes: readonly string[]): Promise<Map<string, Blob>>
+  /** Remove files no project names. A file stored in the last day stays, since another tab may be about to save it. */
+  sweep(keep: ReadonlySet<string>): Promise<void>
+}
+
+function blobStore(db: IDBDatabase): BlobStore {
+  const run = <T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => () => T) => new Promise<T>((resolve, reject) => {
+    const tx = db.transaction('samples', mode)
+    const result = work(tx.objectStore('samples'))
+    tx.oncomplete = () => resolve(result())
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Could not store the sample.'))
+  })
+  return {
+    put: (hash, blob) => run('readwrite', store => {
+      store.put({ hash, blob, added: Date.now() })
+      return () => undefined
+    }),
+    get: hashes => run('readonly', store => {
+      const found = new Map<string, Blob>()
+      for (const hash of new Set(hashes)) {
+        const request = store.get(hash)
+        request.onsuccess = () => {
+          const blob = (request.result as { blob?: unknown } | undefined)?.blob
+          if (blob instanceof Blob) found.set(hash, blob)
+        }
+      }
+      return () => found
+    }),
+    sweep: keep => run('readwrite', store => {
+      const recent = Date.now() - 24 * 60 * 60 * 1000
+      const request = store.openCursor()
+      request.onsuccess = () => {
+        const cursor = request.result
+        if (!cursor) return
+        const { hash, added } = cursor.value as { hash: string, added: number }
+        if (!keep.has(hash) && !(added > recent)) cursor.delete()
+        cursor.continue()
+      }
+      return () => undefined
+    }),
   }
 }
 

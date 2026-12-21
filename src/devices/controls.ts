@@ -15,6 +15,10 @@ export interface Control {
 }
 
 const table: Control[] = [
+  // An own sample
+  { key: 'begin', label: 'Start', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent' },
+  { key: 'end', label: 'End', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent' },
+  { key: 'speed', label: 'Speed', min: 0.01, max: 16, digits: 6, scale: 'log', unit: 'times' },
   { key: 'delay', label: 'Echo', min: 0, max: 0.8, digits: 3, scale: 'linear', unit: 'percent' },
   { key: 'delaytime', label: 'Time', min: 0.05, max: 0.8, digits: 3, scale: 'linear', unit: 'ms' },
   { key: 'room', label: 'Space', min: 0, max: 0.95, digits: 2, scale: 'linear', unit: 'percent' },

@@ -102,8 +102,8 @@ test('dropped .strudel files open, and other files, several files or a Code draf
   await drag(page, page.locator('#browser-toggle'), [{ name: 'Dropped.strudel', type: '', bytes: [...new TextEncoder().encode(text)] }])
   await expect(page.locator('#title')).toHaveText('Dropped')
 
-  await drag(page, page.locator('#arrangement'), [{ name: 'Loop.wav', type: 'audio/wav', bytes: [1, 2, 3] }])
-  await expect(page.locator('#problem-message')).toHaveText('Crust opens .strudel and MIDI files. Drop one of those. Your applied project is unchanged.')
+  await drag(page, page.locator('#arrangement'), [{ name: 'Cover.png', type: 'image/png', bytes: [1, 2, 3] }])
+  await expect(page.locator('#problem-message')).toHaveText('Crust opens .strudel, MIDI and audio files. Drop one of those. Your applied project is unchanged.')
   await page.locator('#problem').getByRole('button', { name: 'Close' }).click()
 
   await drag(page, page.locator('#arrangement'), [midiFile('A.mid'), midiFile('B.mid')])
