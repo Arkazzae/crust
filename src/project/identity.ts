@@ -1,3 +1,4 @@
+import { barTexts } from './grid.ts'
 import { type Parameter, type Track } from './read.ts'
 
 export type Initial = Partial<Record<Parameter, number>>
@@ -40,8 +41,8 @@ function match<T>(before: T[], after: T[], tests: ((a: T, b: T) => boolean)[]) {
 }
 
 function groups(notes: string, length: number) {
-  const parts = [...notes.matchAll(/\[([^[\]]*)\]/g)].map(m => m[1].trim().replace(/\s+/g, ' '))
-  return parts.length === length && /^<\s*(\[[^[\]]*\]\s*)+>$/.test(notes) ? parts : []
+  const parts = barTexts(notes)
+  return parts.length === length ? parts : []
 }
 
 /** A clip ID for every bar of the project, keeping the IDs that still fit. */

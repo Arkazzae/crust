@@ -72,7 +72,8 @@ function checkNotes(notes: string, literal: Span) {
   const stack: { close: string, cost: number }[] = []
   let cost = 0
   let repeatable = false
-  const token = /\s+|[a-g][#b]?[0-8]|~|[<>[\],]|[*!/][1-8](?!\d)|./igy
+  let last = ''
+  const token = /\s+|[a-g][#b]?[0-8]|~|_|[<>[\],]|[*!/][1-8](?!\d)|./igy
   for (const match of notes.matchAll(token)) {
     const text = match[0]
     const start = literal.start + 1 + match.index
@@ -88,6 +89,9 @@ function checkNotes(notes: string, literal: Span) {
       cost += group.cost
     } else if (text === ',') {
       check(cost, here, 'Expected a note before the comma.')
+    } else if (text === '_') {
+      // Mini reads a hold only after a step in the same group.
+      check(cost && last !== ',', here, 'A hold (_) continues the note before it in the same group.')
     } else if (/^[*!/]/.test(text)) {
       check(repeatable && text.length === 2, here, 'Use a single repeat or speed factor from 1 to 8.')
       // Charge the whole group conservatively, even for a single repeated step.
@@ -98,6 +102,7 @@ function checkNotes(notes: string, literal: Span) {
     }
     check(cost <= 512, here, 'Simplify the pattern or use fewer repeats.')
     repeatable = text === ']' || text === '>' || /^[a-g~]/i.test(text)
+    last = text
   }
   check(!stack.length && cost, literal, 'Check the notes and close all pattern brackets.')
 }

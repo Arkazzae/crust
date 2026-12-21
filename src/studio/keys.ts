@@ -1,5 +1,5 @@
 import type { Voice } from '../audio/score.ts'
-import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
+import { hold, noteAt, notesIn, pitchesOf, rest, resized, shifted, withNote, withoutNote, type Note } from '../project/grid.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad, pressed } from './dom.ts'
 
@@ -13,13 +13,19 @@ export interface BarEditor {
   code(): void
 }
 
-const clamp = (value: number) => Math.max(lowest, Math.min(highest, value))
+function describe(tokens: readonly string[], step: number) {
+  const token = tokens[step]
+  if (token === rest) return 'rest'
+  if (token === hold) return 'holds ' + noteAt(tokens, step)!.pitches.join(' ')
+  const pitches = pitchesOf(token)
+  return pitches.length > 1 ? 'chord ' + pitches.join(' ') : token
+}
 const tuning: Record<string, number> = { ArrowUp: 1, ArrowDown: -1, PageUp: 12, PageDown: -12 }
 
 export function mountKeys(editor: BarEditor) {
   const { session } = editor
-  // A step switched off remembers its pitch, so switching it on again restores it.
-  const held = new Map<string, string>()
+  // A note switched off is remembered, so switching its step on again restores its pitches and length.
+  const held = new Map<string, Note>()
   const label = get('bar')
   const rule = get<HTMLButtonElement>('rule')
   const pads = get('steps')
@@ -27,33 +33,42 @@ export function mountKeys(editor: BarEditor) {
   let bar = -1
   let current = -1
   let swallow = false
-  type Gesture = { id: number, y: number, step: number, pitch: number, edit?: ReturnType<Session['beginNotes']> }
+  type Gesture = { id: number, y: number, step: number, note: Note, edit?: ReturnType<Session['beginNotes']> }
   let gesture: Gesture | undefined
 
   const index = () => session.selected
   const memory = (step: number) => `${track!.id}:${track!.clips[bar]}:${step}`
 
-  // The pitch a rest takes when it is switched on or tuned.
-  function sounding(notes: readonly string[], step: number) {
-    if (notes[step] !== rest) return notes[step]
-    return held.get(memory(step)) ?? notes.slice(0, step).reverse().find(note => note !== rest)
-      ?? notes.find(note => note !== rest) ?? track!.events[0]?.note ?? 'c4'
+  // The note at a step, or the one a rest takes when it is switched on or tuned:
+  // the note it had, else the pitches of the nearest note before it.
+  function sounding(tokens: readonly string[], step: number): Note {
+    const own = noteAt(tokens, step)
+    if (own) return own
+    const kept = held.get(memory(step))
+    if (kept) return { ...kept, step }
+    const notes = notesIn(tokens)
+    const near = notes.filter(note => note.step < step).at(-1) ?? notes[0]
+    return { step, length: 1, pitches: near?.pitches ?? [track!.events[0]?.note ?? 'c4'] }
   }
 
   function toggle(step: number) {
-    const notes = [...session.notesAt(index(), bar)]
-    if (notes[step] === rest) notes[step] = sounding(notes, step)
-    else {
-      held.set(memory(step), notes[step])
-      notes[step] = rest
-    }
-    editor.edit(notes)
+    const tokens = session.notesAt(index(), bar)
+    const own = noteAt(tokens, step)
+    if (own) held.set(memory(own.step), own)
+    editor.edit(own ? withoutNote(tokens, own.step) : withNote(tokens, sounding(tokens, step)))
   }
 
   function tune(step: number, delta: number) {
-    const notes = [...session.notesAt(index(), bar)]
-    notes[step] = noteName(clamp(midi(sounding(notes, step)) + delta))
-    editor.edit(notes)
+    const tokens = session.notesAt(index(), bar)
+    const note = sounding(tokens, step)
+    editor.edit(withNote(tokens, { ...note, pitches: shifted(note.pitches, delta) }))
+  }
+
+  function resize(step: number, delta: number) {
+    const tokens = session.notesAt(index(), bar)
+    const note = noteAt(tokens, step)
+    const next = note && resized(tokens, note, delta)
+    if (next) editor.edit(next)
   }
 
   function end(commit: boolean) {
@@ -81,6 +96,7 @@ export function mountKeys(editor: BarEditor) {
     }
     pads.replaceChildren(...banks)
     pads.style.setProperty('--banks', String(banks.length))
+    pads.style.setProperty('--narrow', String(banks.length / 2))
     current = -1
   }
 
@@ -96,7 +112,7 @@ export function mountKeys(editor: BarEditor) {
       if (gesture || !event.isPrimary || event.button !== 0 || !track?.grid) return
       swallow = false
       editor.engage()
-      gesture = { id: event.pointerId, y: event.clientY, step, pitch: midi(sounding(session.notesAt(index(), bar), step)) }
+      gesture = { id: event.pointerId, y: event.clientY, step, note: sounding(session.notesAt(index(), bar), step) }
       key.setPointerCapture(event.pointerId)
       key.classList.add('pushed')
     }
@@ -108,9 +124,8 @@ export function mountKeys(editor: BarEditor) {
       // A vertical drag tunes the step. The first movement starts one undoable gesture.
       active.edit ??= session.beginNotes(index(), bar)
       swallow = true
-      const notes = [...active.edit.initial]
-      notes[step] = noteName(clamp(active.pitch + Math.round(distance / (event.shiftKey ? 26 : 10))))
-      active.edit.move(notes)
+      const pitches = shifted(active.note.pitches, Math.round(distance / (event.shiftKey ? 26 : 10)))
+      active.edit.move(withNote(active.edit.initial, { ...active.note, pitches }))
       paint()
     }
     key.onpointerup = event => {
@@ -122,6 +137,12 @@ export function mountKeys(editor: BarEditor) {
     key.onkeydown = event => {
       if (event.key === 'Escape' && gesture) return end(false)
       if (event.metaKey || event.ctrlKey || event.altKey || gesture) return
+      if (['ArrowRight', 'ArrowLeft'].includes(event.key) && event.shiftKey) {
+        // Shift with an arrow lengthens or shortens the note.
+        event.preventDefault()
+        if (track?.grid) resize(step, event.key === 'ArrowRight' ? 1 : -1)
+        return
+      }
       if (['ArrowRight', 'ArrowLeft'].includes(event.key)) {
         event.preventDefault()
         const next = keys[(step + (event.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length]
@@ -137,7 +158,7 @@ export function mountKeys(editor: BarEditor) {
         tune(step, event.shiftKey && Math.abs(delta) === 1 ? delta * 12 : delta)
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
-        if (session.notesAt(index(), bar)[step] !== rest) toggle(step)
+        if (noteAt(session.notesAt(index(), bar), step)) toggle(step)
       }
     }
     return key
@@ -159,16 +180,21 @@ export function mountKeys(editor: BarEditor) {
       rule.querySelector('code')!.textContent = source.slice(track.literal.start, track.literal.end)
       return
     }
-    const notes = session.notesAt(index(), bar)
-    layout(notes.length)
+    const tokens = session.notesAt(index(), bar)
+    layout(tokens.length)
     keys.forEach((key, step) => {
-      const note = notes[step]
-      const on = note !== rest
-      key.querySelector('b')!.textContent = on ? note : '–'
+      const token = tokens[step]
+      const pitches = pitchesOf(token)
+      const on = token !== rest
+      // A chord shows its lowest note and how many more it plays. A hold continues the key before it.
+      key.querySelector('b')!.textContent = pitches.length ? pitches[0] + (pitches.length > 1 ? ` +${pitches.length - 1}` : '')
+        : on ? '' : '–'
       key.classList.toggle('rest', !on)
+      key.classList.toggle('hold', token === hold)
+      key.classList.toggle('chord', pitches.length > 1)
       pressed(key, on)
-      key.setAttribute('aria-label', `Step ${step + 1}, ${on ? note : 'rest'}`)
-      key.title = `Step ${step + 1} · Click to switch ${on ? 'off' : 'on'} · Drag or use ↑ ↓ to tune`
+      key.setAttribute('aria-label', `Step ${step + 1}, ${describe(tokens, step)}`)
+      key.title = `Step ${step + 1} · Click to switch ${on ? 'off' : 'on'} · Drag or use ↑ ↓ to tune · Shift ← → to change length`
     })
   }
 

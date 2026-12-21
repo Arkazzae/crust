@@ -1,5 +1,5 @@
 import { soundNames } from '../devices/devices.ts'
-import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
+import { notesIn, rest, tokensFor, transposeToken } from '../project/grid.ts'
 import { synths, ticks, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad } from './dom.ts'
@@ -88,19 +88,23 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   }
 
   function transpose(shift: number) {
-    transform(notes => {
-      if (notes.some(note => note !== rest && (midi(note) + shift < lowest || midi(note) + shift > highest))) {
-        throw new RangeError('Keep notes between C1 and B7.')
-      }
-      return notes.map(note => note === rest ? note : noteName(midi(note) + shift))
-    })
+    transform(notes => notes.map(note => transposeToken(note, shift)))
+  }
+
+  // Shifting moves whole notes and wraps them around the bar. A note that would cross the end is shortened.
+  function shift(by: number) {
+    transform(tokens => tokensFor(notesIn(tokens).map(note => {
+      const step = (note.step + by + tokens.length) % tokens.length
+      return { ...note, step, length: Math.min(note.length, tokens.length - step) }
+    }), tokens.length))
   }
 
   get('lower').onclick = () => transpose(-1)
   get('raise').onclick = () => transpose(1)
-  get('shift-left').onclick = () => transform(notes => [...notes.slice(1), notes[0]])
-  get('shift-right').onclick = () => transform(notes => [notes.at(-1)!, ...notes.slice(0, -1)])
-  get('reverse').onclick = () => transform(notes => notes.reverse())
+  get('shift-left').onclick = () => shift(-1)
+  get('shift-right').onclick = () => shift(1)
+  get('reverse').onclick = () => transform(tokens => tokensFor(notesIn(tokens).map(note =>
+    ({ ...note, step: tokens.length - note.step - note.length })), tokens.length))
   // Removing a track asks first. Undo still brings it back exactly.
   const dialog = get<HTMLDialogElement>('remove-dialog')
   const remove = get<HTMLButtonElement>('remove-track')

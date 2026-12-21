@@ -128,7 +128,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .selection h2 { min-width: 0; overflow: hidden; display: flex; align-items: baseline; gap: 9px; font-size: 18px; font-weight: 620; text-shadow: 0 1px 2px #151517; white-space: nowrap }
 #number, #bar { font: 11px var(--mono) }
 #bar { text-transform: uppercase; letter-spacing: 1px; color: #dad9d7 }
-#steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; padding: clamp(9px, 1.7vh, 20px) 15px }
+#steps { display: grid; grid-template-columns: repeat(var(--banks, 4), minmax(0,1fr)); gap: 8px; padding: clamp(9px, 1.7vh, 20px) 15px }
 .bank { display: flex; gap: 4px; background: linear-gradient(transparent 22px, #141517 22px); padding: 0 4px 5px; border-radius: 5px; box-shadow: 0 1px #ffffff25 }
 .bank button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px }
 .bank small { height: 20px; padding: 2px 3px; text-align: left; display: flex; align-items: center; justify-content: space-between; color: #cac9c7; font: 10px var(--mono) }
@@ -142,6 +142,8 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
   box-shadow: inset 0 1px 2px white, inset 0 -3px #0004, inset 0 -6px #0002,inset 0 -7px #fff8,0 2px 2px #000a;
 }
 .bank button.rest b { background: linear-gradient(#56575a,#3c3d3f); color: #eee; box-shadow: inset 0 1px #ffffff38,inset 0 -5px #0004,0 2px 2px #0008 }
+.bank button.hold b { background: linear-gradient(106deg, #b9b7b0, #cfcdc7 77%, #bcbab4) }
+.bank button.hold b::before { content: ''; width: 58%; height: 4px; border-radius: 2px; background: #0000003a; box-shadow: 0 1px #fff6 }
 .bank button.current b { background: linear-gradient(110deg,#ff9a5c,#ff783e); color: #341d0f; box-shadow: inset 0 1px #ffddbc,inset 0 -5px #0004,inset 0 -6px #ffcb99 }
 .bank button:active b { transform: translateY(2px) }
 .bank button:hover b { filter: brightness(1.1) }
@@ -154,7 +156,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
   .track input { grid-column: 1/-1; height: 14px }
   .track-name { font-size: 12px }
   .selection h2 { font-size: 15px }
-  #steps { grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px 10px 8px }
+  #steps { grid-template-columns: repeat(var(--narrow, 2), 1fr); gap: 4px; padding: 4px 10px 8px }
   #rule { margin: 6px 10px 8px; min-height: 42px }
   .bank { padding: 0 3px 4px; background: linear-gradient(transparent 18px, #141517 18px) }
   .bank button { gap: 2px }
