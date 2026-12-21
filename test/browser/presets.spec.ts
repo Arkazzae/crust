@@ -23,7 +23,7 @@ async function open(page: Page) {
 // The names of the presets this browser keeps, read straight from storage.
 function stored(page: Page) {
   return page.evaluate(() => new Promise<string[]>((resolve, reject) => {
-    const request = indexedDB.open('crust-studio', 1)
+    const request = indexedDB.open('crust-studio')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const get = request.result.transaction('workspace').objectStore('workspace').get('presets')

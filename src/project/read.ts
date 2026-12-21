@@ -1,4 +1,5 @@
 import { parse, type CallExpression, type Expression } from 'acorn'
+import { isOwnName } from './samples.ts'
 import { sampleOf } from './sounds.ts'
 
 /** A project's length in bars when no track sets one. */
@@ -10,6 +11,11 @@ export const maxBars = 32
 // Sized for eight tracks of 32 bars with 32 steps, every step a four-note chord.
 export const limits = { source: 240_000, notes: 20_000, velocity: 8_000, cost: 4096, events: 4096 }
 export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse', 'white', 'pink', 'brown'] as const
+/** A sound .s() can name: a local synth, a sampled instrument, or a name free for an own sample. */
+export function isSound(name: string) {
+  return (synths as readonly string[]).includes(name) || !!sampleOf(name) || isOwnName(name)
+}
+
 export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
   gain: [0, 1.5], pan: [0, 1], orbit: [0, 15],
@@ -29,6 +35,8 @@ export const ranges = {
   compressor: [-60, 0], compressorRatio: [1, 20], compressorRelease: [0, 1],
   // Pump: this track lowers another orbit each time it plays
   duckorbit: [0, 15], duckdepth: [0, 1], duckonset: [0, 0.5], duckattack: [0, 2],
+  // A sample: where it starts and ends, as a share of the recording, and its speed, which sets the base note
+  begin: [0, 1], end: [0, 1], speed: [0.01, 16],
 } as const
 
 /** Controls that take whole numbers. */
@@ -184,8 +192,8 @@ function track(source: string, expr: Expression, name: string): Track {
       `Use a single literal value in .${key}().`)
     const value = negative ? -(arg.argument as { value: number }).value : (arg as { value: unknown }).value
     if (key === 's') {
-      check(!synth && typeof value === 'string' && ((synths as readonly string[]).includes(value) || !!sampleOf(value)), arg,
-        `Choose one sound with .s(): a local synth such as ${synths.join(', ')}, or a sampled instrument such as piano or bassdrum1.`)
+      check(!synth && typeof value === 'string' && isSound(value), arg,
+        `Choose one sound with .s(): a local synth such as ${synths.join(', ')}, a sampled instrument such as piano or bassdrum1, or a name for your own sample.`)
       synth = value
       sound = { start: arg.start, end: arg.end }
     } else if (key === 'velocity') {

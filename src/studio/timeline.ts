@@ -47,7 +47,7 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
     const x = event.start * unit
     const y = h * (span ? 0.77 - (pitches[i] - low) / span * 0.54 : 0.5)
     const length = event.duration * unit
-    if (isHit(track.synth)) {
+    if (isHit(track.synth, track.controls)) {
       const tail = Math.min(unit / 2, length * 3)
       for (let k = u; k < tail; k += 2 * u) {
         const height = h * 0.84 * Math.exp(-3.7 * k / tail) * (0.7 + 0.3 * Math.sin(k / u))

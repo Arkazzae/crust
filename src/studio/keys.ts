@@ -52,7 +52,7 @@ export function mountKeys(editor: BarEditor) {
     const notes = notesIn(tokens)
     const near = notes.filter(note => note.step < step).at(-1) ?? notes[0]
     // A drum plays its recording as is on c2.
-    return { step, length: 1, pitches: near?.pitches ?? [track!.events[0]?.note ?? (isHit(track!.synth) ? 'c2' : 'c4')] }
+    return { step, length: 1, pitches: near?.pitches ?? [track!.events[0]?.note ?? (isHit(track!.synth, track!.controls) ? 'c2' : 'c4')] }
   }
 
   function toggle(step: number) {

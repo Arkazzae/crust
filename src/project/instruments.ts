@@ -74,3 +74,22 @@ export function instrument(key: string) {
   if (!found) throw new RangeError('Choose an instrument from the Browser.')
   return found
 }
+
+/** A name for a track playing an own sample: kick_01 becomes Kick 01. */
+export function sampleTrackName(sample: string) {
+  const words = sample.replace(/_+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/**
+ * A track for an own sample: no envelope, so each note plays the recording from start to end as the Strudel REPL
+ * plays it. A base note other than the drum note is written as .speed(), which keeps the sample in tune.
+ */
+export function sampleTrackText(sample: string, { name, notes, orbit, indent, eol, speed }:
+  Omit<TrackText, 'velocity' | 'gain'> & { speed?: number }) {
+  const values = { gain: 0.8, pan: 0.5 }
+  const calls = level.map(key => `.${key}(${format(control(key), values[key as 'gain' | 'pan'])})`).join('')
+  return `// ${name}${eol}${indent}note("${notes}").s("${sample}")`
+    + `${eol}${indent}  ${calls}.orbit(${orbit})`
+    + (speed === undefined ? '' : `${eol}${indent}  .speed(${format(control('speed'), speed)})`)
+}

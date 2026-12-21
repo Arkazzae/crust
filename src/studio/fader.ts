@@ -100,5 +100,5 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
   input.title = (input.title ? input.title + '. ' : '') + 'Double-click to reset.'
 
   paint()
-  return { paint, reset, cancel() { edit?.cancel(); edit = undefined; paint() } }
+  return { input, paint, reset, cancel() { edit?.cancel(); edit = undefined; paint() } }
 }

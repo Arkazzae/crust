@@ -10,6 +10,9 @@ import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
 import { mountDrop } from './studio/drop.ts'
+import { mountSamples } from './studio/samples.ts'
+import { setOwnSounds } from './studio/sound-menu.ts'
+import { isOwnName } from './project/samples.ts'
 import { mountMixer } from './studio/mixer.ts'
 import { mountSounds } from './studio/sounds.ts'
 import { mountInspector } from './studio/inspector.ts'
@@ -52,6 +55,24 @@ async function openStudio() {
   let cue = 0
   const session = createSession(source, syncEdit)
   const mix = monitorMix(session.project)
+  // Own samples stay in this browser with the project. A missing file leaves its track silent until it is loaded.
+  const samples = mountSamples(session, library.blobs, {
+    report: warn,
+    changed() {
+      ownSounds()
+      inspector.render()
+      projects?.save(true)
+    },
+    loaded() {
+      audio.refresh()
+      sounds?.sync()
+      inspector.render()
+    },
+    closeMenu: () => closeMenu(),
+  })
+  function ownSounds() {
+    setOwnSounds([...samples.list().map(item => item.name), ...session.project.tracks.map(track => track.synth).filter(isOwnName)])
+  }
   // Sampled instruments load once this browser allows them, and Play asks first when it does not.
   let sounds: ReturnType<typeof mountSounds> | undefined
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks, sounds?.playable),
@@ -65,7 +86,11 @@ async function openStudio() {
       audio.detach()
     },
     master: () => master,
-    sounds: tracks => sounds?.ensure(tracks) ?? Promise.resolve(true),
+    async sounds(tracks) {
+      const files = [...new Set(tracks.map(track => track.synth).filter(name => isOwnName(name) && !samples.ready(name)))]
+      if (files.length) throw new Error(`This browser has no file for ${files.join(', ')}. Load it in the Inspector, or give its track another sound.`)
+      return sounds?.ensure(tracks) ?? true
+    },
   })
   // The Browser lists presets for the device shown in the rack.
   let deviceShown = () => {}
@@ -110,6 +135,7 @@ async function openStudio() {
     report: warn,
     sounds: () => void sounds?.ensure(),
     midi: index => projects?.chooseMidi({ kind: 'track', index }),
+    samples,
   })
   // The Inspector's bar tools follow the bar on the keys.
   barShown = () => inspector.render()
@@ -135,6 +161,7 @@ async function openStudio() {
     },
     loaded: () => audio.refresh(),
     report: warn,
+    own: samples,
   })
   loadPresets(library.presets)
   persistPresets(list => {
@@ -207,6 +234,7 @@ async function openStudio() {
 
   function syncEdit(change: Change) {
     sounds?.sync()
+    ownSounds()
     if (change === 'view') {
       mixer?.render()
       inspector.render()
@@ -459,7 +487,12 @@ async function openStudio() {
     },
     refreshCode: code.refresh,
     openDraft: () => code.reset(true, 'Imported draft'),
+    samples,
   })
+  // Files no saved project names are let go. One stored in the last day stays, in case another tab is saving it.
+  const kept = new Set([...library.projects.values()].flatMap(record =>
+    Array.isArray(record.samples) ? record.samples.map(item => String(item?.hash)) : []))
+  library.blobs?.sweep(kept).catch(() => {})
 
   const info = get<HTMLDialogElement>('info')
   function dialog(help: boolean) {

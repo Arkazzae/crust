@@ -1,5 +1,6 @@
 import { hasSound, isReady, loadSounds, type Wants } from '../audio/sounds.ts'
 import type { Voice } from '../audio/score.ts'
+import { isOwnName } from '../project/samples.ts'
 import { keyMidi, packsFor, sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get } from './dom.ts'
@@ -11,6 +12,8 @@ export interface SoundActions {
   /** New sounds are ready, so playback can include them. */
   loaded(): void
   report(error: unknown): void
+  /** The project's own samples: whether one plays now, and which it plays without a file. */
+  own: { ready(name: string): boolean, missing(): { names: string[], loading: boolean } }
 }
 
 // Playback keeps going past the project's end, and an export can last 128 bars. A rule can change between loops,
@@ -61,13 +64,18 @@ export function mountSounds(session: Session, actions: SoundActions) {
   function render() {
     option.checked = actions.allowed()
     const names = [...missing().keys()]
-    note.hidden = !names.length && !busy
-    load.hidden = !!busy
+    const own = actions.own.missing()
+    note.hidden = !names.length && !busy && !own.names.length
+    load.hidden = !!busy || !names.length
     const silent = labels(names.filter(name => !hasSound(name)))
     const partial = labels(names.filter(name => hasSound(name)))
-    text.textContent = busy ? `Loading sampled instruments… ${progress}` : [
-      silent.length ? `${list(silent)} ${silent.length === 1 ? 'is' : 'are'} not loaded, so ${silent.length === 1 ? 'its track stays' : 'their tracks stay'} silent.` : '',
-      partial.length ? `Some notes of ${list(partial.map(word => word.toLowerCase()))} play from the nearest recording until theirs loads.` : '',
+    const files = own.loading ? [] : own.names
+    text.textContent = [
+      busy ? `Loading sampled instruments… ${progress}` : '',
+      !busy && silent.length ? `${list(silent)} ${silent.length === 1 ? 'is' : 'are'} not loaded, so ${silent.length === 1 ? 'its track stays' : 'their tracks stay'} silent.` : '',
+      !busy && partial.length ? `Some notes of ${list(partial.map(word => word.toLowerCase()))} play from the nearest recording until theirs loads.` : '',
+      own.loading && own.names.length ? 'Loading your samples…' : '',
+      files.length ? `This browser has no file for ${list(files)}, so ${files.length === 1 ? 'its track stays' : 'their tracks stay'} silent. Load ${files.length === 1 ? 'it' : 'them'} in the Inspector.` : '',
     ].filter(Boolean).join(' ')
   }
 
@@ -159,6 +167,6 @@ export function mountSounds(session: Session, actions: SoundActions) {
       if (names.length && await permitted(names, true)) void ensure(undefined, true)
     },
     /** Whether a track can play now. A synth always can. */
-    playable: (track: Voice) => !sampleOf(track.synth) || hasSound(track.synth),
+    playable: (track: Voice) => isOwnName(track.synth) ? actions.own.ready(track.synth) : !sampleOf(track.synth) || hasSound(track.synth),
   }
 }

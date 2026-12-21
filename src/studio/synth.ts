@@ -2,6 +2,7 @@ import {
   devices, presetChanges, presetOf, presetsOf, sectionOn, soundNames, type Device, type Preset, type Section,
 } from '../devices/devices.ts'
 import type { Parameter, Span } from '../project/read.ts'
+import { isOwnName } from '../project/samples.ts'
 import { sampleOf } from '../project/sounds.ts'
 import type { Controls, Session } from '../session/session.ts'
 import { bindDial } from './dial.ts'
@@ -102,7 +103,9 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
   get('nova-save').onclick = () => {
     const present = Object.fromEntries(Object.entries(values()).filter(([key]) => track().controls[key as Parameter]))
-    actions.savePreset(nova, { sound: track().synth, ...present })
+    // A preset belongs to this browser, not to a project, so it never names one of the project's own samples.
+    const { synth } = track()
+    actions.savePreset(nova, { ...isOwnName(synth) ? {} : { sound: synth }, ...present })
   }
   preset.onchange = () => usePreset(preset.value)
   showCode.onclick = () => {

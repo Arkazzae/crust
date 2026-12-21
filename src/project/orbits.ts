@@ -17,7 +17,7 @@ export function onOrbit<T extends Voice>(tracks: readonly T[], orbit: number) {
 export function defaultTarget(tracks: readonly (Voice & Pick<Track, 'synth'>)[], index: number) {
   const own = orbitOf(tracks[index])
   const others = tracks.filter((track, i) => i !== index && orbitOf(track) !== own)
-  const pick = others.find(track => !isHit(track.synth) && !['white', 'pink', 'brown'].includes(track.synth)) ?? others[0]
+  const pick = others.find(track => !isHit(track.synth, track.controls) && !['white', 'pink', 'brown'].includes(track.synth)) ?? others[0]
   return pick ? orbitOf(pick) : (own + 1) % 16
 }
 

@@ -1,3 +1,5 @@
+import { isOwnName } from './samples.ts'
+
 /**
  * Sampled instruments that load over the network. Crust uses the names the Strudel REPL loads by default,
  * from the same host, so an exported file plays there without a samples() call. Only packs with a stated
@@ -68,9 +70,11 @@ export function sampleOf(name: string) {
   return sampleSounds.find(item => item.name === name)
 }
 
-/** A drum: the local kick or a sampled hit, which plays its recording without a tune. */
-export function isHit(name: string) {
-  return name === 'sbd' || sampleOf(name)?.pitched === false
+/**
+ * A drum: the local kick, a sampled hit, or an own sample without a base note. Each plays its recording as is on c2.
+ */
+export function isHit(name: string, controls?: { speed?: unknown }) {
+  return name === 'sbd' || sampleOf(name)?.pitched === false || (isOwnName(name) && !controls?.speed)
 }
 
 /** The packs a set of sounds needs, each once. */
