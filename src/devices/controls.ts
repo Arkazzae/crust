@@ -28,6 +28,7 @@ const table: Control[] = [
   { key: 'vibmod', label: 'Depth', min: 0, max: 0.8, digits: 2, scale: 'linear', unit: 'st' },
   { key: 'gain', label: 'Volume', min: 0, max: 1.5, digits: 2, scale: 'linear', unit: 'db' },
   { key: 'pan', label: 'Pan', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'pan' },
+  { key: 'orbit', label: 'Bus', min: 0, max: 15, digits: 0, scale: 'linear', unit: 'orbit' },
   // Envelope times read best on a log scale. Orbit shows release as its Tail.
   { key: 'attack', label: 'Attack', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
   { key: 'decay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
@@ -126,7 +127,7 @@ export function reading(item: Control, value: number) {
     case 'ratio': return value + ':1'
     case 'voices': return String(value)
     case 'threshold': return value + ' dB'
-    case 'orbit': return 'Orbit ' + value
+    case 'orbit': return 'Bus ' + value
     default: return Math.round(value * 100) + '%'
   }
 }

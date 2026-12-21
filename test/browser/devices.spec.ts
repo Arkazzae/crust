@@ -118,7 +118,7 @@ test('volume and pan are source edits while mute and solo stay local', async ({ 
   expect(await download(page)).toBe(demo.replace('.gain(0.77)', '.gain(0.73)'))
   await page.locator('#mixer-toggle').click()
   await expect(page.locator('#devices')).toBeHidden()
-  const strip = page.locator('.strip').filter({ hasText: 'Sub Bass' })
+  const strip = page.locator('.strip').filter({ has: page.getByRole('button', { name: 'Select Sub Bass' }) })
   await expect(strip.getByRole('slider', { name: 'Sub Bass volume' })).toHaveAttribute('aria-valuetext', '-2.7 dB')
   const pan = strip.getByRole('slider', { name: 'Sub Bass pan' })
   await expect(pan).toHaveAttribute('aria-valuetext', 'C')

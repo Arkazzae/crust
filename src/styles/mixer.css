@@ -1,5 +1,5 @@
 #mixer {
-  flex: none; height: clamp(182px, 25.5vh, 312px); overflow-x: auto;
+  flex: none; height: clamp(214px, 28vh, 330px); overflow-x: auto;
   background: linear-gradient(160deg, #353638, #262729); box-shadow: var(--edge);
 }
 #strips { display: flex; height: 100%; min-width: min-content }
@@ -9,10 +9,20 @@
   box-shadow: inset 0 3px var(--tint), inset 1px 1px #ffffff0b; background: #2a2b2e;
 }
 .strip:first-child { border-left: 0 }
-.strip > button { justify-content: flex-start; gap: 8px; padding: 4px 6px; margin: 0 -6px; font-size: 13px; overflow: hidden }
-.strip > button span { font: 11px var(--mono); color: var(--tint) }
-.strip > button strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis }
-.strip > button[aria-pressed=true] { background: #ffffff0d }
+.strip .head { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.strip .head > button {
+  flex: 1; min-width: 0; justify-content: flex-start; gap: 8px; padding: 4px 6px; margin-left: -6px; font-size: 13px; overflow: hidden;
+}
+.strip .head > button span { font: 11px var(--mono); color: var(--tint) }
+.strip .head > button strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.strip .head > button[aria-pressed=true] { background: #ffffff0d }
+.strip .bus {
+  flex: none; width: 62px; height: 24px; padding: 0 4px; border: 1px solid #ffffff1f; border-radius: 4px;
+  background: #1d1e21; color: #c7c7c5; font: 11px var(--mono); text-overflow: ellipsis;
+}
+.strip.clashing .bus { border-color: #ff915c; color: #ff915c }
+.strip .sends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.strip .clash { margin: 0; font-size: 11px; line-height: 1.25; color: #ff915c }
 .strip.quiet { opacity: .55 }
 .prop { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; align-items: center; gap: 8px; height: 30px; font-size: 12px; color: #c7c7c5 }
 .prop output { font: 11px var(--mono); color: var(--tint, #dedddb); text-align: right; white-space: nowrap }
@@ -33,7 +43,7 @@
 }
 .strip .ms button[aria-pressed=true] { color: #1c1c1e; background: var(--tint) }
 @media (max-width: 900px) {
-  #mixer { height: 195px }
+  #mixer { height: 214px }
   .strip { min-width: 140px; padding: 8px 10px 10px }
 }
 @media (max-width: 660px) {

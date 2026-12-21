@@ -95,7 +95,7 @@ test.describe('touch', () => {
     await expect(page.locator('#name')).toHaveText('Soft Pluck 2')
 
     await page.locator('#mixer-toggle').tap()
-    const strip = page.locator('.strip').filter({ hasText: 'Soft Pluck 2' })
+    const strip = page.locator('.strip').filter({ has: page.getByRole('button', { name: 'Select Soft Pluck 2' }) })
     await strip.getByRole('button', { name: /^Solo/ }).tap()
     await expect(strip.getByRole('button', { name: /^Solo/ })).toHaveAttribute('aria-pressed', 'true')
     await page.locator('#undo').tap()
