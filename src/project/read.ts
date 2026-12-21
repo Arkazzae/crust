@@ -2,7 +2,7 @@ import { parse, type CallExpression, type Expression } from 'acorn'
 
 export const bars = 8
 export const steps = 16
-export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square'] as const
+export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse', 'white', 'pink', 'brown'] as const
 export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
   gain: [0, 1.5], pan: [0, 1], orbit: [0, 15],
@@ -10,7 +10,20 @@ export const ranges = {
   room: [0, 1], delay: [0, 0.9], delaytime: [0, 1],
   distort: [0, 1], crush: [1, 16], postgain: [0, 1.5],
   vib: [0, 16], vibmod: [0, 1], fast: [0.25, 4], slow: [0.25, 4],
+  // Nova, the synth device
+  unison: [1, 16], detune: [0, 12], spread: [0, 1],
+  pw: [0, 1], pwrate: [0, 20], pwsweep: [0, 1],
+  fm: [0, 64], fmh: [0, 16], fmdecay: [0, 4],
+  lpenv: [-10, 10], lpattack: [0, 4], lpdecay: [0, 4], lprate: [0, 40], lpdepth: [0, 4],
+  penv: [-48, 48], pattack: [0, 4], pdecay: [0, 4],
+  // Halo, Tide and Press
+  phaser: [0, 20], phaserdepth: [0, 1], phasercenter: [20, 16000],
+  tremolo: [0, 40], tremolodepth: [0, 1],
+  compressor: [-60, 0], compressorRatio: [1, 20], compressorRelease: [0, 1],
 } as const
+
+/** Controls that take whole numbers. */
+export const integers: readonly Parameter[] = ['orbit', 'crush', 'unison']
 
 export type Parameter = keyof typeof ranges
 export type Span = { start: number, end: number }
@@ -110,9 +123,12 @@ function track(source: string, expr: Expression, name: string): Track {
     check(!node.optional && !member.computed && !member.optional && member.property.type === 'Identifier'
       && member.object.type !== 'Super', member.property, 'Use a direct control call such as .lpf(1200).')
     const key = member.property.name
-    check(node.arguments.length === 1 && arg.type === 'Literal', arg ?? member.property,
+    // A negative number such as .penv(-12) is a minus sign before a numeric literal.
+    const negative = arg?.type === 'UnaryExpression' && arg.operator === '-' && arg.argument.type === 'Literal'
+      && typeof arg.argument.value === 'number'
+    check(node.arguments.length === 1 && (arg.type === 'Literal' || negative), arg ?? member.property,
       `Use a single literal value in .${key}().`)
-    const value = arg.value
+    const value = negative ? -(arg.argument as { value: number }).value : (arg as { value: unknown }).value
     if (key === 's') {
       check(!synth && typeof value === 'string' && (synths as readonly string[]).includes(value), arg,
         `Choose one local synth with .s(). Available sounds include ${synths.join(', ')}.`)
@@ -122,7 +138,7 @@ function track(source: string, expr: Expression, name: string): Track {
       check(parameter(key), member.property, `Studio cannot play .${key}() yet.`)
       check(!controls[key], member.property, `Use .${key}() only once per track.`)
       const [min, max] = ranges[key]
-      const integer = key === 'orbit' || key === 'crush'
+      const integer = integers.includes(key)
       check(typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value)),
         arg, `.${key}() needs ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`)
       controls[key] = { value, start: arg.start, end: arg.end, call: { start: skipTrivia(source, member.object.end), end: node.end } }

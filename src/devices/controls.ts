@@ -1,6 +1,6 @@
 import { ranges, type Parameter } from '../project/read.ts'
 
-export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan'
+export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan' | 'oct' | 'times' | 'ratio' | 'voices' | 'threshold'
 
 /** One Strudel control as Studio edits it. The reader may accept a wider range. */
 export interface Control {
@@ -33,6 +33,33 @@ const table: Control[] = [
   { key: 'decay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
   { key: 'sustain', label: 'Sustain', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
   { key: 'release', label: 'Release', min: 0.001, max: 3, digits: 3, scale: 'log', unit: 'ms' },
+  // Nova
+  { key: 'unison', label: 'Voices', min: 1, max: 16, digits: 0, scale: 'linear', unit: 'voices' },
+  { key: 'detune', label: 'Detune', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'st' },
+  { key: 'spread', label: 'Spread', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'pw', label: 'Width', min: 0.02, max: 0.98, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'pwrate', label: 'Rate', min: 0, max: 10, digits: 2, scale: 'linear', unit: 'hz' },
+  { key: 'pwsweep', label: 'Sweep', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'fm', label: 'Amount', min: 0, max: 16, digits: 2, scale: 'linear', unit: 'times' },
+  { key: 'fmh', label: 'Ratio', min: 0.25, max: 8, digits: 2, scale: 'log', unit: 'times' },
+  { key: 'fmdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'lpenv', label: 'Amount', min: 0, max: 8, digits: 1, scale: 'linear', unit: 'oct' },
+  { key: 'lpattack', label: 'Attack', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'lpdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'lprate', label: 'Rate', min: 0.05, max: 20, digits: 2, scale: 'log', unit: 'hz' },
+  { key: 'lpdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'penv', label: 'Amount', min: -24, max: 24, digits: 1, scale: 'linear', unit: 'st' },
+  { key: 'pattack', label: 'Attack', min: 0.001, max: 1, digits: 3, scale: 'log', unit: 'ms' },
+  { key: 'pdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
+  // Halo, Tide and Press
+  { key: 'phaser', label: 'Rate', min: 0.05, max: 8, digits: 2, scale: 'log', unit: 'hz' },
+  { key: 'phaserdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'phasercenter', label: 'Center', min: 200, max: 6000, digits: 0, scale: 'log', unit: 'hz' },
+  { key: 'tremolo', label: 'Rate', min: 0.1, max: 16, digits: 2, scale: 'log', unit: 'hz' },
+  { key: 'tremolodepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'compressor', label: 'Threshold', min: -48, max: 0, digits: 1, scale: 'linear', unit: 'threshold' },
+  { key: 'compressorRatio', label: 'Ratio', min: 1, max: 20, digits: 1, scale: 'log', unit: 'ratio' },
+  { key: 'compressorRelease', label: 'Release', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
 ]
 
 for (const control of table) {
@@ -89,6 +116,11 @@ export function reading(item: Control, value: number) {
     case 'q': return value + ' Q'
     case 'bit': return value + ' bit'
     case 'st': return value + ' st'
+    case 'oct': return value + ' oct'
+    case 'times': return '×' + value
+    case 'ratio': return value + ':1'
+    case 'voices': return String(value)
+    case 'threshold': return value + ' dB'
     default: return Math.round(value * 100) + '%'
   }
 }

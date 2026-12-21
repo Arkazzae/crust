@@ -1,9 +1,10 @@
 import type { Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
-import { deviceOf, devices, isOn, presetOf, type Device, type DeviceId } from '../devices/devices.ts'
+import { deviceOf, devices, isOn, presetChanges, presetOf, type Device, type DeviceId } from '../devices/devices.ts'
 import type { Parameter, Span } from '../project/read.ts'
 import { bindDial } from './dial.ts'
 import { create, get, icon, pressed } from './dom.ts'
+import { mountSynth } from './synth.ts'
 
 export interface DeviceActions {
   /** The device on show changed, so the view can be saved. */
@@ -17,6 +18,10 @@ const colors: Record<DeviceId, string[]> = {
   prism: ['#917bd4', '#e1c0ff'],
   rust: ['#7acaff', '#5adaba', '#a9f3c1'],
   orbit: ['#508bff', '#91e6f4'],
+  halo: ['#ff7ab8', '#ffc1e0', '#b58cff'],
+  tide: ['#3fb6ff', '#8ff0ff'],
+  press: ['#a5c34a', '#e5f29a'],
+  nova: ['#ffcf5a'],
 }
 
 function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d]: number[], phase: number) {
@@ -53,6 +58,21 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d]: number[], pha
         const resolution = Math.round(10 + b * 26)
         const wave = Math.tanh(sin(PI * (x * 6.6 - 1.6) + phase + f) * (1 + a * 6))
         v = Math.round(wave * resolution) / resolution * (0.4 + d) * (0.5 + f * 0.42)
+      } else if (id === 'halo') {
+        // A phaser sweeps notches through the sound. Rate moves them, depth deepens them, center places them.
+        const center = 0.15 + d * 0.7 + 0.12 * sin(phase * (0.4 + a * 3))
+        v = 0.55 * sin(14 * PI * x + f * 0.8) * (1 - (0.35 + b * 0.6) * Math.exp(-((x - center) ** 2) * 90))
+          * (0.6 + f * 0.4)
+      } else if (id === 'tide') {
+        // Tremolo shapes the level of a steady tone.
+        const swell = 1 - b * 0.5 * (1 + sin(2 * PI * x * (1 + a * 6) + phase))
+        v = 0.62 * swell * sin(26 * PI * x + f * 0.6) * (0.55 + f * 0.45)
+      } else if (id === 'press') {
+        // The transfer curve bends at the threshold. A higher ratio flattens what is above it.
+        const knee = 0.25 + a * 0.6
+        const slope = 1 / (1 + b * 6)
+        const out = x < knee ? x : knee + (x - knee) * slope
+        v = 0.85 - out * 1.5 - f * 0.03 + (d - 0.3) * 0.08 * sin(10 * PI * x + phase)
       } else {
         // Vibrato bends a steady wave. Rate sets the wobble, depth its width and tail the fade.
         const bend = b * 3 * sin((1 + a * 10) * PI * x + phase)
@@ -88,12 +108,14 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   const track = () => session.project.tracks[selected]
   const active = (item: Device) => isOn(item, track().controls)
   function fallback(item: Device, i: number) {
-    return memory.get(track().id)?.get(item.id)?.[i] ?? Object.values(item.presets)[0][i]
+    return memory.get(track().id)?.get(item.id)?.[i] ?? Object.values(item.presets)[0][item.controls[i].key]!
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
+  const named = (item: Device) => Object.fromEntries(item.controls.map((c, i) => [c.key, values(item)[i]]))
+  const synth = mountSynth(session, { code: range => actions.code(range), report: error => actions.report(error) })
 
   function redraw() {
-    if (selected >= 0 && track()) {
+    if (selected >= 0 && track() && current.id !== 'nova') {
       graph(canvas, current.id, current.controls.map((c, i) => fraction(c, values(current)[i])), reduce.matches ? 0 : phase)
     }
   }
@@ -146,18 +168,22 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     power.append(icon('power'))
     power.setAttribute('aria-label', item.name + ' power')
     power.onclick = () => toggle(item)
-    row.append(pick, power)
+    // Nova is the sound itself and cannot be switched off.
+    row.append(pick, ...item.id === 'nova' ? [] : [power])
     choices.append(row)
     return { item, row, pick, power }
   })
 
   preset.onchange = () => usePreset(preset.value)
   function usePreset(name: string) {
-    const values = current.presets[name]
-    if (!values) return
+    if (!current.presets[name]) return
+    if (current.id === 'nova') {
+      synth.usePreset(name)
+      return render()
+    }
     focus = current.owns[0]
     memory.get(track().id)?.delete(current.id)
-    attempt(() => session.setControls(selected, Object.fromEntries(current.controls.map((c, i) => [c.key, values[i]])), focus))
+    attempt(() => session.setControls(selected, presetChanges(current, name), focus))
     render()
   }
 
@@ -202,7 +228,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       preset.dataset.device = current.id
       preset.ariaLabel = current.name + ' preset'
     }
-    preset.value = presetOf(current, values(current)) ?? 'Custom'
+    preset.value = presetOf(current, named(current)) ?? 'Custom'
   }
 
   function buildKnobs() {
@@ -236,6 +262,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     const on = active(current)
     root.style.setProperty('--accent', current.color)
     root.classList.toggle('off', !on)
+    root.classList.toggle('synth', current.id === 'nova')
     for (const { item, row, pick, power } of items) {
       const live = active(item)
       pressed(pick, item === current)
@@ -243,6 +270,12 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       power.title = `Turn ${item.name} ${live ? 'off' : 'on'}`
       row.classList.toggle('off', !live)
     }
+    if (current.id === 'nova') {
+      shape = ''
+      bindings.forEach(binding => binding.cancel())
+      return synth.render(selected)
+    }
+    synth.hide()
     heading.innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${current.mark}</svg>`
     heading.append(current.name)
     // Rebuild the dials only when their calls appear or disappear. Otherwise keep focus and repaint.
@@ -257,11 +290,17 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   }
 
   return {
-    cancel() { bindings.forEach(binding => binding.cancel()) },
+    cancel() {
+      bindings.forEach(binding => binding.cancel())
+      synth.cancel()
+    },
     get name() { return current.name },
     get device() { return current },
     /** The preset the shown device matches, if it is on. */
-    get preset() { return track() && active(current) ? presetOf(current, values(current)) : undefined },
+    get preset() {
+      if (!track() || !active(current)) return undefined
+      return current.id === 'nova' ? synth.preset : presetOf(current, named(current))
+    },
     show(name: string) {
       const item = devices.find(device => device.name === name)
       if (!item) return
@@ -271,7 +310,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     },
     usePreset,
     /** The control Code should reveal for this track. */
-    get parameter() { return parameter() },
+    get parameter() { return current.id === 'nova' ? undefined : parameter() },
     resetSelection(device?: string) {
       selected = -1
       shape = ''
@@ -289,7 +328,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       render()
     },
     render(time: number, position: number) {
-      if (selected < 0 || reduce.matches || current.id === 'prism' || !active(current)
+      if (selected < 0 || reduce.matches || current.id === 'prism' || current.id === 'nova' || !active(current)
         || time - lastFrame < 50 || root.hidden) return
       phase = position * Math.PI / 2
       lastFrame = time
