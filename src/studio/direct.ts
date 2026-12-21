@@ -7,6 +7,7 @@ import type { mountTimeline } from './timeline.ts'
 import type { mountInspector } from './inspector.ts'
 import { create, get } from './dom.ts'
 import { openMenu, type MenuEntry } from './menu.ts'
+import { learnItem } from './learn.ts'
 import { bindSplitter, cancelSize, dragSize, sizing, type Resize } from './splitter.ts'
 import { scale } from './scale.ts'
 
@@ -36,6 +37,8 @@ const height = (element: Element) => element.getBoundingClientRect().height / re
 const width = (element: Element) => element.getBoundingClientRect().width / rem()
 const within = (size: number, [min, max]: [number, number]) => Math.min(Math.max(min, max), Math.max(min, size))
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+// A mixer strip's fader, as its label names it.
+const name = (input: HTMLInputElement) => (input.closest('.prop')?.querySelector('span')?.textContent ?? 'fader').toLowerCase()
 
 // Direct editing: dividers that resize the Studio's areas, menus on a right-click and double-clicks that open or reset.
 export function mountDirect(studio: Studio) {
@@ -332,7 +335,7 @@ export function mountDirect(studio: Studio) {
       if (!dial) return
       return {
         label: dial.ariaLabel ?? 'Dial',
-        items: [{ label: 'Reset', run: () => dial.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }],
+        items: [{ label: 'Reset', run: () => dial.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, learnItem(dial)],
       }
     }],
     ['#strips .strip:not(.bus-master)', strip => {
@@ -347,9 +350,11 @@ export function mountDirect(studio: Studio) {
           { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
           'line',
           ...faders.map(input => ({
-            label: 'Reset ' + (input.closest('.prop')?.querySelector('span')?.textContent ?? 'fader').toLowerCase(),
+            label: 'Reset ' + name(input),
             run: () => input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })),
           })),
+          'line',
+          ...faders.map(input => learnItem(input, `Link ${name(input)} to MIDI control…`)),
           'line',
           { label: 'Open in Inspector', run: () => { timeline.select(index); showInspector() } },
         ],
@@ -359,7 +364,7 @@ export function mountDirect(studio: Studio) {
       if (!input.ondblclick) return
       return {
         label: input.ariaLabel ?? 'Fader',
-        items: [{ label: 'Reset', run: () => input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }],
+        items: [{ label: 'Reset', run: () => input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }, learnItem(input)],
       }
     }],
     ['.splitter', grip => ({

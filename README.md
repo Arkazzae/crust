@@ -181,7 +181,7 @@ Open **Live** in the footer to play the selected track from a MIDI keyboard or t
 - **Connect MIDI devices** asks the browser for access and then listens to every input and channel. Crust asks without system exclusive messages and never sends a device anything. Velocity sets how hard each note plays, the sustain pedal holds notes, and All notes off silences them. Once the browser allows it, Crust connects again on the next visit.
 - **Computer keys** play a piano on two rows: A S D F G H J K L ; ' are the white keys and W E T Y U O P the black ones, by position on any layout. A starts at `c4`, or `c2` on a drum track. Z and X change the octave and C and V the velocity. The keys rest while you type in a field, use Code or open a menu or dialog.
 - **A program change** chooses that preset of the device on show for the selected track, as stepping through presets does, and can be switched off.
-- **Linked controls**: right-click a dial or fader, or focus it and press Shift F10, then move a knob or fader on your device. Turning it previews the control and writes one undo step once the knob rests. A link belongs to the project and to its track, and the **Live** dialog lists and forgets links.
+- **Linked controls**: right-click a dial or fader, or focus it and press Shift F10, choose **Link to MIDI control…**, then move a knob or fader on your device. A mixer strip's menu links each of its faders. Turning it previews the control and writes one undo step once the knob rests. A link belongs to the project and to its track, and the **Live** dialog lists and forgets links.
 
 Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks to install a site permission the first time. Notes outside `c1` to `b7`, the range of the step grid, stay silent. A sample without a release plays to its end, as it does in the arrangement, and a held note fades after 30 seconds. Knobs and program changes rest while Code or a dialog is open.
 
@@ -189,7 +189,7 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 | --- | --- | --- |
 | Open Play live | **Live** in the footer | Tab to **Live** and press Enter |
 | Play notes / octave / velocity | A MIDI keyboard | A to ’ and W to P / Z, X / C, V once the computer keys are on |
-| Link a dial or fader to a MIDI control | Right-click it, then move the knob | Shift + F10 on it, then move the knob. Esc cancels |
+| Link a dial or fader to a MIDI control | Right-click it, choose **Link to MIDI control…**, then move the knob | Shift + F10 on it, choose the same item, then move the knob. Esc cancels |
 
 ## Save and reopen projects
 

@@ -283,17 +283,12 @@ export function mountLive(session: Session, actions: LiveActions) {
   }
 
   onLearn(target => {
-    if (!hasMidi()) return false
     const track = session.project.tracks[target.index]
-    if (!track) return false
+    if (!track) return
     const label = trackLabel(track, target.name)
-    if (!connection) {
-      say(`Connect a MIDI device under Live, in the footer, to link ${label} to a knob.`)
-      return true
-    }
+    if (!connection) return say(`Connect a MIDI device under Live, in the footer, to link ${label} to a knob.`)
     learning = { ...target, track: track.id, label }
     say(`Move a knob or fader on your MIDI device to link it to ${label}.`, true)
-    return true
   })
 
   function cancelLearning() {

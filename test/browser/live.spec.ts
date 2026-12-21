@@ -111,14 +111,17 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   const check = await open(page)
   await connect(page)
   const cutoff = page.getByRole('slider', { name: 'Prism Cutoff' })
+  const link = page.getByRole('menu').getByRole('menuitem', { name: 'Link to MIDI control…' })
   await cutoff.click({ button: 'right' })
+  await link.click()
   const hint = page.locator('#live-hint')
   await expect(hint).toContainText('Move a knob or fader on your MIDI device to link it to Glass Keys, Prism Cutoff.')
-  // Escape stops listening, and the next right-click starts again.
+  // Escape stops listening, and the menu from the keyboard starts again.
   await page.keyboard.press('Escape')
   await expect(hint).toBeHidden()
   await cutoff.focus()
   await page.keyboard.press('Shift+F10')
+  await link.click()
   await expect(hint).toContainText('link it to Glass Keys, Prism Cutoff')
   // Notes, the pedal and bank select never become links.
   await midi(page, [0xb0, 64, 127])
@@ -144,6 +147,16 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await page.waitForTimeout(500)
   await expect(cutoff).toHaveAttribute('aria-valuenow', '3400')
 
+  // A mixer strip's menu links each of its faders, and linking moves nothing.
+  await page.getByRole('button', { name: 'Mixer', exact: true }).click()
+  await page.locator('#strips .strip').nth(2).click({ button: 'right', position: { x: 4, y: 4 } })
+  await page.getByRole('menu').getByRole('menuitem', { name: 'Link volume to MIDI control…' }).click()
+  await expect(hint).toContainText('link it to Glass Keys')
+  await midi(page, [0xb0, 7, 20])
+  await expect(hint).toContainText(/Linked controller 7 on channel 1 to Glass Keys/)
+  await expect(page.locator('#undo')).toBeDisabled()
+  await page.getByRole('button', { name: 'Devices', exact: true }).click()
+
   // Behind Code, the knob and program changes leave the project alone and say why.
   await page.locator('#code-tab').click()
   await midi(page, [0xb0, 74, 127])
@@ -156,7 +169,10 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
 
   await page.getByRole('button', { name: 'Play live' }).click()
   const dialog = page.getByRole('dialog', { name: 'Play live' })
-  await expect(dialog.locator('#midi-links li')).toHaveText(['Controller 74, channel 1: Glass Keys, Prism CutoffForget'])
+  await expect(dialog.locator('#midi-links li')).toHaveText([
+    'Controller 74, channel 1: Glass Keys, Prism CutoffForget',
+    'Controller 7, channel 1: Glass Keys, VolumeForget',
+  ])
   await dialog.getByRole('button', { name: 'Close' }).click()
 
   // The link stays with the project, and MIDI connects again without asking.
@@ -165,8 +181,9 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: MIDI from Test Keys')
   expect(await page.evaluate(() => (window as unknown as { requested: unknown[] }).requested)).toEqual([{ sysex: false }])
   await page.getByRole('button', { name: 'Play live' }).click()
-  await expect(dialog.locator('#midi-links li')).toHaveCount(1)
+  await expect(dialog.locator('#midi-links li')).toHaveCount(2)
   await dialog.getByRole('button', { name: /^Forget the link to Glass Keys, Prism Cutoff$/ }).click()
+  await dialog.getByRole('button', { name: /^Forget the link to Glass Keys, Volume$/ }).click()
   await expect(dialog.locator('#midi-links li')).toHaveCount(0)
   await expect(dialog.locator('#links-empty')).toBeVisible()
   await dialog.getByRole('button', { name: 'Close' }).click()
@@ -239,9 +256,12 @@ test('a browser without Web MIDI says so and still plays from the computer keys'
     delete (Navigator.prototype as { requestMIDIAccess?: unknown }).requestMIDIAccess
   })
   const check = await open(page)
-  // A right-click on a dial keeps the browser's own menu, since nothing could be linked.
+  // A dial's menu offers no link, since nothing could be linked.
   await page.getByRole('slider', { name: 'Prism Cutoff' }).click({ button: 'right' })
+  await expect(page.getByRole('menu').getByRole('menuitem', { name: /^Reset/ })).toBeVisible()
+  await expect(page.getByRole('menu').getByRole('menuitem', { name: /MIDI/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
   await expect(page.locator('#live-hint')).toBeHidden()
   await page.getByRole('button', { name: 'Play live' }).click()
   const dialog = page.getByRole('dialog', { name: 'Play live' })
