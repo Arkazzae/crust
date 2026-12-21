@@ -109,6 +109,7 @@ async function openStudio() {
     library.savePresets?.(list).catch(() => warn(new Error('Saved presets stay until you close this tab. Export them to keep them.')))
   })
   const presets = mountPresets({
+    persistent: !!library.savePresets,
     changed() {
       devices.refresh()
       browser.render()

@@ -74,6 +74,7 @@
 }
 #preset-values { margin-top: 8px; font: 12px/1.5 var(--mono); overflow-wrap: anywhere }
 #preset-error { color: #ffa787 }
+#preset-note { margin-top: 8px; color: var(--soft); font-size: 13px }
 #preset-list { display: grid; gap: 3px; max-height: 50dvh; overflow-y: auto; margin-top: 12px }
 #preset-list h3 { font-size: 12px; font-weight: 600; color: var(--soft); margin: 8px 0 2px }
 #preset-list .row {
