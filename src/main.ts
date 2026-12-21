@@ -5,6 +5,7 @@ import { mountProjects, reportStorage } from './storage/projects.ts'
 import { download } from './storage/files.ts'
 import { createSession, type Change } from './session/session.ts'
 import { createOutput } from './audio/output.ts'
+import { flatMaster } from './audio/master.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
@@ -49,11 +50,14 @@ async function openStudio() {
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
+  // The master belongs to the project in this browser and stays out of undo.
+  let master = flatMaster
   const exporter = mountExport(session, {
     release() {
       transport.stop()
       audio.detach()
     },
+    master: () => master,
   })
   // The Browser lists presets for the device shown in the rack.
   let deviceShown = () => {}
@@ -80,6 +84,12 @@ async function openStudio() {
     select: index => timeline.select(index),
     changed: () => timeline.updateMix(),
     report: warn,
+    master: () => master,
+    setMaster(next, save) {
+      master = next
+      audio.setMaster(next)
+      if (save) saveView()
+    },
   })
   const length = mountLength(session, warn)
   const inspector = mountInspector(session, {
@@ -404,8 +414,10 @@ async function openStudio() {
 
   projects = mountProjects(session, library, source, {
     closeMenu,
-    view: () => ({ device: devices.name, code: code.open }),
-    activate(device, open) {
+    view: () => ({ device: devices.name, code: code.open, master }),
+    activate(device, open, saved) {
+      master = saved
+      audio.setMaster(saved)
       cue = session.cue
       transport.stop(cue)
       get('error').hidden = true

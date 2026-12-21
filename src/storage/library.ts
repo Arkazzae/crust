@@ -1,3 +1,4 @@
+import type { Master } from '../audio/master.ts'
 import { newId } from '../project/identity.ts'
 import type { SessionData } from '../session/session.ts'
 
@@ -7,6 +8,8 @@ export interface LocalProject extends SessionData {
   modified: number
   device: string
   code: boolean
+  /** The mixer's master. Records from before it existed have none. */
+  master?: Master
   revision: string
 }
 

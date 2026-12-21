@@ -354,7 +354,9 @@
         <label for="export-tail" data-audio>Tail (seconds)</label>
         <input id="export-tail" type="number" min="0" max="10" step="0.5" value="2" data-audio>
         <label class="check" data-audio><input id="export-normalize" type="checkbox" checked>Normalize peaks to −1 dBFS</label>
+        <label class="check" data-audio><input id="export-master" type="checkbox" checked>Apply the master: <span id="export-master-state">Flat</span></label>
       </fieldset>
+      <p id="export-master-note" class="export-note" data-audio></p>
       <p id="export-summary"></p>
       <p class="export-note">Exports the applied source with every track. Monitor mute, solo and level stay out of the file.</p>
       <progress id="export-progress" max="1" value="0" hidden></progress>

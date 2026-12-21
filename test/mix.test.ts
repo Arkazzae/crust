@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { describeMaster, flatMaster, isFlat, readMaster } from '../src/audio/master.ts'
 import { stemPattern } from '../src/audio/score.ts'
 import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
 import { readPresets } from '../src/devices/presets.ts'
@@ -89,4 +90,15 @@ test('the bus writes .orbit(), and tracks sharing a bus with different echo time
   bare.setControl(0, 'orbit', 2)
   assert.equal(bare.project.source, 'stack(note("c4").s("sine").delay(0.3).orbit(2), note("e4").s("sine").delay(0.2).delaytime(0.25))')
   assert.deepEqual(delayClashes(bare.project.tracks), new Set())
+})
+
+test('the master reads back from storage value by value and describes itself', () => {
+  assert.deepEqual(readMaster(undefined), flatMaster)
+  assert.deepEqual(readMaster({ gain: 2, low: 3.5, mid: -20, high: 'loud', limit: 'yes' }),
+    { gain: 2, low: 3.5, mid: 0, high: 0, limit: false })
+  assert.equal(isFlat(flatMaster), true)
+  assert.equal(isFlat({ ...flatMaster, limit: true }), false)
+  assert.equal(describeMaster(flatMaster), 'Flat')
+  assert.equal(describeMaster({ ...flatMaster, low: 3.5, high: -2, limit: true }), 'Low +3.5 dB, High −2 dB, limiter')
+  assert.equal(describeMaster({ ...flatMaster, limit: true }), 'Limiter')
 })

@@ -119,3 +119,140 @@ test('a strip moves a track to another bus, sends to space and flags clashing ec
   await expect(strip('Glass Keys').locator('.clash')).toBeHidden()
   check()
 })
+
+test('the master stays with the project, outside undo, and the export dialog says where it applies', async ({ page }) => {
+  const check = await open(page)
+  await page.locator('#mixer-toggle').click()
+  const limiter = page.getByRole('button', { name: 'Master limiter' })
+  const low = page.getByRole('slider', { name: 'Master low' })
+  await limiter.click()
+  await low.fill('3.5')
+  await expect(limiter).toHaveAttribute('aria-pressed', 'true')
+  await expect(low).toHaveAttribute('aria-valuetext', '+3.5 dB')
+  await expect(page.locator('#undo')).toBeDisabled()
+  await expect(page.locator('#save-state')).toHaveText('Saved locally')
+
+  await page.reload()
+  await expect(page.locator('#play')).toBeEnabled()
+  if (await page.locator('#mixer').isHidden()) await page.locator('#mixer-toggle').click()
+  await expect(limiter).toHaveAttribute('aria-pressed', 'true')
+  await expect(low).toHaveValue('3.5')
+
+  await page.locator('#settings summary').click()
+  await page.getByRole('button', { name: 'Export audio or MIDI…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export audio or MIDI' })
+  const apply = dialog.getByRole('checkbox', { name: /Apply the master/ })
+  const note = page.locator('#export-master-note')
+  await expect(apply).toBeChecked()
+  await expect(page.locator('#export-master-state')).toHaveText('Low +3.5 dB, limiter')
+  await expect(note).toHaveText('The master from the mixer shapes the file. The .strudel source does not carry it.')
+  await dialog.getByLabel('Tracks').selectOption('stems')
+  await expect(apply).toBeDisabled()
+  await expect(note).toHaveText('Stems skip the master.')
+  await dialog.getByLabel('Tracks').selectOption('mix')
+  await apply.uncheck()
+  await expect(note).toHaveText('The file sounds exactly as Strudel plays the source.')
+  await dialog.getByLabel('Format').selectOption('midi')
+  await expect(apply).toBeHidden()
+  check()
+})
+
+// Two quiet tracks without reverb, whose noise would differ between renders.
+const quiet = `// Quiet
+setcpm(30)
+stack(
+  // Lead
+  note("<[c4 e4 g4 c5]>").s("sawtooth").gain(0.1).orbit(1),
+  // Bass
+  note("<[c2 ~ c2 ~]>").s("square").gain(0.1).orbit(2)
+)
+`
+// Three loud chords that sum far above full scale.
+const hot = `// Hot
+setcpm(30)
+stack(
+  // One
+  note("<[[c3,e3,g3] ~ [c3,e3,g3] ~]>").s("sawtooth").gain(1.5).orbit(1),
+  // Two
+  note("<[[c4,e4,g4] ~ [c4,e4,g4] ~]>").s("square").gain(1.5).orbit(2),
+  // Three
+  note("<[[c2,g2] ~ [c2,g2] ~]>").s("sawtooth").gain(1.5).orbit(3)
+)
+`
+
+async function render(page: Page, master: boolean) {
+  await page.locator('#settings summary').click()
+  await page.getByRole('button', { name: 'Export audio or MIDI…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export audio or MIDI' })
+  await dialog.getByLabel('Format').selectOption('wav')
+  await dialog.getByLabel('Quality').selectOption('32')
+  await dialog.getByLabel('Tracks').selectOption('mix')
+  await dialog.getByLabel('Tail (seconds)').fill('0')
+  await dialog.getByLabel('Normalize').uncheck()
+  await dialog.getByRole('checkbox', { name: /Apply the master/ }).setChecked(master)
+  const saved = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click()
+  const bytes = readFileSync(await (await saved).path())
+  await expect(dialog.getByRole('status')).toHaveText(/^Exported/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  return bytes
+}
+
+function measure(page: Page, bytes: Buffer) {
+  return page.evaluate(async data => {
+    const raw = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+    const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(raw.buffer)
+    let peak = 0
+    let sum = 0
+    for (let channel = 0; channel < 2; channel++) {
+      const samples = buffer.getChannelData(channel)
+      for (let i = 0; i < samples.length; i++) {
+        peak = Math.max(peak, Math.abs(samples[i]))
+        if (channel === 0) sum += samples[i] ** 2
+      }
+    }
+    return { peak, rms: Math.sqrt(sum / buffer.length) }
+  }, bytes.toString('base64'))
+}
+
+/** The shift in frames that best lines b up with a. */
+function lag(page: Page, a: Buffer, b: Buffer) {
+  return page.evaluate(async ([a, b]) => {
+    const decode = async (data: string) => (await new OfflineAudioContext(2, 1, 48000)
+      .decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer)).getChannelData(0)
+    const [x, y] = [await decode(a), await decode(b)]
+    let best = -Infinity
+    let shift = 0
+    for (let offset = -400; offset <= 400; offset++) {
+      let sum = 0
+      for (let i = 2000; i < 40000; i++) sum += x[i] * y[i + offset]
+      if (sum > best) [best, shift] = [sum, offset]
+    }
+    return shift
+  }, [a.toString('base64'), b.toString('base64')])
+}
+
+test('a flat master changes no sample, and the limiter keeps quiet levels and holds loud peaks', async ({ page }) => {
+  const check = await open(page)
+  await importSource(page, 'Quiet', quiet)
+  const plain = await render(page, false)
+  expect((await render(page, true)).equals(plain)).toBe(true)
+
+  await page.locator('#mixer-toggle').click()
+  await page.getByRole('button', { name: 'Master limiter' }).click()
+  const mastered = await render(page, true)
+  const before = await measure(page, plain)
+  const limited = await measure(page, mastered)
+  expect(limited.rms / before.rms).toBeGreaterThan(0.97)
+  expect(limited.rms / before.rms).toBeLessThan(1.03)
+  // The limiter looks ahead. Its delay is trimmed, so the mix lines up with stems.
+  expect(await lag(page, plain, mastered)).toBe(0)
+
+  await importSource(page, 'Hot', hot)
+  if (await page.getByRole('button', { name: 'Master limiter' }).getAttribute('aria-pressed') !== 'true') {
+    await page.getByRole('button', { name: 'Master limiter' }).click()
+  }
+  expect((await measure(page, await render(page, false))).peak).toBeGreaterThan(1.5)
+  expect((await measure(page, await render(page, true))).peak).toBeLessThanOrEqual(10 ** (-0.3 / 20) + 1e-6)
+  check()
+})
