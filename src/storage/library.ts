@@ -36,6 +36,8 @@ export interface Preferences {
   keyboard: boolean
   programs: boolean
   midi: boolean
+  /** The MIDI input to play from. Without one, every input plays. */
+  midiInput?: { id: string, name: string }
 }
 
 export type Sized = 'rail' | 'row' | 'devices' | 'roll' | 'mixer' | 'inspector' | 'browser'

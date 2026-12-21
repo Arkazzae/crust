@@ -268,6 +268,7 @@ export function mountDirect(studio: Studio) {
       { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
       { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
       { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
+      learnItem(headers()[index]?.querySelector('input[type=range]'), 'Link volume to MIDI control…'),
       'line',
       { label: 'Open in Inspector', run: showInspector, disabled: prefs.inspector },
       { label: 'Show in Code', run: () => studio.code(track) },
