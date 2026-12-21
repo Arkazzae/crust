@@ -124,6 +124,34 @@ test('replace clears only the steps the playhead passed, and overdub keeps every
   await check()
 })
 
+test('a take stopped before playback starts changes nothing, however long the audio takes to start', async ({ page }) => {
+  // Starting audio can take a while, as after an export. Playback has run before, so an old timing exists.
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume
+    AudioContext.prototype.resume = async function (this: AudioContext) {
+      if ((window as unknown as { slow?: boolean }).slow) await new Promise(resolve => setTimeout(resolve, 800))
+      return resume.call(this)
+    }
+  })
+  const check = await open(page)
+  await computerKeys(page, 'Replace what the playhead passes')
+  await page.getByRole('button', { name: 'Cue Glass Keys, bar 1' }).click()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#position')).not.toHaveText('01.1.1')
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Cue Glass Keys, bar 1' }).click()
+  await page.waitForTimeout(1500)
+  await page.evaluate(() => { (window as unknown as { slow: boolean }).slow = true })
+  await page.keyboard.press('r')
+  await page.waitForTimeout(100)
+  await page.keyboard.press('r')
+  await expect(page.locator('#live-hint-text')).toHaveText('Recording stopped during the count-in, so nothing changed.')
+  await expect(page.locator('#play')).toHaveAccessibleName('Play')
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
 test('Escape in the count-in stops without a take, and recording needs something to play', async ({ page }) => {
   const check = await open(page)
   await page.keyboard.press('r')
