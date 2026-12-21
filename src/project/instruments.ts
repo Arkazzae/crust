@@ -1,3 +1,4 @@
+import { control, format } from '../devices/controls.ts'
 import type { Preset, Sound } from '../devices/devices.ts'
 import type { Parameter } from './read.ts'
 
@@ -16,7 +17,7 @@ export const level: Parameter[] = ['gain', 'pan']
 const voice = (attack: number, decay: number, sustain: number, release: number, gain: number) =>
   ({ attack, decay, sustain, release, gain, pan: 0.5 })
 
-// A new track starts with one of these sounds and eight empty bars.
+// A new track starts with one of these sounds and an empty bar for each bar of the project.
 export const instruments: Instrument[] = [
   { key: 'keys', name: 'Glass Keys', synth: 'triangle', controls: voice(0.003, 0.14, 0.56, 0.27, 0.54) },
   { key: 'bass', name: 'Sub Bass', synth: 'sine', controls: voice(0.009, 0.12, 0.8, 0.2, 0.77) },
@@ -32,6 +33,31 @@ export const instruments: Instrument[] = [
     controls: { ...voice(0.005, 0.2, 0.5, 0.12, 0.45), pw: 0.3, pwrate: 0.3, pwsweep: 0.2 } },
   { key: 'hat', name: 'Noise Hat', synth: 'white', controls: { ...voice(0.001, 0.04, 0, 0.03, 0.2), hpf: 7000 } },
 ]
+
+export type TrackText = {
+  name: string
+  /** The note pattern, without quotes. */
+  notes: string
+  orbit: number
+  indent: string
+  eol: string
+  /** A whole .velocity() call, when some note is softer than 1. */
+  velocity?: string
+  /** A level other than the instrument's. */
+  gain?: number
+}
+
+// A track made from an instrument: its name comment, then the envelope, the level and anything
+// else on lines of their own, as Studio writes a new track.
+export function trackText(kind: Instrument, { name, notes, orbit, indent, eol, velocity = '', gain }: TrackText) {
+  const values = { ...kind.controls, ...gain === undefined ? {} : { gain } }
+  const calls = (keys: Parameter[]) => keys.map(key => `.${key}(${format(control(key), values[key]!)})`).join('')
+  const extra = (Object.keys(kind.controls) as Parameter[]).filter(key => !envelope.includes(key) && !level.includes(key))
+  return `// ${name}${eol}${indent}note("${notes}")${velocity}.s("${kind.synth}")`
+    + `${eol}${indent}  ${calls(envelope)}`
+    + `${eol}${indent}  ${calls(level)}.orbit(${orbit})`
+    + (extra.length ? `${eol}${indent}  ${calls(extra)}` : '')
+}
 
 export function instrument(key: string) {
   const found = instruments.find(item => item.key === key)

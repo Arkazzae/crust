@@ -3,6 +3,9 @@ import { identity, newId } from '../project/identity.ts'
 import { limits, ticks } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get } from '../studio/dom.ts'
+import { arrangeMidi } from '../import/arrange.ts'
+import { midiLimits, parseMidi } from '../import/midi.ts'
+import { showMidi } from '../studio/midi.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
 import type { Library, LocalProject, State } from './library.ts'
 
@@ -153,6 +156,34 @@ export function mountProjects(session: Session, library: Library, demo: string, 
       return
     }
     activate(candidate, undefined, title)
+  }
+
+  // A MIDI file becomes a new project after the user has seen what the step grid changes.
+  // Its bytes are never offered as a .strudel file.
+  const midi = get<HTMLInputElement>('midi-file')
+  get('import-midi').onclick = () => {
+    actions.closeMenu()
+    midi.click()
+  }
+  midi.onchange = async () => {
+    const file = midi.files?.[0]
+    midi.value = ''
+    if (!file) return
+    const current = ++request
+    const title = file.name.replace(/\.midi?$/i, '').trim().slice(0, 80) || 'Untitled'
+    let plan
+    try {
+      if (file.size > midiLimits.bytes) throw new RangeError('Choose a MIDI file up to 1 MB.')
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      if (current !== request) return
+      plan = arrangeMidi(parseMidi(bytes), title)
+    } catch (error) {
+      if (current === request) showError(error, title)
+      return
+    }
+    showMidi(plan, () => {
+      if (current === request) activate(plan.project, undefined, plan.title)
+    })
   }
 
   const dialog = get<HTMLDialogElement>('rename-dialog')

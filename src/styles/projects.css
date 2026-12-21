@@ -88,3 +88,13 @@
 #presets-status { min-height: 1.5em; margin-top: 8px; font-size: 13px }
 #presets-dialog .dialog-actions button { display: inline-flex; align-items: center; gap: 6px }
 #presets-dialog .dialog-actions i, #presets-dialog .dialog-actions svg { width: 14px; height: 14px }
+
+#midi-dialog { width: min(560px, 94vw) }
+#midi-summary { margin-top: 6px; font: 12px var(--mono); color: var(--soft) }
+#midi-tracks { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 13px }
+#midi-tracks th { padding: 0 8px 6px 0; text-align: left; font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: var(--soft) }
+#midi-tracks td { padding: 6px 8px 6px 0; border-top: 1px solid #ffffff14; overflow-wrap: anywhere }
+#midi-tracks td:nth-child(n+3) { font: 12px var(--mono); white-space: nowrap }
+#midi-changes-title { margin-top: 16px; font-size: 13px; font-weight: 600 }
+#midi-changes { margin: 6px 0 0; padding-left: 18px; list-style: disc; font-size: 13px }
+#midi-changes li + li { margin-top: 4px }

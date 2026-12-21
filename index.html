@@ -27,6 +27,8 @@
           <button id="rename"><i data-icon="rename"></i>Rename project…</button>
           <button id="import"><i data-icon="upload"></i>Import .strudel…</button>
           <input type="file" id="file" accept=".strudel,.txt,text/plain" hidden>
+          <button id="import-midi"><i data-icon="upload"></i>Import MIDI…</button>
+          <input type="file" id="midi-file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
           <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
           <button id="export-audio"><i data-icon="waveform"></i>Export audio or MIDI…</button>
           <button id="manage-presets"><i data-icon="sliders"></i>Manage presets…</button>
@@ -362,6 +364,21 @@
         <button class="primary" type="submit" id="start-export">Export</button>
       </div>
     </form>
+  </dialog>
+  <dialog id="midi-dialog" aria-labelledby="midi-title">
+    <form method="dialog"><h2 id="midi-title">Import MIDI</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p id="midi-summary"></p>
+    <table id="midi-tracks">
+      <thead><tr><th scope="col">Track</th><th scope="col">Instrument</th><th scope="col">Notes</th><th scope="col">Grid</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <h3 id="midi-changes-title">Changes to fit the step grid</h3>
+    <ul id="midi-changes" aria-labelledby="midi-changes-title"></ul>
+    <p class="export-note">Opens as a new project. The current one stays in your local projects.</p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-midi">Cancel</button>
+      <button type="button" class="primary" id="confirm-midi" autofocus>Open as new project</button>
+    </div>
   </dialog>
   <dialog id="problem" aria-labelledby="problem-title">
     <form method="dialog"><h2 id="problem-title">Could not open project</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
