@@ -26,6 +26,7 @@ import { mountCode } from './code/view.ts'
 import { mountDirect } from './studio/direct.ts'
 import { mountOffline } from './pwa/offline.ts'
 import { mountLive } from './studio/live.ts'
+import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -189,6 +190,14 @@ async function openStudio() {
     sounding: invalidate,
     report: warn,
   })
+  // A take records the selected track from the cue and writes once, as one undo step, when playback stops.
+  const recorder = mountRecorder(session, {
+    transport, audio, live, prefs,
+    savePrefs: saveView,
+    say: live.say,
+    report: warn,
+    studio: () => !get('studio').hidden,
+  })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -209,6 +218,7 @@ async function openStudio() {
   let muted = false
   const code = mountCode(session, {
     enter() {
+      recorder.finish()
       devices.cancel()
       timeline.cancel()
       return devices.parameter
@@ -223,12 +233,14 @@ async function openStudio() {
   }
 
   function seek(at: number) {
+    recorder.finish()
     cue = at
     session.setCue(at)
     transport.seek(at)
   }
 
   function rewind() {
+    recorder.finish()
     cue = 0
     session.setCue(0)
     transport.stop()
@@ -308,7 +320,9 @@ async function openStudio() {
     frame = 0
     const playing = transport.state === 'playing'
     const at = code.open ? transport.position() : timeline.render(transport.position())
-    const label = timeLabel(at, session.project.bpm, elapsed.checked)
+    recorder.render()
+    const beat = recorder.beat
+    const label = beat ? `Count ${beat}` : timeLabel(at, session.project.bpm, elapsed.checked)
     if (position.textContent !== label) position.textContent = label
     const action = transport.state === 'idle' ? 'Play' : 'Pause'
     if (play.ariaLabel !== action) {
@@ -324,11 +338,13 @@ async function openStudio() {
     if (heard) invalidate()
   }
 
-  const toggle = () => {
+  const toggle = (stamp?: number) => {
     get('error').hidden = true
-    void transport.toggle()
+    // Pausing a take writes it first.
+    if (recorder.active) void recorder.toggle(stamp)
+    else void transport.toggle()
   }
-  play.onclick = toggle
+  play.onclick = event => toggle(event.timeStamp)
   play.disabled = false
   const stop = get<HTMLButtonElement>('stop')
   stop.disabled = false
@@ -491,6 +507,7 @@ async function openStudio() {
     closeMenu,
     view: () => ({ device: devices.name, code: code.open, master, links: live.links }),
     activate(device, open, saved, links) {
+      recorder.cancel()
       live.open(links)
       master = saved
       audio.setMaster(saved)
@@ -570,7 +587,16 @@ async function openStudio() {
     }
     if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()
-      if (!event.repeat) event.shiftKey ? rewind() : toggle()
+      if (!event.repeat) event.shiftKey ? rewind() : toggle(event.timeStamp)
+    }
+    if (event.code === 'KeyR' && !event.shiftKey && !get('studio').hidden) {
+      event.preventDefault()
+      if (!event.repeat) void recorder.toggle(event.timeStamp)
+    }
+    // Escape during a count-in stops before anything is recorded.
+    if (event.key === 'Escape' && recorder.beat) {
+      event.preventDefault()
+      void recorder.toggle(event.timeStamp)
     }
     if (event.key === 'Home' && !(event.target instanceof HTMLInputElement)) {
       event.preventDefault()
@@ -599,7 +625,12 @@ async function openStudio() {
     if (document.hidden) cancelGestures()
     syncFrame()
   })
-  window.addEventListener('pagehide', () => { transport.stop(); live.silence(); cancelAnimationFrame(frame) })
+  window.addEventListener('pagehide', () => {
+    recorder.finish()
+    transport.stop()
+    live.silence()
+    cancelAnimationFrame(frame)
+  })
   window.addEventListener('pageshow', syncFrame)
   syncFrame()
 }
