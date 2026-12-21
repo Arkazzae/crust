@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { score } from '../src/audio/score.ts'
 import {
   checkNotes, noteAt, notesIn, readGrid, resized, shifted, tokensFor, transposeToken, withNote, withoutNote,
@@ -92,4 +93,45 @@ test('bar tools move whole notes and keep chords together', () => {
   assert.equal(session.project.source, before)
   assert.throws(() => session.setNotes(0, 0, ['_', ...Array(15).fill('~')]), /hold/)
   assert.equal(session.project.source, before)
+})
+
+test('the project length comes from the tracks and changes every step-grid track at once', () => {
+  const demo = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+  const session = createSession(demo)
+  const before = session.project
+  assert.equal(before.length, 8)
+  session.focusBar(7)
+  session.setCue(7.5)
+  session.setLength(12)
+  const longer = session.project
+  assert.equal(longer.length, 12)
+  for (const [i, track] of longer.tracks.entries()) {
+    assert.equal(track.grid?.length, 12)
+    assert.deepEqual(track.clips.slice(0, 8), before.tracks[i].clips)
+    assert.equal(new Set(track.clips).size, 12)
+    assert.ok(track.grid!.slice(8).every(bar => bar.steps.every(step => step.note === '~')))
+  }
+  // Only empty bars were added at the end of each pattern.
+  assert.equal(longer.source.replaceAll((' [' + empty() + ']').repeat(4) + '>"', '>"'), demo)
+
+  session.setLength(4)
+  assert.equal(session.project.length, 4)
+  assert.equal(session.bar, 3)
+  assert.equal(session.cue, 0)
+  assert.deepEqual(session.project.tracks.map(track => track.clips), before.tracks.map(track => track.clips.slice(0, 4)))
+  session.undo()
+  assert.equal(session.project.source, longer.source)
+  session.undo()
+  assert.equal(session.project.source, demo)
+  assert.deepEqual(session.project.tracks.map(track => track.clips), before.tracks.map(track => track.clips))
+  assert.throws(() => session.setLength(33), /1 to 32/)
+  assert.throws(() => session.setLength(0), /1 to 32/)
+
+  // Most tracks set the length. A track with another number of bars plays as a rule.
+  const bars = (count: number) => `note("<${Array(count).fill(`[${empty()}]`).join(' ')}>").s("sine")`
+  const mixed = score(`stack(${bars(2)}, ${bars(3)}, ${bars(2)})`)
+  assert.equal(mixed.length, 2)
+  assert.deepEqual(mixed.tracks.map(track => track.grid?.length), [2, undefined, 2])
+  assert.equal(score(`stack(${bars(2)}, ${bars(3)})`).length, 3)
+  assert.equal(score(`note("c4 e4").s("sine")`).length, 8)
 })

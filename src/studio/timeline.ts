@@ -8,7 +8,8 @@ import { mountRoll } from './roll.ts'
 import { bindFader } from './fader.ts'
 
 export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb', '#e88faf', '#b9ce7a', '#71ccd7']
-const zooms = [1, 2, 4]
+// A longer project zooms further, so a bar keeps a usable width.
+const zooms = (bars: number) => [1, 2, 4, 8, 16].filter(zoom => zoom <= Math.max(4, bars / 2))
 
 export function timeLabel(position: number, bpm: number, elapsed: boolean) {
   if (elapsed) {
@@ -441,6 +442,9 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     root.style.setProperty('--tracks', String(tracks.length))
     root.style.setProperty('--bars', String(length))
     ruler.measure(length)
+    const levels = zooms(length)
+    if (zoom > levels.at(-1)!) setZoom(zoom)
+    else zoomIn.disabled = zoom === levels.at(-1)
     root.classList.toggle('crowded', tracks.length > 5)
     rows = tracks.map(row)
     rows.forEach((item, i) => {
@@ -517,10 +521,11 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   }
 
   function setZoom(value: number) {
-    zoom = Math.max(zooms[0], Math.min(zooms.at(-1)!, value))
+    const levels = zooms(session.project.length)
+    zoom = Math.max(levels[0], Math.min(levels.at(-1)!, value))
     root.style.setProperty('--zoom', String(zoom))
-    zoomOut.disabled = zoom === zooms[0]
-    zoomIn.disabled = zoom === zooms.at(-1)
+    zoomOut.disabled = zoom === levels[0]
+    zoomIn.disabled = zoom === levels.at(-1)
     zoomFit.textContent = zoom === 1 ? 'Fit' : zoom + '×'
     zoomFit.disabled = zoom === 1
     root.classList.toggle('zoomed', zoom > 1)

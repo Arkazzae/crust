@@ -34,7 +34,6 @@ test('every demo track exposes eight bars of sixteen source tokens', () => {
 test('rules outside the step grid stay playable and read-only', () => {
   const sixteen = Array(16).fill('c4').join(' ')
   const rules = [
-    `note("<[${sixteen}]>").s("sine")`,
     `note("c4 e4 g4").s("sine")`,
     `note("<${Array(8).fill(`[${Array(15).fill('c4').join(' ')}]`).join(' ')}>").s("sine")`,
     `note("<${Array(8).fill(`[${sixteen}]`).join(' ')}>*2").s("sine")`,
@@ -46,6 +45,10 @@ test('rules outside the step grid stay playable and read-only', () => {
     assert.equal(project.tracks[0].grid, undefined, rule)
     assert.ok(project.tracks[0].events.length > 0)
   }
+  // One bar is a project of its own length.
+  const single = score(`note("<[${sixteen}]>").s("sine")`)
+  assert.equal(single.length, 1)
+  assert.equal(single.tracks[0].grid?.length, 1)
   const upper = score(`note("<${Array(8).fill(`[C4 ${Array(15).fill('~').join(' ')}]`).join(' ')}>").s("sine")`)
   assert.equal(upper.tracks[0].grid![0].steps[0].note, 'c4')
 })

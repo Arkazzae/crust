@@ -4,6 +4,10 @@ import { parse, type CallExpression, type Expression } from 'acorn'
 export const defaultBars = 8
 /** Positions per bar on the ruler, for cues and seeking. Tracks may use a finer grid. */
 export const ticks = 16
+/** Bars a project can have. */
+export const maxBars = 32
+// Sized for eight tracks of 32 bars with 32 steps, every step a four-note chord.
+export const limits = { source: 240_000, notes: 20_000, velocity: 8_000, cost: 4096, events: 4096 }
 export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse', 'white', 'pink', 'brown'] as const
 export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
@@ -68,7 +72,7 @@ function isCall(node: Expression | undefined, name: string): node is CallExpress
 // Bound work before passing any string to mini. Only literal pitches, rests,
 // simple groups and small repetitions are part of this editor's vocabulary.
 function checkNotes(notes: string, literal: Span) {
-  check(notes.length > 0 && notes.length <= 2300, literal, 'Use 1 to 2300 characters in note().')
+  check(notes.length > 0 && notes.length <= limits.notes, literal, 'Use 1 to 20,000 characters in note().')
   const stack: { close: string, cost: number }[] = []
   let cost = 0
   let repeatable = false
@@ -100,7 +104,7 @@ function checkNotes(notes: string, literal: Span) {
       check(text === '~' || text.length >= 2, here, 'Use a pitch with an octave, a rest (~) or a note group.')
       cost++
     }
-    check(cost <= 512, here, 'Simplify the pattern or use fewer repeats.')
+    check(cost <= limits.cost, here, 'Simplify the pattern or use fewer repeats.')
     repeatable = text === ']' || text === '>' || /^[a-g~]/i.test(text)
     last = text
   }
@@ -197,7 +201,7 @@ function expressions(source: string) {
 // Read the program as data. Never evaluate editor text as JavaScript.
 export function readProject(source: string) {
   const first = { start: 0, end: 1 }
-  check(source.length <= 32000, first, 'Use at most 32,000 characters.')
+  check(source.length <= limits.source, first, 'Use at most 240,000 characters.')
   const body = expressions(source)
   let cpm = 30
   if (isCall(body[0], 'setcpm')) {

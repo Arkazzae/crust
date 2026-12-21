@@ -214,6 +214,17 @@ export function barPatches(bar: Bar, notes: readonly string[]): Patch[] {
   })
 }
 
+/** Patches that give a track a new number of bars: empty bars at the end, or its last bars removed. */
+export function lengthPatches(grid: readonly Bar[], count: number): Patch[] {
+  const last = grid.at(-1)!
+  if (count === grid.length) return []
+  if (count > grid.length) {
+    const empty = '[' + Array(last.steps.length).fill(rest).join(' ') + ']'
+    return [{ start: last.end, end: last.end, text: (' ' + empty).repeat(count - grid.length) }]
+  }
+  return [{ start: grid[count - 1].end, end: last.end, text: '' }]
+}
+
 export function applyPatches(source: string, patches: Patch[]) {
   const sorted = [...patches].sort((a, b) => b.start - a.start)
   sorted.forEach((patch, i) => {
