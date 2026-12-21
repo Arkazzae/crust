@@ -192,6 +192,17 @@
       <div id="strips"></div>
     </section>
   </main>
+
+  <aside id="browser" aria-labelledby="browser-title" hidden>
+    <div class="sidehead">
+      <h2 id="browser-title">Browser</h2>
+      <button id="browser-close" aria-label="Hide Browser" title="Hide Browser"><i data-icon="close"></i></button>
+    </div>
+    <div class="sidebody">
+      <label class="search"><i data-icon="search"></i><input id="search" type="search" placeholder="Search" aria-label="Search the Browser" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+      <div id="browser-list"></div>
+    </div>
+  </aside>
   </div>
   <div id="scrim" hidden></div>
 
@@ -230,6 +241,7 @@
     <span id="caret"></span>
     <button id="credits">Strudel <span>· AGPLv3+</span></button>
     <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
+    <button id="browser-toggle" class="dock" aria-label="Browser" aria-pressed="false" aria-controls="browser"><i data-icon="search"></i><span>Browser</span></button>
   </footer>
 
   <dialog id="library" aria-labelledby="library-title">
@@ -292,7 +304,8 @@
       <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>
       <dt>Turn a focused dial / by its smallest step</dt><dd>↑ / ↓, Shift + ↑ / ↓</dd>
       <dt>Leave editor focus</dt><dd>Esc</dd>
-      <dt>Close menu or cancel drag</dt><dd>Esc</dd>
+      <dt>Search the Browser</dt><dd>/</dd>
+      <dt>Close menu, panel or drag</dt><dd>Esc</dd>
     </dl>
   </dialog>
   <div id="error" role="alert" hidden></div>

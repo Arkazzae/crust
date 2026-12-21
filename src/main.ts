@@ -12,6 +12,7 @@ import { mountDevices } from './studio/devices.ts'
 import { mountMixer } from './studio/mixer.ts'
 import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
+import { mountBrowser } from './studio/browser.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -67,9 +68,17 @@ async function openStudio() {
     },
     report: warn,
   })
-  const trackMenu = mountTrackMenu(session, {
+  const added = (name: string) => { get('arrange-status').textContent = `Added ${name}` }
+  const trackMenu = mountTrackMenu(session, { report: warn, added })
+  const browser = mountBrowser(session, {
+    rack: devices,
+    select: index => timeline.select(index),
+    showDevices() {
+      if (!prefs.devices) get('devices-option').click()
+    },
+    added,
+    done: () => closeDrawer(),
     report: warn,
-    added: name => { get('arrange-status').textContent = `Added ${name}` },
   })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
@@ -125,12 +134,14 @@ async function openStudio() {
     mixer?.rebuild()
     inspector.rebuild()
     trackMenu.render()
+    browser.render()
   }
 
   function syncEdit(change: Change) {
     if (change === 'view') {
       mixer?.render()
       inspector.render()
+      browser.render()
       return saveView()
     }
     if (change === 'code') {
@@ -143,6 +154,7 @@ async function openStudio() {
       timeline.paintMix()
       mixer?.render()
       inspector.render()
+      browser.render()
       if (change === 'notes' || change === 'control') timeline.refresh()
     }
     undo.disabled = !session.canUndo
@@ -291,12 +303,14 @@ async function openStudio() {
   for (const section of shown.slice(1)) prefs[section] = get<HTMLInputElement>(section + '-option').checked = false
   displays.forEach(display => display())
 
-  // Side panels sit beside the timeline on wide screens and open over it, one at a time, on narrow ones.
-  const sides = ['inspector'] as const
+  // Side panels sit beside the timeline on wide screens and open over it on narrow ones.
+  // Both fit side by side only on the widest screens.
+  const sides = ['inspector', 'browser'] as const
   const narrow = matchMedia('(max-width: 1179px)')
+  const single = matchMedia('(max-width: 1439px)')
   const scrim = get('scrim')
   function showSide(side: (typeof sides)[number], open: boolean, focus = false) {
-    if (open && narrow.matches) sides.forEach(other => other !== side && prefs[other] && showSide(other, false))
+    if (open && single.matches) sides.forEach(other => other !== side && prefs[other] && showSide(other, false))
     prefs[side] = open
     get(side).hidden = !open
     pressed(get(side + '-toggle'), open)
@@ -304,6 +318,7 @@ async function openStudio() {
     placeDrawers()
     if (side === 'inspector' && open) inspector.render()
     if (side === 'inspector' && !open) inspector.cancel()
+    if (side === 'browser' && open) browser.render()
     if (focus) get(open ? side + '-close' : side + '-toggle').focus()
     saveView()
   }
@@ -323,6 +338,9 @@ async function openStudio() {
   narrow.addEventListener('change', () => {
     scrim.hidden = !narrow.matches || !sides.some(item => prefs[item])
     placeDrawers()
+  })
+  single.addEventListener('change', () => {
+    if (single.matches && prefs.inspector && prefs.browser) showSide('browser', false)
   })
   // A drawer fills the space between the header and the footer that are on screen, so the transport stays in reach.
   const [top, bottom] = ['header', 'footer'].map(name => document.querySelector<HTMLElement>('body > ' + name)!)
@@ -365,7 +383,7 @@ async function openStudio() {
   document.addEventListener('keydown', event => {
     if (document.querySelector('dialog[open]') || event.altKey || event.isComposing || event.defaultPrevented) return
     if (event.target instanceof Node && get('editor').contains(event.target)) return
-    const typing = event.target instanceof HTMLInputElement && event.target.type === 'number'
+    const typing = event.target instanceof HTMLInputElement && ['number', 'text', 'search'].includes(event.target.type)
     // A focused menu keeps Space and Home for choosing an option.
     const choosing = event.target instanceof HTMLSelectElement
     if (event.metaKey || event.ctrlKey) {
@@ -384,13 +402,23 @@ async function openStudio() {
       }
       return
     }
-    if (typing) return
+    if (typing) {
+      // Escape in an empty search field closes its drawer.
+      if (event.key === 'Escape' && !(event.target as HTMLInputElement).value) closeDrawer()
+      return
+    }
     if (settings.open) {
       if (event.key === 'Escape') closeMenu()
       return
     }
     if (event.key === 'Escape' && closeDrawer()) return
     if (choosing) return
+    if (event.key === '/' && !get('studio').hidden) {
+      event.preventDefault()
+      showSide('browser', true)
+      browser.focusSearch()
+      return
+    }
     if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
       event.preventDefault()
       if (!event.repeat) event.shiftKey ? rewind() : toggle()
