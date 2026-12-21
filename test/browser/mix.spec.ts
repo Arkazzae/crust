@@ -38,38 +38,33 @@ test('Pump names the track it lowers, keeps it through presets and flags an empt
   await expect(target).toHaveAttribute('aria-valuetext', 'Bus 15, no track plays on it')
   await expect(page.locator('#readings [data-key=duckorbit]')).toHaveClass(/warn/)
   await expect(page.locator('#readings [data-key=duckorbit] dd')).toHaveText('Empty bus 15')
+
+  // A preset on a track without Pump switches it on with a target.
+  await page.getByRole('button', { name: 'Glass Keys', exact: true }).click()
+  await page.getByRole('button', { name: 'Pump', exact: true }).click()
+  await expect(page.locator('#expression')).toHaveText('Off')
+  await page.locator('#preset').selectOption('Gentle duck')
+  await expect(page.locator('#expression')).toHaveText('.duckorbit(1).duckdepth(0.45).duckonset(0.01).duckattack(0.4)')
+  await expect(target).toHaveAttribute('aria-valuetext', 'Sub Bass, bus 1')
   check()
 })
 
-// A pad holds each bar on orbit 1. A loud kick on every beat lowers orbit 1 with Pump.
-const ducked = `// Duck
+// A pad holds each bar on orbit 1. A kick on every beat lowers orbit 1 with Pump. The kick comes first,
+// so its first beat arrives before the pad has played on orbit 1.
+const ducked = (kick: number) => `// Duck
 setcpm(30)
 stack(
-  // Pad
-  note("<[c3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _]>").s("sawtooth").attack(0.001).sustain(1).release(0.01).gain(0.5).orbit(1),
   // Kick
-  note("<[c2 ~ ~ ~ c2 ~ ~ ~ c2 ~ ~ ~ c2 ~ ~ ~]>").s("sbd").gain(1).orbit(2)
-    .duckorbit(1).duckdepth(1).duckonset(0.005).duckattack(0.3)
+  note("<[c2 ~ ~ ~ c2 ~ ~ ~ c2 ~ ~ ~ c2 ~ ~ ~]>").s("sbd").gain(${kick}).orbit(2)
+    .duckorbit(1).duckdepth(1).duckonset(0.005).duckattack(0.3),
+  // Pad
+  note("<[c3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _]>").s("sawtooth").attack(0.001).sustain(1).release(0.01).gain(0.5).orbit(1)
 )
 `
 
-test('a selected-track export keeps the dips from Pump on another track, without its sound', async ({ page }) => {
-  const check = await open(page)
-  await importSource(page, 'Duck', ducked)
-  await page.getByRole('button', { name: 'Pad', exact: true }).click()
-  await page.locator('#settings summary').click()
-  await page.getByRole('button', { name: 'Export audio or MIDI…' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Export audio or MIDI' })
-  await dialog.getByLabel('Format').selectOption('wav')
-  await dialog.getByLabel('Tracks').selectOption('track')
-  await dialog.getByLabel('Tail (seconds)').fill('0')
-  await dialog.getByLabel('Normalize').uncheck()
-  const saved = page.waitForEvent('download')
-  await dialog.getByRole('button', { name: 'Export', exact: true }).click()
-  const bytes = readFileSync(await (await saved).path())
-  await expect(dialog.getByRole('status')).toHaveText(/^Exported/)
-  // Level just after each beat and just before the next one. A beat lasts half a second at setcpm(30).
-  const levels = await page.evaluate(async data => {
+/** Level just after each beat and just before the next one. A beat lasts half a second at setcpm(30). */
+function beats(page: Page, bytes: Buffer) {
+  return page.evaluate(async data => {
     const raw = Uint8Array.from(atob(data), c => c.charCodeAt(0))
     const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(raw.buffer)
     const samples = buffer.getChannelData(0)
@@ -80,7 +75,40 @@ test('a selected-track export keeps the dips from Pump on another track, without
     }
     return [0, 0.5, 1, 1.5].map(beat => [rms(beat + 0.02, beat + 0.06), rms(beat + 0.4, beat + 0.48)])
   }, bytes.toString('base64'))
-  for (const [dip, swell] of levels) {
+}
+
+async function exportDuck(page: Page, content: string) {
+  await page.locator('#settings summary').click()
+  await page.getByRole('button', { name: 'Export audio or MIDI…' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Export audio or MIDI' })
+  await dialog.getByLabel('Format').selectOption('wav')
+  await dialog.getByLabel('Tracks').selectOption(content)
+  await dialog.getByLabel('Tail (seconds)').fill('0')
+  await dialog.getByLabel('Normalize').uncheck()
+  const saved = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click()
+  const bytes = readFileSync(await (await saved).path())
+  await expect(dialog.getByRole('status')).toHaveText(/^Exported/)
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  return bytes
+}
+
+test('a full mix dips from the first beat, even when the trigger comes before its target', async ({ page }) => {
+  const check = await open(page)
+  // A silent kick still lowers the pad.
+  await importSource(page, 'Duck', ducked(0))
+  for (const [dip, swell] of await beats(page, await exportDuck(page, 'mix'))) {
+    expect(dip).toBeLessThan(0.01)
+    expect(swell).toBeGreaterThan(0.05)
+  }
+  check()
+})
+
+test('a selected-track export keeps the dips from Pump on another track, without its sound', async ({ page }) => {
+  const check = await open(page)
+  await importSource(page, 'Duck', ducked(1))
+  await page.getByRole('button', { name: 'Pad', exact: true }).click()
+  for (const [dip, swell] of await beats(page, await exportDuck(page, 'track'))) {
     expect(dip).toBeLessThan(0.01)
     expect(swell).toBeGreaterThan(0.05)
   }

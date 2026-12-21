@@ -204,8 +204,13 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       return render()
     }
     focus = current.owns[0]
+    // A preset leaves a kept control such as Pump's target alone, so one that switches the device on writes it first.
+    const changes = presetChanges(current, name)
+    current.controls.forEach((c, i) => {
+      if (current.keeps?.includes(c.key) && track().controls[c.key] === undefined) changes[c.key] = fallback(current, i)
+    })
     memory.get(track().id)?.delete(current.id)
-    attempt(() => session.setControls(selected, presetChanges(current, name), focus))
+    attempt(() => session.setControls(selected, changes, focus))
     render()
   }
 
