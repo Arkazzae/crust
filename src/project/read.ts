@@ -223,6 +223,9 @@ function track(source: string, expr: Expression, name: string): Track {
     'Use a plain quoted note pattern.')
   const literal = { start: arg.start, end: arg.end }
   checkNotes(arg.value, literal)
+  // SuperDough stops with an error on a sample that ends before it starts.
+  check(!controls.begin || !controls.end || controls.begin.value < controls.end.value, controls.end?.call ?? node,
+    'Use a .begin() smaller than .end(), so the sample starts before it ends.')
   // The calls were traversed from the outside in. Replay them in source order.
   return {
     name, notes: arg.value, literal, head: node.end, velocity, synth, sound, start: expr.start, end: expr.end,

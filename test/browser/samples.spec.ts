@@ -121,6 +121,14 @@ test('an audio file dropped on the Arranger becomes a track that plays from this
     await page.getByRole('button', { name: 'Inspector', exact: true }).click()
     await expect(page.locator('#sample-file-note')).toHaveText('Vox Hit.wav · 1.00 s · kept in this browser')
     await expect(page.locator('#sounds-note')).toBeHidden()
+
+    // Live playback includes the sample track and keeps going.
+    await page.locator('#play').click()
+    await expect(page.locator('#play')).toHaveAccessibleName('Pause')
+    const start = await page.locator('#position').innerText()
+    await expect(page.locator('#position')).not.toHaveText(start)
+    await page.locator('#play').click()
+    await expect(page.locator('#error')).toBeHidden()
     check()
   })
 
@@ -131,6 +139,15 @@ test('the Inspector names a sample, sets its base note, trim and length, each as
   const panel = inspector(page)
   await expect(panel.locator('#inspector-name')).toHaveText('Vox hit')
   await expect(panel.getByRole('combobox', { name: 'Vox hit sound' })).toHaveValue('vox_hit')
+
+  // Without envelope calls a sample holds at full level. A decay alone lets it fade, and the faders show that.
+  const reading = (label: string) => panel.locator('label.prop', { hasText: label }).locator('output')
+  await expect(reading('Sustain')).toHaveText('100%')
+  await expect(reading('Decay')).toHaveText('1 ms')
+  await panel.getByRole('slider', { name: 'Decay' }).press('ArrowUp')
+  await expect(reading('Sustain')).toHaveText('0%')
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(reading('Sustain')).toHaveText('100%')
 
   // A name the REPL already has is refused, and Escape puts the name back.
   const name = panel.getByRole('textbox', { name: 'Vox hit sample name' })
@@ -165,6 +182,12 @@ test('the Inspector names a sample, sets its base note, trim and length, each as
   await end.press('PageDown')
   const trimmed = await download(page)
   expect(trimmed).toContain('.orbit(5)\n    .begin(0.125)\n    .end(0.875)\n)')
+  // Start cannot pass End, since a sample that ends before it starts cannot play.
+  await end.press('Home')
+  await start.press('End')
+  expect(await download(page)).toContain('.begin(0.125)\n    .end(0.126)\n)')
+  await expect(page.locator('#error')).not.toContainText('.begin()')
+  await page.keyboard.press('ControlOrMeta+z')
 
   // While the note lasts, the release decides where the sound stops, so End no longer applies.
   const plays = panel.getByRole('combobox', { name: 'Vox hit plays' })

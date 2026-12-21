@@ -1,4 +1,5 @@
 import { synths, type Parameter } from '../project/read.ts'
+import { isOwnName } from '../project/samples.ts'
 import { sampleSounds } from '../project/sounds.ts'
 import { control, type Control } from './controls.ts'
 
@@ -59,6 +60,11 @@ export const soundNames: Record<Sound, string> = {
 const pitched: Sound[] = ['sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse']
 // SuperDough's sampler follows the pitch envelope, and its filter takes the envelope and LFO like a synth's.
 const sampled = sampleSounds.map(sample => sample.name)
+
+/** Whether a module shapes a sound. An own sample plays through SuperDough's sampler like a sampled instrument. */
+export function shapes(part: Section, synth: string) {
+  return part.sounds.includes(synth) || (isOwnName(synth) && part.sounds.some(name => sampled.includes(name)))
+}
 
 function section(id: string, name: string, keys: Parameter[], start: number[], sounds: readonly string[],
   needs?: Parameter[]): Section {

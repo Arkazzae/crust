@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs'
 import { unzipSync } from 'fflate'
 import { score } from '../src/audio/score.ts'
 import { crc32, zip } from '../src/export/zip.ts'
+import { getADSRValues } from 'superdough/helpers.mjs'
+import { novaSections, shapes } from '../src/devices/devices.ts'
+import { playedEnvelope } from '../src/project/instruments.ts'
 import { synths } from '../src/project/read.ts'
 import {
   baseOf, isAudioFile, isMidiFile, isOwnName, nameProblem, speedFor, suggestName,
@@ -31,7 +34,7 @@ test('a file name suggests a free sample name', () => {
   assert.equal(suggestName('gm_piano.wav', taken), 'my_gm_piano')
   assert.equal(suggestName('808 Snare.flac', taken), 'sample_808_snare')
   assert.equal(suggestName('Ünïcode vox.mp3', taken), 'unicode_vox')
-  for (const file of ['x.wav', '_.wav', '.wav', 'a'.repeat(80) + '.ogg', 'Wt_digital.wav', 'my bd.wav']) {
+  for (const file of ['x.wav', '_.wav', '.wav', 'a'.repeat(80) + '.ogg', 'Wt_digital.wav', 'my bd.wav', 'gm_kick_bd.wav']) {
     const name = suggestName(file, taken)
     assert.ok(isOwnName(name) && !taken.has(name), `${file} → ${name}`)
   }
@@ -95,4 +98,37 @@ test('the zip archive stores files that any unzip tool reads back', () => {
   assert.deepEqual(Object.keys(files), ['Song.strudel', 'samples/vox/vox.wav', 'Żółw.txt'])
   assert.deepEqual(files['samples/vox/vox.wav'], audio)
   assert.equal(new TextDecoder().decode(files['Song.strudel']), 'note("c2").s("vox")')
+})
+
+test('the Inspector shows the envelope SuperDough plays, whichever calls a track has', () => {
+  const values = [0.2, 0.3, 0.5, 0.4]
+  for (let mask = 0; mask < 16; mask++) {
+    const calls = values.map((value, i) => mask & (1 << i) ? value : undefined)
+    assert.deepEqual(playedEnvelope(calls, true), getADSRValues(calls), `sample ${mask}`)
+    assert.deepEqual(playedEnvelope(calls, false), getADSRValues(calls, 'linear', [0.001, 0.05, 0.6, 0.01]), `synth ${mask}`)
+  }
+})
+
+test('a sample starts before it ends, in the source and while a fader moves', () => {
+  assert.throws(() => score(demo.replace('.s("triangle")', '.s("vox").begin(0.5).end(0.5)')), /smaller than \.end\(\)/)
+  const session = createSession(demo)
+  session.addSampleTrack('vox', undefined, 0)
+  const index = session.project.tracks.length - 1
+  session.setControl(index, 'end', 0.4)
+  session.setControl(index, 'begin', 0.9)
+  assert.equal(session.project.tracks[index].controls.begin!.value, 0.399)
+  const drag = session.beginControl(index, 'end', 1)
+  drag.move(0.1)
+  assert.equal(session.controlAt(index, 'end'), 0.4)
+  drag.finish()
+  session.setControl(index, 'end', 0)
+  assert.equal(session.project.tracks[index].controls.end!.value, 0.4)
+})
+
+test('Nova shapes an own sample with the modules it offers sampled instruments', () => {
+  for (const part of novaSections) {
+    assert.equal(shapes(part, 'vox'), shapes(part, 'piano'), part.name)
+  }
+  assert.ok(novaSections.some(part => shapes(part, 'vox')))
+  assert.ok(novaSections.some(part => !shapes(part, 'vox')))
 })

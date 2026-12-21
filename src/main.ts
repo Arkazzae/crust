@@ -64,6 +64,7 @@ async function openStudio() {
       projects?.save(true)
     },
     loaded() {
+      ownSounds()
       audio.refresh()
       sounds?.sync()
       inspector.render()

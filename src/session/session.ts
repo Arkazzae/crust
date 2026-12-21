@@ -7,7 +7,7 @@ import {
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { instrument, sampleTrackName, sampleTrackText, trackText } from '../project/instruments.ts'
 import { drumNote, speedFor } from '../project/samples.ts'
-import { isSound, maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
+import { isSound, maxBars, skipTrivia, synths, ticks, type Parameter, type Span, type Track } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -618,7 +618,15 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   function setControl(index: number, key: Parameter, value: number) {
-    setControls(index, { [key]: value }, key)
+    setControls(index, { [key]: bound(project.tracks[index], key, value) }, key)
+  }
+
+  // A sample's start stays before its end, since SuperDough cannot play one that ends first. Each moves the other's limit.
+  function bound(track: Track, key: Parameter, value: number) {
+    const step = 10 ** -control(key).digits
+    if (key === 'begin') return Math.min(value, (track.controls.end?.value ?? 1) - step)
+    if (key === 'end') return Math.max(value, (track.controls.begin?.value ?? 0) + step)
+    return value
   }
 
   function controlAt(index: number, key: Parameter) {
@@ -638,7 +646,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     return {
       initial,
       move(value: number) {
-        const next = quantize(item, value)
+        const next = quantize(item, bound(original, key, value))
         if (preview !== gesture || gesture.value === next) return
         validate(item, next)
         // Always start from the applied pattern. A long drag never grows the chain.

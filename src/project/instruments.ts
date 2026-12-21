@@ -13,6 +13,20 @@ export interface Instrument {
 }
 
 export const envelope: Parameter[] = ['attack', 'decay', 'sustain', 'release']
+
+/**
+ * The attack, decay, sustain and release SuperDough plays for a track's envelope calls, worked out as its
+ * getADSRValues does. With no calls a synth and a sample have different defaults. With some calls the rest follow
+ * from them: a decay without a sustain, for one, decays to silence.
+ */
+export function playedEnvelope(calls: readonly (number | undefined)[], sampled: boolean): [number, number, number, number] {
+  const [a, d, s, r] = calls
+  if (a === undefined && d === undefined && s === undefined && r === undefined) {
+    return sampled ? [0.001, 0.001, 1, 0.01] : [0.001, 0.05, 0.6, 0.01]
+  }
+  const sustain = s ?? ((a !== undefined && d === undefined) || (a === undefined && d === undefined) ? 1 : 0.001)
+  return [Math.max(a ?? 0, 0.001), Math.max(d ?? 0, 0.001), Math.min(sustain, 1), Math.max(r ?? 0, 0.01)]
+}
 export const level: Parameter[] = ['gain', 'pan']
 
 const voice = (attack: number, decay: number, sustain: number, release: number, gain: number) =>
