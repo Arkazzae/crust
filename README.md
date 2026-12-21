@@ -78,14 +78,16 @@ Studio edits steps only in tracks written like the demo: eight groups of sixteen
 
 ## Shape the sound
 
-Every track has four devices: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation and **Orbit** for vibrato. The **Inspector** and the **Browser** open from the footer. Both start closed.
+Every track starts with **Nova**, its synth, followed by seven effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Tide** for tremolo and **Press** for compression. The **Inspector** and the **Browser** open from the footer. Both start closed.
 
 1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with eight empty bars. Click a few keys to give bar 1 some notes.
-2. Under **Effects**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
+2. Under **Devices**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
 3. Open **Inspector**. Set **Sound** to **Square**, drag **Release** to the right and press **Transpose +** to raise the bar a semitone.
 4. Open **Mixer**. Volume and pan write `.gain()` and `.pan()` into the source. **M** and **S** change only what this tab plays.
 
 ![Inspector, Arranger and Browser with Aura's Wide hall preset on a new Mono Lead track](docs/assets/studio-sound.png)
+
+**Nova** chooses the oscillator: sine, triangle, sawtooth, square, a detuned supersaw, a pulse with a moving width, three noise colours or the kick drum. Its modules each have a power button: **Unison** for the supersaw, **Pulse** for the pulse, **FM**, a **Filter envelope**, a **Pitch envelope** and a **Filter LFO**. The filter modules move Prism’s cutoff, so they switch Prism on when the track has no cutoff. A Nova preset sets the oscillator and every module at once, for example `.s("supersaw").unison(7).detune(0.32).spread(0.85)`.
 
 Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
 
