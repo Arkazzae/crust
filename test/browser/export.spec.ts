@@ -85,6 +85,8 @@ test('a WAV export before the first Play holds the whole loop, and playback stil
 })
 
 test('exporting while playing stops playback, and FLAC, MP3 and Opus decode', async ({ page }) => {
+  // Three renders and encodes take 20 to 30 seconds beside the other specs.
+  test.slow()
   const check = await open(page)
   await page.keyboard.press('Space')
   await expect(page.locator('#play')).toHaveAccessibleName('Pause')
