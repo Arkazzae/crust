@@ -1,5 +1,5 @@
 import { format, control } from '../devices/controls.ts'
-import { devices, userPresets, type Device, type Preset } from '../devices/devices.ts'
+import { devices, presetOf, userPresets, type Device, type Preset } from '../devices/devices.ts'
 import { checkName, deletePreset, importPresets, presetFile, savePreset } from '../devices/presets.ts'
 import type { Parameter } from '../project/read.ts'
 import { readFile, save } from '../storage/files.ts'
@@ -8,6 +8,8 @@ import { button, create, get } from './dom.ts'
 export interface PresetActions {
   /** Saved presets changed, so menus and the Browser should show them. */
   changed(): void
+  /** False when this browser cannot store them, so they last until the tab closes. */
+  persistent: boolean
 }
 
 function describe(values: Preset) {
@@ -27,6 +29,10 @@ export function mountPresets(actions: PresetActions) {
   const status = get('presets-status')
   const file = get<HTMLInputElement>('preset-file')
   let pending: { device: Device, values: Preset } | undefined
+  if (!actions.persistent) {
+    get('preset-note').hidden = false
+    get('presets-hint').textContent = 'This browser cannot store presets here, so they last until you close this tab. Export them to keep a copy.'
+  }
 
   function showError(message = '') {
     error.textContent = message
@@ -47,7 +53,11 @@ export function mountPresets(actions: PresetActions) {
     event.preventDefault()
     if (!pending) return
     try {
-      savePreset(pending.device, checkName(pending.device, name.value), pending.values)
+      const chosen = checkName(pending.device, name.value)
+      // A menu shows the first preset that matches, so a copy under a new name would never appear.
+      const same = presetOf(pending.device, pending.values, pending.values.sound)
+      if (same && same !== chosen) throw new RangeError(`These values are already the preset ${same}.`)
+      savePreset(pending.device, chosen, pending.values)
       saveDialog.close()
       actions.changed()
     } catch (problem) {

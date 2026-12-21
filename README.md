@@ -89,7 +89,7 @@ Every track starts with **Nova**, its synth, followed by seven effects: **Aura**
 
 **Nova** chooses the oscillator: sine, triangle, sawtooth, square, a detuned supersaw, a pulse with a moving width, three noise colours or the kick drum. Its modules each have a power button: **Unison** for the supersaw, **Pulse** for the pulse, **FM**, a **Filter envelope**, a **Pitch envelope** and a **Filter LFO**. The filter modules move Prism’s cutoff, so they switch Prism on when the track has no cutoff. A Nova preset sets the oscillator and every module at once, for example `.s("supersaw").unison(7).detune(0.32).spread(0.85)`. **Hyper Saw**, **FM Bell**, **Pulse Bass** and **Noise Hat** under **Instruments** start with their Nova modules on.
 
-The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. **Manage presets…** in the gear menu deletes them or exports and imports them as a JSON file.
+The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. A switched-off device saves the values its power button would restore. **Manage presets…** in the gear menu deletes them or exports and imports them as a JSON file.
 
 Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
 
