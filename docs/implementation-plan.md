@@ -115,10 +115,46 @@ Each milestone ends with something a contributor can try. The first three delive
 - Exercise the [desktop](mockup/images/studio.png) and [mobile](mockup/images/mobile.png) layouts with keyboard, pointer and touch. Check uninterrupted playback while switching views, hiding the tab and resizing.
 - Build the static site in CI. Check the deployed asset paths, Monaco worker and source download. Include the corresponding source and notices with the integrated build as in [Crust 03](mockup/#credits).
 
+### 7. Export audio and MIDI
+
+[Export a loop](../README.md#export-audio-and-midi), [inspect the offline render](../src/audio/render.ts) or [read the export tests](../test/browser/export.spec.ts).
+
+- Render the applied source offline through SuperDough, one beat at a time, so voices end and the polyphony limit behaves as in playback. Leave monitor mute, solo and level out of the file.
+- Write WAV (16-bit, 24-bit, 32-bit float), FLAC, MP3, Ogg Opus where the browser can encode it, and MIDI. Offer the mix, one track or zipped stems, a number of loops, a tail and peak normalization.
+- **Check** that every format decodes with the expected length, that stems add up to the mix and that playback, the meters and the volume work after an export, a cancelled export and an export during playback.
+
+## Next stages
+
+Each stage follows the same rule as the first six: Studio writes ordinary Strudel, and the pastry test still passes. The order follows what each stage needs from the one before.
+
+### 8. A synth device for every built-in source
+
+Add a device that chooses the oscillator and sets unison, detune, pulse width, FM, the filter envelope and LFO and the pitch envelope. It needs choice controls next to dials and a larger panel, and it owns `.s()`. Phaser, chorus, tremolo and a per-track compressor follow as small devices. There is no modulation matrix: only what SuperDough offers as controls.
+
+### 9. Presets
+
+Keep instrument and device presets in one table, keyed by control name so a preset survives a device gaining a control. Save your own presets in this browser, export and import them, and find them in the Browser.
+
+### 10. A richer note model
+
+Add note lengths, chords, velocity, more than eight bars and a finer grid. This touches the reader, the step grid, the piano roll, identities and undo, so it comes before any MIDI import.
+
+### 11. MIDI import
+
+Turn the tracks of a MIDI file into Crust tracks with their tempo, and show what will be simplified before anything is written.
+
+### 12. Mix
+
+Use what Strudel already offers: sidechain ducking between orbits and shared orbit reverb and delay as sends. SuperDough has no EQ bands and no master chain, so a master EQ and limiter can only exist locally in Crust. The audio export includes them by default, clearly labelled, with an option to render exactly what the Strudel file plays.
+
+### 13. Network sounds
+
+Samples, drum kits, soundfonts and wavetables load files over the network. Decide on bundling, third-party requests and sample licenses first, and give the pastry test the same sound maps.
+
 ## Checks and scope
 
 Use unit tests for input validation, text edits, history and event comparisons. Port the [three existing tests](mockup/mockup.test.mjs) first. Use Playwright for the cross-view, storage and input checks above. Keep the existing [contribution checks](../CONTRIBUTING.md) in CI.
 
 The published [Crust 03 HTML](https://github.com/Arkazzae/crust/releases/tag/mockup-03) contains 3,930,765 bytes of Monaco JavaScript and encoded worker data in a 5,820,409-byte file. For the web build, check the network requests before and after the first **Code** visit. The offline HTML can remain a separate download.
 
-The first release focuses on browser editing and portable Strudel files. Cloud sync, collaboration, external MIDI hardware and audio rendering can be considered separately. The MIDI-style display in the arrangement is a view of Strudel events.
+The first release focuses on browser editing and portable Strudel files. Cloud sync, collaboration and external MIDI hardware can be considered separately. The MIDI-style display in the arrangement is a view of Strudel events.

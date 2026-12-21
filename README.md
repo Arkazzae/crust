@@ -116,6 +116,17 @@ Open the gear menu next to the project name.
 
 **Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 
+## Export audio and MIDI
+
+Open the gear menu and choose **Export audio or MIDI…**.
+
+1. Pick a **Format**: WAV, FLAC, MP3, Ogg Opus or MIDI. Opus appears when the browser can encode it.
+2. Choose the **Tracks**: the full mix, the selected track, or stems, one file per track in a .zip.
+3. Set the number of **Loops** of the eight bars and a **Tail** for releases, echoes and reverb. **Normalize** raises or lowers the loudest peak to −1 dBFS.
+4. Press **Export**. Playback stops while Crust renders, and **Cancel** stops the render.
+
+The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the master level stay out. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
+
 ## Crust 03 · Interactive mockup
 
 [Download the offline HTML](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03.html) · [Explore the mockup source](docs/mockup/) · [Mobile preview](docs/mockup/images/mobile.png)
