@@ -1,6 +1,6 @@
 # Design notes
 
-Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 5 adds step editing, clip moves and a piano roll to the session that Studio and Monaco share with the local project library. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 6 completes the Studio with four devices, a mixer, the Inspector, the Browser and track edits, all on the session that Studio and Monaco share with the local project library. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
 
 ## Pure Strudel
 
@@ -38,7 +38,7 @@ Studio selects a track and device. [Code](src/code/view.ts) loads [Monaco](src/c
 
 The [reader](src/project/read.ts) accepts up to 32,000 characters, one to eight local synth tracks and an optional tempo from 45 to 200 BPM. Acorn provides source offsets. The reader checks the call structure, controls, note tokens, grouping depth and repeat bounds before Strudel builds any patterns. The playhead and the eight-cycle arrangement use the same event positions.
 
-The [session](src/session/session.ts) previews Cutoff on a temporary version of the selected Strudel pattern. Each movement starts from the same applied pattern. Release replaces only the numeric argument at its parsed offsets, then validates the new text. Re-reading the ranges keeps later edits accurate when the number of digits changes. Only the affected pattern needs rebuilding. The existing note data and transport position stay valid.
+The [session](src/session/session.ts) previews a dial or fader on a temporary version of the selected Strudel pattern. Each movement starts from the same applied pattern. Release replaces only the numeric argument at its parsed offsets, then validates the new text. Re-reading the ranges keeps later edits accurate when the number of digits changes. Only the affected pattern needs rebuilding. The existing note data and transport position stay valid.
 
 Each committed drag records one source change and its track. Undo and redo select that track again. A gesture that ends at its original value leaves history intact. Escape, lost pointer capture and a cancelled touch all drop the preview. Export uses the last applied text, even during a drag.
 
@@ -57,6 +57,20 @@ A move swaps two bars and their clip IDs, so the selection stays with the music.
 Any other note pattern is a rule. Studio draws its events in the arrangement and the piano roll, keeps its steps read-only and opens **Edit in Code** at its source range. The piano roll is a view of a time range. It cannot describe every rule that produced those events, so Crust never flattens a rule into steps. A change to a single occurrence must remain expressible in Strudel.
 
 **Try it.** Change only the fourth bar of Glass Keys, then undo. Compare the original source with the result, including comments. [Unit tests](test/bars.test.ts) cover the grid, moves and rules. [Browser tests](test/browser/arrange.spec.ts) cover pointer, keyboard and touch input.
+
+## Devices, mixer and tracks
+
+A [device](src/devices/devices.ts) is a name for a few literal Strudel calls on one track. Aura owns `.delay()`, `.delaytime()` and `.room()`. Prism, Rust and Orbit own their filter, saturation and vibrato calls. The [control table](src/devices/controls.ts) gives each call its range, step and scale, and checks them against the reader's limits when the module loads.
+
+Every control edit goes through one session function. It replaces an argument, appends a missing call at the end of the track or removes calls. A removed call takes its line only when nothing else is on it, so later calls never join a comment above. Before committing, the session reads the result again. The edited track must hold exactly the expected calls and values, and every other track must keep its text. Otherwise Studio refuses the edit and points to Code. A preset is one revision. Switching a device off removes its calls and keeps their values in memory by track ID, so switching it on restores the sound until the page reloads.
+
+The track faders and the mixer write `.gain()` and `.pan()`. Mute, solo, the master level and loop change only what this tab plays. Mute and solo follow track IDs, so they stay with a track when another one moves or leaves.
+
+The Inspector edits the selected track. Its sound menu replaces only the name between the quotes of `.s()`. Its bar tools write the focused bar through the same step edits as the keys. Adding a track appends it to `stack()` with eight empty bars, a unique name and the lowest free orbit. A track without `.orbit()` counts as orbit 1, as in SuperDough. A single track is wrapped in `stack()` first. Removing a track takes its name comment and the comma that separates it from its neighbour. Both structural edits carry explicit IDs, keep every other track byte for byte and record one revision.
+
+The Inspector and the Browser sit beside the Studio from 1180 px and side by side from 1440 px. Narrower screens open one at a time as a drawer between the header and the footer, so the transport stays in reach.
+
+**Try it.** Add a track, give it a preset and a new sound, then export and open the file in the Strudel REPL. Remove the first track and undo. [Unit tests](test/tracks.test.ts) cover the text of each structural edit. [Browser tests](test/browser/devices.spec.ts) cover dials, presets and power.
 
 ## Playback
 
