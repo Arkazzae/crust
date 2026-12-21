@@ -253,10 +253,14 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   // Every control edit replaces, adds or removes literal calls in one track.
-  function controlText(index: number, changes: Controls, tidy: boolean) {
+  function controlText(index: number, changes: Controls, tidy: boolean, sound?: string) {
     const source = project.source
     const voice = track(index)
     const patches: Patch[] = []
+    // The sound keeps its quote style. Only the name between the quotes changes.
+    if (sound !== undefined && sound !== voice.synth) {
+      patches.push({ start: voice.sound.start + 1, end: voice.sound.end - 1, text: sound })
+    }
     const removed: Span[] = []
     let added = ''
     for (const [key, value] of Object.entries(changes) as [Parameter, number | null][]) {
@@ -290,10 +294,11 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   // The edited track must end up with exactly the expected calls and values, and nothing else may move.
-  function expected(next: Score, index: number, changes: Controls) {
+  function expected(next: Score, index: number, changes: Controls, sound?: string) {
     const before = project.tracks[index].controls
     const after = next.tracks[index]?.controls
     if (!after || next.tracks.length !== project.tracks.length) return false
+    if (next.tracks[index].synth !== (sound ?? project.tracks[index].synth)) return false
     const want = new Map(Object.entries(before).map(([key, arg]) => [key, arg.value]))
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) want.delete(key)
@@ -305,16 +310,20 @@ export function createSession(source: string, changed: (change: Change) => void 
         === project.source.slice(project.tracks[i].start, project.tracks[i].end))
   }
 
-  function setControls(index: number, changes: Controls, focus?: Parameter) {
+  /** Replace, add or remove calls in one track as one revision. A sound changes `.s()` in the same revision. */
+  function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string) {
     requireClean()
+    if (sound !== undefined && !(synths as readonly string[]).includes(sound)) {
+      throw new RangeError(`Choose one of ${synths.join(', ')}.`)
+    }
     const ids = project.tracks.map(identity)
     let next: Score | undefined
     for (const tidy of [true, false]) {
-      const text = controlText(index, changes, tidy)
+      const text = controlText(index, changes, tidy, sound)
       if (text === undefined) return cancel()
       try {
         const candidate = score(text, project, ids)
-        if (expected(candidate, index, changes)) {
+        if (expected(candidate, index, changes, sound)) {
           next = candidate
           break
         }
@@ -327,16 +336,8 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
   }
 
-  // The sound keeps its quote style. Only the name between the quotes changes.
   function setSound(index: number, synth: string) {
-    requireClean()
-    if (!(synths as readonly string[]).includes(synth)) throw new RangeError(`Choose one of ${synths.join(', ')}.`)
-    const voice = track(index)
-    if (voice.synth === synth) return cancel()
-    const { start, end } = voice.sound
-    const next = score(applyPatches(project.source, [{ start: start + 1, end: end - 1, text: synth }]), project,
-      project.tracks.map(identity))
-    commit(next, index, 'control')
+    setControls(index, {}, undefined, synth)
   }
 
   // A structural edit keeps every other track byte for byte, in order, with its ID and name.

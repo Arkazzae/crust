@@ -1,7 +1,23 @@
-import type { Parameter } from '../project/read.ts'
+import { synths, type Parameter } from '../project/read.ts'
 import { control, type Control } from './controls.ts'
 
-export type DeviceId = 'aura' | 'prism' | 'rust' | 'orbit'
+export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press'
+export type Sound = (typeof synths)[number]
+
+/** Values by control name. A Nova preset also names the sound. */
+export type Preset = Partial<Record<Parameter, number>> & { sound?: Sound }
+
+export interface Section {
+  id: string
+  name: string
+  controls: Control[]
+  /** The sounds this module shapes. It stays visible while its calls are present. */
+  sounds: readonly Sound[]
+  /** Calls the module needs from another device, such as Prism's cutoff for a filter envelope. */
+  needs?: Parameter[]
+  /** Values for switching the module on. */
+  start: number[]
+}
 
 export interface Device {
   id: DeviceId
@@ -13,22 +29,65 @@ export interface Device {
   controls: Control[]
   /** Calls that switch the device on. Shared calls such as release stay when it is off. */
   owns: Parameter[]
-  /** Values in control order. The first preset is the starting sound. */
-  presets: Record<string, number[]>
+  /** The first preset is the starting sound. */
+  presets: Record<string, Preset>
+  /** Nova only: modules that switch on and off on their own. The device itself is always on and owns .s(). */
+  sections?: Section[]
 }
 
 function device(id: DeviceId, name: string, kind: string, color: string, mark: string,
   keys: Parameter[], owns: Parameter[], presets: Record<string, number[]>,
   labels: Partial<Record<Parameter, string>> = {}): Device {
   const controls = keys.map(key => ({ ...control(key), label: labels[key] ?? control(key).label }))
-  for (const values of Object.values(presets)) {
+  const named = Object.fromEntries(Object.entries(presets).map(([preset, values]) => {
     if (values.length !== controls.length) throw new Error(`Check the ${name} presets.`)
-  }
-  return { id, name, kind, color, mark, controls, owns, presets }
+    return [preset, Object.fromEntries(keys.map((key, i) => [key, values[i]]))]
+  }))
+  return { id, name, kind, color, mark, controls, owns, presets: named }
 }
 
-// Every device writes ordinary Strudel controls. Presets come from Crust 03.
+export const soundNames: Record<Sound, string> = {
+  triangle: 'Triangle', sine: 'Sine', sawtooth: 'Sawtooth', square: 'Square', supersaw: 'Supersaw', pulse: 'Pulse',
+  white: 'White noise', pink: 'Pink noise', brown: 'Brown noise', sbd: 'Kick drum',
+}
+
+const pitched: Sound[] = ['sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse']
+
+function section(id: string, name: string, keys: Parameter[], start: number[], sounds: readonly Sound[],
+  needs?: Parameter[]): Section {
+  return { id, name, controls: keys.map(control), start, sounds, needs }
+}
+
+export const novaSections: Section[] = [
+  section('unison', 'Unison', ['unison', 'detune', 'spread'], [5, 0.18, 0.6], ['supersaw']),
+  section('pulse', 'Pulse', ['pw', 'pwrate', 'pwsweep'], [0.5, 0.5, 0.3], ['pulse']),
+  section('fm', 'FM', ['fm', 'fmh', 'fmdecay'], [2, 2, 0.4], pitched),
+  section('filter', 'Filter envelope', ['lpenv', 'lpattack', 'lpdecay'], [3, 0.01, 0.3], synths, ['lpf']),
+  section('pitch', 'Pitch envelope', ['penv', 'pattack', 'pdecay'], [12, 0.001, 0.08], [...pitched, 'sbd']),
+  section('lfo', 'Filter LFO', ['lprate', 'lpdepth'], [2, 0.5], synths, ['lpf']),
+]
+
+const nova: Device = {
+  id: 'nova', name: 'Nova', kind: 'Synth', color: '#ffcf5a',
+  mark: '<circle cx="17" cy="12" r="4"/><path d="M17 1v6M17 17v6M5 12h6M23 12h6M9 4l4 4M25 20l-4-4M9 20l4-4M25 4l-4 4"/>',
+  controls: novaSections.flatMap(item => item.controls),
+  owns: [],
+  sections: novaSections,
+  // Every Nova preset sets the sound and its modules. Modules a preset leaves out switch off.
+  presets: {
+    'Init': { sound: 'sawtooth' },
+    'Hyper saw': { sound: 'supersaw', unison: 7, detune: 0.32, spread: 0.85, lpenv: 2.5, lpattack: 0.01, lpdecay: 0.45 },
+    'Glass FM': { sound: 'sine', fm: 3.5, fmh: 3.5, fmdecay: 0.6 },
+    'Velvet pulse': { sound: 'pulse', pw: 0.32, pwrate: 0.35, pwsweep: 0.22, lprate: 0.4, lpdepth: 0.25 },
+    'Laser': { sound: 'square', penv: 24, pattack: 0.001, pdecay: 0.09 },
+    'Wobble': { sound: 'sawtooth', lpenv: 1.5, lpattack: 0.002, lpdecay: 0.2, lprate: 3, lpdepth: 0.7 },
+    'Breath': { sound: 'pink', lpenv: 3, lpattack: 0.18, lpdecay: 0.5 },
+  },
+}
+
+// Every device writes ordinary Strudel controls. Aura, Prism, Rust and Orbit presets come from Crust 03.
 export const devices: Device[] = [
+  nova,
   device('aura', 'Aura', 'Stereo space', '#ff9258',
     [10, 17, 24].map(x => `<ellipse cx="${x}" cy="12" rx="8" ry="11" transform="rotate(25 ${x} 12)"/>`).join(''),
     ['delay', 'delaytime', 'room'], ['delay', 'delaytime', 'room'], {
@@ -60,18 +119,54 @@ export const devices: Device[] = [
       'Glass bell': [5, 0.2, 0.87],
       'Slow tide': [0.55, 0.7, 0.5],
     }, { release: 'Tail' }),
+  device('halo', 'Halo', 'Phaser', '#ff8fc8',
+    '<path d="M2 12c4-9 8-9 10 0s6 9 10 0 8-9 10 0"/><path d="M2 12c4 6 8 6 10 0s6-6 10 0 8 6 10 0"/>',
+    ['phaser', 'phaserdepth', 'phasercenter'], ['phaser', 'phaserdepth', 'phasercenter'], {
+      'Slow swirl': [0.25, 0.6, 1000],
+      'Jet': [0.12, 0.9, 2400],
+      'Shimmer': [3.5, 0.4, 3200],
+    }),
+  device('tide', 'Tide', 'Tremolo', '#64d6ff',
+    '<path d="M1 12h4l3-8 4 16 4-16 4 16 4-16 3 8h6"/>',
+    ['tremolo', 'tremolodepth'], ['tremolo', 'tremolodepth'], {
+      'Gentle swell': [2, 0.35],
+      'Helicopter': [9, 0.95],
+      'Slow pulse': [0.5, 0.7],
+    }),
+  device('press', 'Press', 'Compressor', '#c7d86b',
+    '<path d="M3 21L14 10c3-3 9-4 17-4"/><path d="M3 4v17h28"/>',
+    ['compressor', 'compressorRatio', 'compressorRelease'], ['compressor', 'compressorRatio', 'compressorRelease'], {
+      'Glue': [-12, 3, 0.2],
+      'Punch': [-20, 6, 0.08],
+      'Squash': [-32, 12, 0.05],
+    }),
 ]
 
 /** The device a control switches on. Shared controls such as release belong to no device. */
 export function deviceOf(key: Parameter) {
-  return devices.find(item => item.owns.includes(key))
+  return devices.find(item => item.owns.includes(key) || item.sections?.some(part => part.controls.some(c => c.key === key)))
 }
 
+/** Nova is the sound itself, so it is always on. */
 export function isOn(item: Device, controls: Partial<Record<Parameter, unknown>>) {
-  return item.owns.some(key => controls[key] !== undefined)
+  return item.id === 'nova' || item.owns.some(key => controls[key] !== undefined)
 }
 
-/** The preset matching these values, if any. */
-export function presetOf(item: Device, values: number[]) {
-  return Object.keys(item.presets).find(name => item.presets[name].every((value, i) => value === values[i]))
+export function sectionOn(part: Section, controls: Partial<Record<Parameter, unknown>>) {
+  return part.controls.some(c => controls[c.key] !== undefined)
+}
+
+/** The preset matching a track's values, if any. A Nova preset must also match the sound and its switched-off modules. */
+export function presetOf(item: Device, values: Partial<Record<Parameter, number>>, sound?: string) {
+  return Object.keys(item.presets).find(name => {
+    const preset = item.presets[name]
+    if (preset.sound !== undefined && preset.sound !== sound) return false
+    return item.controls.every(c => preset[c.key] === values[c.key])
+  })
+}
+
+/** The changes that apply a preset. Nova controls a preset leaves out are removed. */
+export function presetChanges(item: Device, name: string): Partial<Record<Parameter, number | null>> {
+  const preset = item.presets[name]
+  return Object.fromEntries(item.controls.map(c => [c.key, preset[c.key] ?? null]))
 }

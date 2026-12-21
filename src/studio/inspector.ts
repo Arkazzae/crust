@@ -1,3 +1,4 @@
+import { soundNames } from '../devices/devices.ts'
 import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
 import { steps, synths, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
@@ -10,9 +11,6 @@ export interface InspectorActions {
   report(error: unknown): void
 }
 
-const sounds: Record<(typeof synths)[number], string> = {
-  triangle: 'Triangle', sine: 'Sine', sawtooth: 'Sawtooth', square: 'Square', sbd: 'Kick drum',
-}
 // What superdough's synths use when a track has no envelope calls.
 const envelope: [Parameter, string, number][] = [
   ['attack', 'Attack', 0.001], ['decay', 'Decay', 0.05], ['sustain', 'Sustain', 0.6], ['release', 'Release', 0.01],
@@ -29,7 +27,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   let faders: ReturnType<typeof bindFader>[] = []
 
   sound.replaceChildren(...synths.map(name => {
-    const option = create('option', '', sounds[name])
+    const option = create('option', '', soundNames[name])
     option.value = name
     return option
   }))

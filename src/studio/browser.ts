@@ -82,7 +82,7 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
 
     const { device, preset } = actions.rack
     const effects = devices.flatMap(item => {
-      if (!match(item.name, item.kind, 'effect')) return []
+      if (!match(item.name, item.kind, 'device', 'effect')) return []
       const button = create('button')
       button.innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${item.mark}</svg>`
       button.style.setProperty('--accent', item.color)
@@ -115,7 +115,7 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
     const found = [
       ...group('Tracks', tracks),
       ...group('Instruments', sounds, full && sounds.length ? trackLimit : undefined),
-      ...group('Effects', effects),
+      ...group('Devices', effects),
       ...group(`${device.name} presets`, presets),
     ]
     list.replaceChildren(...found)

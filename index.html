@@ -171,7 +171,16 @@
         <canvas aria-hidden="true"></canvas>
         <button id="device-code" title="Show in Code"><i data-icon="code"></i><code id="expression"></code><i data-icon="out"></i></button>
       </div>
-      <dl id="readings"></dl>
+      <dl id="readings" class="dials"></dl>
+      <div id="synth" hidden>
+        <div class="synth-bar">
+          <h3 id="nova-title"></h3>
+          <label class="oscillator"><span>Oscillator</span><span class="preset"><select id="oscillator"></select><i data-icon="down"></i></span></label>
+          <label class="preset"><select id="nova-preset" aria-label="Nova preset"></select><i data-icon="down"></i></label>
+          <button id="nova-code" title="Show in Code"><i data-icon="code"></i><code id="nova-expression"></code></button>
+        </div>
+        <div id="modules"></div>
+      </div>
     </section>
 
     <section id="roll" aria-label="Piano roll" hidden>

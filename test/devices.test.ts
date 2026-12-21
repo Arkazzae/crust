@@ -3,23 +3,23 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { score } from '../src/audio/score.ts'
 import { control, format, fromFraction } from '../src/devices/controls.ts'
-import { devices, presetOf } from '../src/devices/devices.ts'
+import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
 import { identity } from '../src/project/identity.ts'
 import { createSession } from '../src/session/session.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
 const keys = 2
 const pad = 3
-const aura = '\n    .delay(0.29).delaytime(0.37).room(0.49)'
+const auraLine = '\n    .delay(0.29).delaytime(0.37).room(0.49)'
 const ids = (session: ReturnType<typeof createSession>) => session.project.tracks.map(t => [t.id, ...t.clips].join())
 
 test('a preset is one revision and undo restores the exact text', () => {
   const session = createSession(source)
   const before = ids(session)
-  const hall = devices[0].presets['Wide hall']
-  session.setControls(keys, { delay: hall[0], delaytime: hall[1], room: hall[2] }, 'delay')
-  assert.equal(session.project.source, source.replace(aura, '\n    .delay(0.13).delaytime(0.56).room(0.73)'))
-  assert.equal(presetOf(devices[0], [0.13, 0.56, 0.73]), 'Wide hall')
+  const aura = devices.find(item => item.id === 'aura')!
+  session.setControls(keys, presetChanges(aura, 'Wide hall'), 'delay')
+  assert.equal(session.project.source, source.replace(auraLine, '\n    .delay(0.13).delaytime(0.56).room(0.73)'))
+  assert.equal(presetOf(aura, { delay: 0.13, delaytime: 0.56, room: 0.73 }), 'Wide hall')
   assert.deepEqual(ids(session), before)
   const restored = session.undo()
   assert.deepEqual(restored, { index: keys, bar: 0, kind: 'control', control: 'delay' })
@@ -31,7 +31,7 @@ test('switching a device off removes its line and switching it on writes it back
   const session = createSession(source)
   const before = ids(session)
   session.setControls(keys, { delay: null, delaytime: null, room: null })
-  const off = source.replace(aura, '')
+  const off = source.replace(auraLine, '')
   assert.equal(session.project.source, off)
   assert.equal(session.project.tracks[keys].controls.delay, undefined)
   assert.deepEqual(ids(session), before)
@@ -40,7 +40,7 @@ test('switching a device off removes its line and switching it on writes it back
   assert.equal(session.project.source, off.replace('\n    .lpf(1280).lpq(0.6).hpf(80),', ','))
   session.setControls(keys, { delay: 0.29, delaytime: 0.37, room: 0.49 })
   assert.equal(session.project.source, off.replace('\n    .lpf(1280).lpq(0.6).hpf(80),', ',')
-    .replace('.postgain(0.83),', '.postgain(0.83)' + aura + ','))
+    .replace('.postgain(0.83),', '.postgain(0.83)' + auraLine + ','))
   for (let i = 0; i < 3; i++) session.undo()
   assert.equal(session.project.source, source)
   assert.deepEqual(ids(session), before)
