@@ -128,6 +128,8 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
 
   const engine: Engine = {
     async prepare() {
+      // Until the first note of this playback is scheduled, no time belongs to its cycles.
+      anchor = undefined
       await unlock()
       await before()
     },
