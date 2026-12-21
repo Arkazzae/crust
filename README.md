@@ -156,6 +156,24 @@ A drum plays its recording as is on `c2`, where a new step on a drum track start
 | [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Marimba, vibraphone, glockenspiel, kalimba, harp, tenor sax, pipe organ, harmonica, tubular bells, alto recorder and ten drums | CC0 1.0 |
 | [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | Grand piano | CC BY 3.0 |
 
+## Your own samples
+
+Drop a WAV, FLAC, MP3 or Ogg file on the page, or choose **Add sample…** in the gear menu, to add it as a new track. Dropped on a track, or chosen with **Play a sample on this track…** in the Inspector, it becomes that track's sound and the notes stay. Before anything changes, Crust shows the file's length and asks for a name and how it plays:
+
+- **As recorded, on c2** plays the file at its own pitch on `c2`, like a drum.
+- **In tune, from a base note** treats the file as that note, so other notes play it higher or lower. The base note becomes `.speed()`, which plays the same in the Strudel REPL.
+
+A new track starts with one note at the start of the bar shown on the keys.
+
+The name goes into `.s("vox")`. It uses lowercase letters, digits and `_`, and cannot be a sound Crust or the REPL already has, such as `bd` or `piano`. For a track with its own sample, the Inspector edits the name on every track that uses it, the base note, **Start** and **End** as `.begin()` and `.end()`, and how long it plays. **From Start to End** plays the whole slice on every note, which suits drums and recorded phrases. **While the note lasts** adds a release, so the note's length decides where the sound stops and **End** no longer applies. Each change is one undo step, and undo keeps the sound playing even after a rename.
+
+The files stay in this browser with the project and are never uploaded. A file can be up to 30 MB and 90 seconds long, and a project keeps up to 32 samples and 5 minutes of sound. **Export .strudel** saves only the text. **Export with samples (.zip)** saves the project with a `samples` folder, one subfolder per name. The Strudel REPL names a sound after the folder it imports it from, so after unzipping you can pick that `samples` folder in the REPL's sounds tab. Opening a project in another browser leaves its sample tracks silent, with a note, until you load each file with **Load its file…** in the Inspector.
+
+| Action | Pointer | Keyboard |
+| --- | --- | --- |
+| Add a sample as a track | Drop an audio file on the page | Gear menu → **Add sample…** |
+| Play a sample on a track | Drop an audio file on its row or clips | Inspector → **Play a sample on this track…** |
+
 ## Save and reopen projects
 
 Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device, view and master. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
@@ -169,10 +187,11 @@ Open the gear menu next to the project name.
 - **Rename project** updates the first title comment in the file. Apply or revert any draft first.
 - **Import .strudel** opens a UTF-8 text file as a separate project. Try a [Crust 03](docs/mockup/) export. If Studio cannot read the pattern, you can inspect the issue and keep the original file. **Open as draft** is available for text within the editor limit when you have no pending draft.
 - **Import MIDI** turns a Standard MIDI File into a new project with its tempo. Each channel of each track becomes a track on the step grid, up to eight. Before it opens, Crust lists the tracks with their instruments and grids, how many notes play exactly as written, and what changed to fit: notes moved to the nearest step or cut at a bar line, chords of more than four notes, tempo changes, other meters, pitch bends and controllers. A program change picks the instrument, or the track name does when there is none, so a MIDI file exported from Crust comes back with the same sounds. Drums play on the Pulse Drum synth for now.
+- **Add sample…** adds an audio file as a track. [Your own samples](#your-own-samples) covers what it writes.
 - **Add MIDI as tracks** adds a MIDI file's parts to the open project as new tracks, up to eight in all. The project keeps its tempo and length, and notes after its last bar are left out. The summary says what changed before anything is written, and one undo removes every added track.
 - **Restore demo** opens a fresh Glass Prelude and keeps earlier versions in the list.
 
-You can also drop a file on the page. A `.strudel` or MIDI file dropped anywhere opens as a new project. A MIDI file dropped on the Arranger or the Browser joins the open project, as **Add MIDI as tracks** does. Dropped on a track, it replaces that track's notes and keeps its sound, devices and volume. Crust asks first, shows which part of the file it took and lets you pick another, and undo brings the old notes back. **Replace notes from MIDI…** in the Inspector does the same for the selected track. A hint names what the drop will do before you let go. Apply or revert a Code draft before a file changes the open project.
+You can also drop a file on the page. A `.strudel` or MIDI file dropped anywhere opens as a new project, and an audio file becomes a track. A MIDI file dropped on the Arranger or the Browser joins the open project, as **Add MIDI as tracks** does. Dropped on a track, it replaces that track's notes and keeps its sound, devices and volume. Crust asks first, shows which part of the file it took and lets you pick another, and undo brings the old notes back. **Replace notes from MIDI…** in the Inspector does the same for the selected track. A hint names what the drop will do before you let go. Apply or revert a Code draft before a file changes the open project.
 
 **Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 
