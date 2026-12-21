@@ -170,6 +170,14 @@ Open the gear menu next to the project name.
 
 **Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 
+## Install and work offline
+
+After the first visit, the [published Studio](https://arkazzae.github.io/crust/) opens and plays without a connection, Code included. The browser keeps a copy of about 5 MB in the background. Sampled instruments still load from the network.
+
+To open Crust in its own window, choose **Install Crust…** in the gear menu in Chrome or Edge. In Safari, use **Share → Add to Home Screen** on iPhone and iPad, or **File → Add to Dock** on a Mac. Chrome and Edge share projects between the app and the site. Safari gives the app its own storage, so export a project from the site and import it in the app.
+
+When a new version is published, a bar under the header says **A new version of Crust is ready**. **Reload** switches to it. **Later** keeps the current version until every Crust tab and window is closed.
+
 ## Export audio and MIDI
 
 Open the gear menu and choose **Export audio or MIDI…**.
