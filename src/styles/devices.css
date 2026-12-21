@@ -190,3 +190,13 @@
   #nova-code { display: none }
   #modules { grid-auto-columns: minmax(196px, 64%) }
 }
+.presets { display: flex; align-items: center; gap: 6px; margin-right: 14px; min-width: 0 }
+.presets .preset { margin: 0 }
+.synth-bar .presets { margin: 0 0 0 auto }
+.save-preset {
+  flex: none; width: 27px; height: 27px; display: grid; place-items: center; border-radius: 6px;
+  color: #cfcdc9; background: #1d1e21; border: 1px solid #ffffff1f;
+}
+.save-preset:hover { filter: brightness(1.25) }
+.save-preset i, .save-preset svg { width: 14px; height: 14px }
+.preset optgroup { color: var(--soft) }

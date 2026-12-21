@@ -1,0 +1,108 @@
+import { synths, type Parameter } from '../project/read.ts'
+import { validate } from './controls.ts'
+import { devices, setUserPresets, userPresets, type Device, type Preset, type UserPreset } from './devices.ts'
+
+export const presetLimit = 200
+const nameLimit = 40
+const format = 'crust-presets'
+
+let persist: (list: UserPreset[]) => void = () => {}
+
+/** Called with the whole list after every change. */
+export function persistPresets(write: (list: UserPreset[]) => void) {
+  persist = write
+}
+
+export function checkName(item: Device, text: string) {
+  const name = text.trim().replace(/\s+/g, ' ')
+  if (!name || name.length > nameLimit || /[\x00-\x1f]/.test(name)) throw new RangeError(`Use 1 to ${nameLimit} characters for the name.`)
+  if (name === 'Custom' || Object.hasOwn(item.presets, name)) throw new RangeError(`${item.name} already has a preset called ${name}.`)
+  return name
+}
+
+// A preset is data from storage or a file. Check every value before it reaches a track.
+function checkPreset(entry: unknown): UserPreset {
+  if (!entry || typeof entry !== 'object') throw new RangeError('Each preset needs a device, a name and values.')
+  const { device, name, values } = entry as Record<string, unknown>
+  const item = devices.find(candidate => candidate.id === device)
+  if (!item) throw new RangeError(`Crust has no device called ${String(device)}.`)
+  if (typeof name !== 'string') throw new RangeError('Each preset needs a name.')
+  const checked = checkName(item, name)
+  if (!values || typeof values !== 'object' || Array.isArray(values)) throw new RangeError(`Check the values of ${checked}.`)
+  const preset: Preset = {}
+  for (const [key, value] of Object.entries(values)) {
+    if (key === 'sound') {
+      if (item.id !== 'nova' || !(synths as readonly unknown[]).includes(value)) throw new RangeError(`Check the sound of ${checked}.`)
+      preset.sound = value as Preset['sound']
+      continue
+    }
+    const control = item.controls.find(c => c.key === key)
+    if (!control || typeof value !== 'number') throw new RangeError(`${item.name} has no control ${key}.`)
+    validate(control, value)
+    preset[key as Parameter] = value
+  }
+  if (item.id === 'nova' ? !preset.sound : item.controls.some(c => preset[c.key] === undefined)) {
+    throw new RangeError(`${checked} needs ${item.id === 'nova' ? 'a sound' : 'a value for every control'}.`)
+  }
+  return { device: item.id, name: checked, values: preset }
+}
+
+/** Read presets from storage or an exported file. Later entries replace earlier ones with the same name. */
+export function readPresets(data: unknown): UserPreset[] {
+  const list = Array.isArray(data) ? data
+    : data && typeof data === 'object' && (data as Record<string, unknown>).format === format
+      ? (data as Record<string, unknown>).presets : undefined
+  if (!Array.isArray(list)) throw new RangeError('Choose a Crust presets file.')
+  if (list.length > presetLimit) throw new RangeError(`A file holds up to ${presetLimit} presets.`)
+  const merged = new Map<string, UserPreset>()
+  for (const entry of list) {
+    const preset = checkPreset(entry)
+    merged.set(preset.device + '\n' + preset.name, preset)
+  }
+  return [...merged.values()]
+}
+
+export function presetFile(list = userPresets()) {
+  return JSON.stringify({ format, version: 1, presets: list }, null, 2) + '\n'
+}
+
+function replace(list: UserPreset[]) {
+  setUserPresets(list)
+  persist(userPresets())
+}
+
+export function savePreset(item: Device, name: string, values: Preset) {
+  const preset = checkPreset({ device: item.id, name, values })
+  const rest = userPresets().filter(entry => entry.device !== item.id || entry.name !== preset.name)
+  if (rest.length >= presetLimit) throw new RangeError(`Keep up to ${presetLimit} presets. Delete one first.`)
+  replace([...rest, preset])
+  return preset.name
+}
+
+export function deletePreset(device: string, name: string) {
+  replace(userPresets().filter(entry => entry.device !== device || entry.name !== name))
+}
+
+/** Add presets from a file. Ones with the same device and name are replaced. */
+export function importPresets(data: unknown) {
+  const incoming = readPresets(data)
+  const key = (entry: UserPreset) => entry.device + '\n' + entry.name
+  const names = new Set(incoming.map(key))
+  const list = [...userPresets().filter(entry => !names.has(key(entry))), ...incoming]
+  if (list.length > presetLimit) throw new RangeError(`Keep up to ${presetLimit} presets. Delete some first.`)
+  replace(list)
+  return incoming.length
+}
+
+/** Restore saved presets. An invalid entry is skipped rather than blocking the Studio. */
+export function loadPresets(data: unknown) {
+  const kept: UserPreset[] = []
+  for (const entry of Array.isArray(data) ? data.slice(0, presetLimit) : []) {
+    try {
+      kept.push(checkPreset(entry))
+    } catch {
+      // A preset from an older version may no longer fit a dial. Skip it.
+    }
+  }
+  setUserPresets(kept)
+}

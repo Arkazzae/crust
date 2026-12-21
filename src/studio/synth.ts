@@ -1,14 +1,16 @@
 import {
-  devices, presetChanges, presetOf, sectionOn, soundNames, type Section,
+  devices, presetChanges, presetOf, presetsOf, sectionOn, soundNames, type Device, type Preset, type Section,
 } from '../devices/devices.ts'
 import { synths, type Parameter, type Span } from '../project/read.ts'
 import type { Controls, Session } from '../session/session.ts'
 import { bindDial } from './dial.ts'
+import { presetOptions } from './preset-menu.ts'
 import { create, get, icon, pressed } from './dom.ts'
 
 export interface SynthActions {
   code(range: Span): void
   report(error: unknown): void
+  savePreset(item: Device, values: Preset): void
 }
 
 const nova = devices.find(item => item.id === 'nova')!
@@ -34,11 +36,6 @@ export function mountSynth(session: Session, actions: SynthActions) {
   oscillator.replaceChildren(...synths.map(name => {
     const option = create('option', '', soundNames[name])
     option.value = name
-    return option
-  }))
-  preset.replaceChildren(...[...Object.keys(nova.presets), 'Custom'].map(name => {
-    const option = create('option', '', name)
-    option.disabled = name === 'Custom'
     return option
   }))
 
@@ -83,7 +80,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
 
   function usePreset(name: string) {
-    const chosen = nova.presets[name]
+    const chosen = presetsOf(nova)[name]
     if (!chosen) return
     const changes = presetChanges(nova, name)
     const used = nova.sections!.filter(part => part.controls.some(c => chosen[c.key] !== undefined))
@@ -92,6 +89,10 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
 
   oscillator.onchange = () => attempt(() => session.setSound(selected, oscillator.value))
+  get('nova-save').onclick = () => {
+    const present = Object.fromEntries(Object.entries(values()).filter(([key]) => track().controls[key as Parameter]))
+    actions.savePreset(nova, { sound: track().synth as Preset['sound'], ...present })
+  }
   preset.onchange = () => usePreset(preset.value)
   showCode.onclick = () => {
     const { sound } = track()
@@ -155,6 +156,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
     if (!voice) return
     root.hidden = false
     oscillator.value = voice.synth
+    presetOptions(preset, nova)
     preset.value = presetOf(nova, values(), voice.synth) ?? 'Custom'
     const { sound } = voice
     expression.replaceChildren('.s(', create('b', '', session.project.source.slice(sound.start, sound.end)), ')')

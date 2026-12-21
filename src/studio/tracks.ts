@@ -4,6 +4,7 @@ import { create, get, icon, type Icon } from './dom.ts'
 
 export const instrumentIcons: Record<string, Icon> = {
   keys: 'keys', bass: 'sine', kick: 'record', pad: 'waveform', pluck: 'guitar', lead: 'sawtooth',
+  saw: 'sawtooth', bell: 'sound', pulse: 'sine', hat: 'record',
 }
 export const trackLimit = 'A project holds up to eight tracks. Remove one to add another.'
 

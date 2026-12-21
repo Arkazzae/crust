@@ -1,9 +1,12 @@
 import type { Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
-import { deviceOf, devices, isOn, presetChanges, presetOf, type Device, type DeviceId } from '../devices/devices.ts'
+import {
+  deviceOf, devices, isOn, presetChanges, presetOf, presetsOf, type Device, type DeviceId, type Preset,
+} from '../devices/devices.ts'
 import type { Parameter, Span } from '../project/read.ts'
 import { bindDial } from './dial.ts'
 import { create, get, icon, pressed } from './dom.ts'
+import { presetOptions } from './preset-menu.ts'
 import { mountSynth } from './synth.ts'
 
 export interface DeviceActions {
@@ -11,7 +14,9 @@ export interface DeviceActions {
   pick(): void
   code(range: Span): void
   report(error: unknown): void
+  savePreset(item: Device, values: Preset): void
 }
+
 
 const colors: Record<DeviceId, string[]> = {
   aura: ['#ff8046', '#ffb973', '#fa7559', '#e696ae', '#bc91ff'],
@@ -112,7 +117,12 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
   const named = (item: Device) => Object.fromEntries(item.controls.map((c, i) => [c.key, values(item)[i]]))
-  const synth = mountSynth(session, { code: range => actions.code(range), report: error => actions.report(error) })
+  const synth = mountSynth(session, {
+    code: range => actions.code(range),
+    report: error => actions.report(error),
+    savePreset: (item, values) => actions.savePreset(item, values),
+  })
+  get('save-preset').onclick = () => actions.savePreset(current, named(current))
 
   function redraw() {
     if (selected >= 0 && track() && current.id !== 'nova') {
@@ -176,7 +186,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
 
   preset.onchange = () => usePreset(preset.value)
   function usePreset(name: string) {
-    if (!current.presets[name]) return
+    if (!presetsOf(current)[name]) return
     if (current.id === 'nova') {
       synth.usePreset(name)
       return render()
@@ -218,16 +228,9 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   }
 
   function writePreset() {
-    const names = Object.keys(current.presets)
-    if (preset.dataset.device !== current.id) {
-      preset.replaceChildren(...[...names, 'Custom'].map(name => {
-        const option = create('option', '', name)
-        option.disabled = name === 'Custom'
-        return option
-      }))
-      preset.dataset.device = current.id
-      preset.ariaLabel = current.name + ' preset'
-    }
+    presetOptions(preset, current)
+    preset.ariaLabel = current.name + ' preset'
+    get('save-preset').ariaLabel = `Save ${current.name} preset`
     preset.value = presetOf(current, named(current)) ?? 'Custom'
   }
 

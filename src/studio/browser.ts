@@ -1,4 +1,4 @@
-import { devices, type Device } from '../devices/devices.ts'
+import { devices, isUserPreset, presetsOf, type Device } from '../devices/devices.ts'
 import { instruments } from '../project/instruments.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad, pressed } from './dom.ts'
@@ -98,9 +98,12 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
       return [asset('effect:' + item.id, button)]
     })
 
-    const presets = Object.keys(device.presets).flatMap(name => {
+    const presets = Object.keys(presetsOf(device)).flatMap(name => {
       if (!match(name, device.name, 'preset')) return []
-      const button = create('button', '', name)
+      const saved = isUserPreset(device, name)
+      const button = create('button', saved ? 'saved' : '')
+      button.append(create('span', '', name))
+      if (saved) button.append(create('small', '', 'Saved'))
       button.style.setProperty('--accent', device.color)
       button.setAttribute('aria-label', `${device.name} preset ${name}`)
       pressed(button, name === preset)

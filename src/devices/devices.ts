@@ -156,10 +156,42 @@ export function sectionOn(part: Section, controls: Partial<Record<Parameter, unk
   return part.controls.some(c => controls[c.key] !== undefined)
 }
 
+/** A preset someone saved in this browser. */
+export type UserPreset = { device: DeviceId, name: string, values: Preset }
+
+const saved = new Map<DeviceId, Record<string, Preset>>()
+let version = 0
+
+/** Changes whenever the saved presets change, so menus know to rebuild. */
+export function presetVersion() {
+  return version
+}
+
+/** Replace the saved presets, for example after reading them from storage or a file. */
+export function setUserPresets(list: readonly UserPreset[]) {
+  version++
+  saved.clear()
+  for (const { device, name, values } of list) saved.set(device, { ...saved.get(device), [name]: values })
+}
+
+export function userPresets(): UserPreset[] {
+  return devices.flatMap(item => Object.entries(saved.get(item.id) ?? {}).map(([name, values]) => ({ device: item.id, name, values })))
+}
+
+export function isUserPreset(item: Device, name: string) {
+  return !!saved.get(item.id)?.[name]
+}
+
+/** Built-in presets first, then the ones saved in this browser. */
+export function presetsOf(item: Device): Record<string, Preset> {
+  return { ...item.presets, ...saved.get(item.id) }
+}
+
 /** The preset matching a track's values, if any. A Nova preset must also match the sound and its switched-off modules. */
 export function presetOf(item: Device, values: Partial<Record<Parameter, number>>, sound?: string) {
-  return Object.keys(item.presets).find(name => {
-    const preset = item.presets[name]
+  const presets = presetsOf(item)
+  return Object.keys(presets).find(name => {
+    const preset = presets[name]
     if (preset.sound !== undefined && preset.sound !== sound) return false
     return item.controls.every(c => preset[c.key] === values[c.key])
   })
@@ -167,6 +199,6 @@ export function presetOf(item: Device, values: Partial<Record<Parameter, number>
 
 /** The changes that apply a preset. Nova controls a preset leaves out are removed. */
 export function presetChanges(item: Device, name: string): Partial<Record<Parameter, number | null>> {
-  const preset = item.presets[name]
+  const preset = presetsOf(item)[name]
   return Object.fromEntries(item.controls.map(c => [c.key, preset[c.key] ?? null]))
 }

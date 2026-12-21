@@ -14,6 +14,8 @@ import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
 import { mountExport } from './studio/export.ts'
+import { mountPresets } from './studio/presets.ts'
+import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -62,6 +64,7 @@ async function openStudio() {
     },
     code: range => code.edit(range),
     report: warn,
+    savePreset: (item, values) => presets.open(item, values),
   })
   // The timeline reports mute and solo before the mixer below exists.
   let mixer: ReturnType<typeof mountMixer> | undefined
@@ -101,6 +104,16 @@ async function openStudio() {
     report: warn,
   })
   deviceShown = () => browser.render()
+  loadPresets(library.presets)
+  persistPresets(list => {
+    library.savePresets?.(list).catch(() => warn(new Error('Saved presets stay until you close this tab. Export them to keep them.')))
+  })
+  const presets = mountPresets({
+    changed() {
+      devices.refresh()
+      browser.render()
+    },
+  })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -282,6 +295,10 @@ async function openStudio() {
     if (settings.open) closeMenu()
   }
   get('export').onclick = () => exportProject()
+  get('manage-presets').onclick = () => {
+    settings.open = false
+    presets.manage()
+  }
   get('export-audio').onclick = () => {
     settings.open = false
     exporter.open()

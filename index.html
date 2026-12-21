@@ -29,6 +29,7 @@
           <input type="file" id="file" accept=".strudel,.txt,text/plain" hidden>
           <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
           <button id="export-audio"><i data-icon="waveform"></i>Export audio or MIDI…</button>
+          <button id="manage-presets"><i data-icon="sliders"></i>Manage presets…</button>
           <button id="restore"><i data-icon="undo"></i>Restore demo</button>
           <strong>Display</strong>
           <label><input id="elapsed" type="checkbox">Show elapsed time</label>
@@ -167,7 +168,10 @@
       </div>
       <div class="scope">
         <h3 id="device"></h3>
-        <label class="preset"><select id="preset"></select><i data-icon="down"></i></label>
+        <div class="presets">
+          <label class="preset"><select id="preset"></select><i data-icon="down"></i></label>
+          <button class="save-preset" id="save-preset" title="Save as a preset"><i data-icon="add"></i></button>
+        </div>
         <canvas aria-hidden="true"></canvas>
         <button id="device-code" title="Show in Code"><i data-icon="code"></i><code id="expression"></code><i data-icon="out"></i></button>
       </div>
@@ -176,7 +180,10 @@
         <div class="synth-bar">
           <h3 id="nova-title"></h3>
           <label class="oscillator"><span>Oscillator</span><span class="preset"><select id="oscillator"></select><i data-icon="down"></i></span></label>
-          <label class="preset"><select id="nova-preset" aria-label="Nova preset"></select><i data-icon="down"></i></label>
+          <div class="presets">
+            <label class="preset"><select id="nova-preset" aria-label="Nova preset"></select><i data-icon="down"></i></label>
+            <button class="save-preset" id="nova-save" aria-label="Save Nova preset" title="Save as a preset"><i data-icon="add"></i></button>
+          </div>
           <button id="nova-code" title="Show in Code"><i data-icon="code"></i><code id="nova-expression"></code></button>
         </div>
         <div id="modules"></div>
@@ -279,6 +286,30 @@
       <button type="button" class="primary" id="confirm-remove">Remove</button>
     </div>
   </dialog>
+  <dialog id="preset-dialog" aria-labelledby="preset-title">
+    <form method="dialog"><h2 id="preset-title">Save preset</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <form id="preset-form">
+      <label for="preset-name">Preset name</label>
+      <input id="preset-name" type="text" required maxlength="40" autocomplete="off" autofocus>
+      <p id="preset-values"></p>
+      <p id="preset-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-preset">Cancel</button>
+        <button class="primary" type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="presets-dialog" aria-labelledby="presets-title">
+    <form method="dialog"><h2 id="presets-title">Your presets</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p id="presets-hint">Saved in this browser. Export them to keep a copy or use them elsewhere.</p>
+    <div id="preset-list"></div>
+    <p id="presets-status" role="status"></p>
+    <div class="dialog-actions">
+      <button type="button" id="import-presets"><i data-icon="upload"></i>Import…</button>
+      <button type="button" id="export-presets"><i data-icon="download"></i>Export</button>
+    </div>
+    <input type="file" id="preset-file" accept=".json,application/json" hidden>
+  </dialog>
   <dialog id="export-dialog" aria-labelledby="export-title">
     <form method="dialog"><h2 id="export-title">Export audio or MIDI</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
     <form id="export-form">
@@ -333,7 +364,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials or pick a preset, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, export a .strudel file or render audio and MIDI.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials, pick a preset or save your own, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, export a .strudel file or render audio and MIDI.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty. MP3 export uses <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a> (LGPL-3.0) in a separate worker.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
