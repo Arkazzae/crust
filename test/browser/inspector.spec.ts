@@ -134,6 +134,8 @@ test('on a small screen the Inspector opens as a drawer that Escape or the page 
   await toggle.click()
   await page.locator('#code-tab').click()
   await expect(inspector).toBeHidden()
+  // Monaco may still be loading from the visit above, and it takes focus when it arrives.
+  await expect(page.locator('#editor .monaco-editor')).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.locator('#code-tab')).toBeFocused()
   await page.locator('#studio-tab').click()
