@@ -222,6 +222,22 @@ The click plays on every beat while recording, unless you switch it off in **Liv
 | Record notes / stop and write the take | **Rec** in the transport | R, or Space to stop |
 | Stop during the count-in | **Rec** | Esc |
 
+## Record audio
+
+**Audio** in the footer records the microphone or an audio interface. The first time, the browser asks whether Crust may use it. Choose the input, watch its level, and set how many bars to record. The take starts at the bar the cue is in: a bar of clicks counts in, then the project plays and the input is recorded for that many bars at the project's tempo. It becomes a sample, kept in this browser like [your own samples](#your-own-samples), on a new track that plays it once from the first step of that bar. Undo removes the track in one step.
+
+Sound takes time to leave the speakers and come back through the input, so a take is cut that much earlier to line up with what you heard. Crust starts from the latency the browser reports. **Measure latency** plays a few clicks through your speakers and listens for them, which is more exact: measure with speakers, then record with wired headphones. You can also set the latency with the slider. Crust keeps the latency with the input it was measured or set for, and another input starts from what the browser reports. A measurement also holds only for the speakers it used: wireless headphones add a delay of their own, often a few hundred milliseconds, so raise the slider by that much when you listen through them. Crust never plays the input back, so wear headphones to hear the project while you record. The click plays only in the count-in unless you switch it on for the whole take, and the microphone would record it through speakers.
+
+**Rec**, R, Space or Stop end a take early, and Crust keeps what it recorded so far. Escape during the count-in stops without recording. A take needs Studio on show, no Code draft, a free track and room among the samples: up to 90 seconds, 30 MB as a 24-bit WAV, 32 samples and five minutes in all. If the tempo or the project length changed while recording, or the take could not be stored, Crust offers it as a WAV download instead.
+
+The take sounds when playback passes the first step of its bar, so playback that starts later in the take leaves it silent until the next pass. A later tempo change does not stretch it, so at a faster tempo it runs on past its bars. Recording audio needs a secure page, such as the published site or a local server, and a browser with audio worklets and microphone access.
+
+| Action | Pointer | Keyboard |
+| --- | --- | --- |
+| Open Record audio | **Audio** in the footer | — |
+| Stop a take early | **Rec** in the transport | R, or Space |
+| Stop during the count-in | **Rec** | Esc |
+
 ## Save and reopen projects
 
 Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device, view and master. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.
