@@ -13,14 +13,21 @@ stack(
 `
 }
 
-export function download(title: string, value: string | File, draft = false) {
-  const file = typeof value === 'string' ? new Blob([value], { type: 'text/plain;charset=utf-8' }) : value
+export function safeName(title: string) {
+  return title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'Untitled'
+}
+
+export function save(name: string, file: Blob) {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(file)
-  const name = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim() || 'Untitled'
-  link.download = name + (draft ? '.draft.strudel' : '.strudel')
+  link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 2000)
+}
+
+export function download(title: string, value: string | File, draft = false) {
+  const file = typeof value === 'string' ? new Blob([value], { type: 'text/plain;charset=utf-8' }) : value
+  save(safeName(title) + (draft ? '.draft.strudel' : '.strudel'), file)
 }
 
 export async function readFile(file: File) {

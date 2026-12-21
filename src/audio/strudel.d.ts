@@ -35,6 +35,9 @@ declare module '@strudel/mini' {
 declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext
   export function initAudio(options: { maxPolyphony: number }): Promise<void>
+  export function setAudioContext(context: BaseAudioContext | null): BaseAudioContext | null
+  export function setSuperdoughAudioController(controller: null): null
+  export function superdough(value: object, time: number, duration: number, cps: number, cycle: number): Promise<void>
   export function registerSynthSounds(): void
   export function getSuperdoughAudioController(): { output: { destinationGain: GainNode } }
   export function resetGlobalEffects(): void
