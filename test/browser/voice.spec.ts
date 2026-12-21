@@ -106,7 +106,10 @@ test('an audio take measures the latency, records two bars on the beat and becom
   const check = await open(page)
   // Only the clicks play, so the take holds nothing else.
   for (const track of tracks) await page.getByRole('button', { name: `Mute ${track}` }).click()
-  await page.getByRole('button', { name: 'Cue Sub Bass, bar 3' }).click()
+  // A loop over bar 3 alone does not hold back a take of two bars.
+  const ruler = (await page.locator('#seek').boundingBox())!
+  await page.mouse.click(ruler.x + ruler.width * 2.5 / 8, ruler.y + ruler.height * 0.7, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'Loop bar 3', exact: true }).click()
   await page.getByRole('button', { name: 'Record audio' }).click()
   const dialog = page.getByRole('dialog', { name: 'Record audio' })
   await expect(dialog.getByText('From bar 3, after a bar of clicks, into a new track.')).toBeVisible()
@@ -128,6 +131,7 @@ test('an audio take measures the latency, records two bars on the beat and becom
   await expect(dialog).toBeHidden()
   await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#position')).toHaveText(/^04\./, { timeout: 10_000 })
   await expect(page.locator('#live-hint-text')).toHaveText('Recorded 2 bars on Take, from bar 3.', { timeout: 20_000 })
   await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#play')).toHaveAccessibleName('Play')
