@@ -210,7 +210,7 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 
 Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
 
-With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so it never touches the others. Notes appear on the grid when the take ends. **Live** chooses what happens to notes already there:
+With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. Notes appear on the grid when the take ends. **Live** chooses what happens to notes already there:
 
 - **Replace what the playhead passes** clears the steps the playhead went over and keeps the take's notes there. Going round again, the last pass over a step wins.
 - **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts.
