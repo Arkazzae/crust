@@ -104,7 +104,8 @@ header {
   border-bottom: 1px solid #111;
   box-shadow: var(--edge);
   position: relative;
-  z-index: 5;
+  /* Its menus open above the arrangement, its dividers and an open drawer. */
+  z-index: 9;
 }
 .brand, .transport, .switches, .lcd, .output, .corner, footer { display: flex; align-items: center }
 .corner { grid-column: 3; justify-self: end; height: 100% }
