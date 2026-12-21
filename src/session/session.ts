@@ -391,17 +391,19 @@ export function createSession(source: string, changed: (change: Change) => void 
 
   // A structural edit keeps every other track byte for byte, in order, with its ID and name.
   // Only a default name such as Track 3 may follow its new position.
-  function structural(next: Score, kept: number[], added?: { name: string, synth: string, orbit: number }) {
-    if (next.tracks.length !== kept.length + (added ? 1 : 0)) return false
+  type Added = { name: string, synth: string, orbit: number }
+  function structural(next: Score, kept: number[], added: Added[] = []) {
+    if (next.tracks.length !== kept.length + added.length) return false
     const same = kept.every((from, to) => {
       const old = project.tracks[from]
       const now = next.tracks[to]
       const named = now.name === old.name || (old.name === `Track ${from + 1}` && now.name === `Track ${to + 1}`)
       return named && now.id === old.id && next.source.slice(now.start, now.end) === project.source.slice(old.start, old.end)
     })
-    const fresh = next.tracks.at(-1)!
-    return same && (!added || (fresh.name === added.name && fresh.synth === added.synth
-      && fresh.controls.orbit?.value === added.orbit && !!fresh.grid))
+    return same && added.every((item, i) => {
+      const fresh = next.tracks[kept.length + i]
+      return fresh.name === item.name && fresh.synth === item.synth && fresh.controls.orbit?.value === item.orbit && !!fresh.grid
+    })
   }
 
   function attempt(text: string, ids: Identity[]) {
@@ -412,11 +414,44 @@ export function createSession(source: string, changed: (change: Change) => void 
     }
   }
 
+  /** The line break and indent a new track should use to match the source around it. */
+  function layout() {
+    const { tracks, source, root } = project
+    const eol = source.includes('\r\n') ? '\r\n' : '\n'
+    const last = tracks.at(-1)!
+    const lead = source.slice(source.lastIndexOf('\n', last.start - 1) + 1, last.start)
+    return { eol, indent: root.open === undefined || lead.trim() ? '  ' : lead }
+  }
+
+  /**
+   * Append whole tracks written for this project as one revision. Each track text starts with its name comment and
+   * must read back as a step-grid track with the given name, sound and orbit. Every other track keeps its text.
+   */
+  function appendTracks(items: (Added & { text: string, controls?: Identity['initial'] })[]) {
+    requireClean()
+    const { tracks, source, root } = project
+    if (!items.length) return
+    if (tracks.length + items.length > 8) throw new RangeError('A project holds up to eight tracks. Remove one to add another.')
+    const { eol, indent } = layout()
+    const last = tracks.at(-1)!
+    const added = items.map(item => item.text).join(`,${eol}${eol}${indent}`)
+    // A single track becomes the first of a stack.
+    const patch = root.open === undefined
+      ? { start: root.start, end: root.end, text: `stack(${eol}${indent}${source.slice(root.start, root.end)},${eol}${eol}${indent}${added}${eol})` }
+      : { start: last.end, end: last.end, text: `,${eol}${eol}${indent}${added}` }
+    const fresh = items.map(item => ({
+      id: newId(), clips: Array.from({ length: project.length }, newId), initial: { ...item.controls, orbit: item.orbit },
+    }))
+    const next = attempt(applyPatches(source, [patch]), [...tracks.map(identity), ...fresh])
+    if (!structural(next, tracks.map((_, i) => i), items)) unsafe('tracks')
+    commit(next, tracks.length, 'code')
+  }
+
   // A new track comes last, with an empty bar for each bar of the project, a unique name and a free orbit.
   function addTrack(key: string) {
     requireClean()
     const kind = instrument(key)
-    const { tracks, source, root } = project
+    const { tracks } = project
     if (tracks.length >= 8) throw new RangeError('A project holds up to eight tracks. Remove one to add another.')
     const names = new Set(tracks.map(t => t.name))
     let name = kind.name
@@ -424,21 +459,20 @@ export function createSession(source: string, changed: (change: Change) => void 
     // superdough plays a track without .orbit() on orbit 1.
     const used = new Set(tracks.map(t => t.controls.orbit?.value ?? 1))
     const orbit = Array.from({ length: 16 }, (_, i) => i).find(i => !used.has(i))!
-    const eol = source.includes('\r\n') ? '\r\n' : '\n'
-    const last = tracks.at(-1)!
-    const lead = source.slice(source.lastIndexOf('\n', last.start - 1) + 1, last.start)
-    const indent = root.open === undefined || lead.trim() ? '  ' : lead
     const rest = Array.from({ length: resolution }, () => '~').join(' ')
     const notes = '<' + Array.from({ length: project.length }, () => `[${rest}]`).join(' ') + '>'
-    const text = trackText(kind, { name, notes, orbit, indent, eol })
-    // A single track becomes the first of a stack.
-    const patch = root.open === undefined
-      ? { start: root.start, end: root.end, text: `stack(${eol}${indent}${source.slice(root.start, root.end)},${eol}${eol}${indent}${text}${eol})` }
-      : { start: last.end, end: last.end, text: `,${eol}${eol}${indent}${text}` }
-    const fresh = { id: newId(), clips: Array.from({ length: project.length }, newId), initial: { ...kind.controls, orbit } }
-    const next = attempt(applyPatches(source, [patch]), [...tracks.map(identity), fresh])
-    if (!structural(next, tracks.map((_, i) => i), { name, synth: kind.synth, orbit })) unsafe('tracks')
-    commit(next, tracks.length, 'code')
+    const text = trackText(kind, { name, notes, orbit, ...layout() })
+    appendTracks([{ name, synth: kind.synth, orbit, text, controls: kind.controls }])
+  }
+
+  /** Replace every bar of a step-grid track in one revision. Bars on another grid are resampled to the track's. */
+  function replaceNotes(index: number, bars: readonly { tokens: readonly string[], values?: readonly number[] }[]) {
+    requireClean()
+    if (bars.length !== project.length) throw new RangeError(`Give notes for all ${project.length} bars.`)
+    const next = candidate(bars.map((item, i) => ({ track: index, bar: i, notes: item.tokens, velocities: item.values })),
+      project.tracks.map(identity))
+    if (!next) return cancel()
+    commit(next, index, 'notes', { at: bar })
   }
 
   // A track's bars move to a grid of 16 or 32 steps. Each bar is written again, with its notes in place.
@@ -625,7 +659,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, addTrack, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, addTrack, appendTracks, replaceNotes, layout, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }

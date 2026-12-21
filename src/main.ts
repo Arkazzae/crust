@@ -9,6 +9,7 @@ import { flatMaster } from './audio/master.ts'
 import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
+import { mountDrop } from './studio/drop.ts'
 import { mountMixer } from './studio/mixer.ts'
 import { mountSounds } from './studio/sounds.ts'
 import { mountInspector } from './studio/inspector.ts'
@@ -108,6 +109,7 @@ async function openStudio() {
     },
     report: warn,
     sounds: () => void sounds?.ensure(),
+    midi: index => projects?.chooseMidi({ kind: 'track', index }),
   })
   // The Inspector's bar tools follow the bar on the keys.
   barShown = () => inspector.render()
@@ -433,6 +435,15 @@ async function openStudio() {
   addEventListener('scroll', placeDrawers, { passive: true })
   addEventListener('resize', placeDrawers)
 
+  mountDrop({
+    trackAt(element) {
+      const id = (element as HTMLElement).dataset.trackId
+      const index = session.project.tracks.findIndex(track => track.id === id)
+      const track = session.project.tracks[index]
+      return track && { index, name: track.name, grid: !!track.grid }
+    },
+    drop: (files, target) => projects?.drop(files, target),
+  })
   projects = mountProjects(session, library, source, {
     closeMenu,
     view: () => ({ device: devices.name, code: code.open, master }),

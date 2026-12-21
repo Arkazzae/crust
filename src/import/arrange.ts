@@ -1,8 +1,9 @@
 import { score, type Score } from '../audio/score.ts'
-import { chordLimit, highest, lowest, noteName, tokensFor, velocityCall, type Note } from '../project/grid.ts'
-import { instrument, trackText } from '../project/instruments.ts'
+import { noteName, velocityCall } from '../project/grid.ts'
+import { instrument, trackText, type Instrument } from '../project/instruments.ts'
 import { maxBars } from '../project/read.ts'
 import type { ParsedMidi, ParsedNote } from './midi.ts'
+import { emptyCounts, placeChanges, placeNotes, stepsFor, type TimedNote } from './place.ts'
 
 export type ArrangedTrack = { name: string, instrument: string, notes: number, steps: number }
 export type Arrangement = {
@@ -46,14 +47,14 @@ function cleanName(text: string, fallback: string) {
   return text.replace(/[\x00-\x1f\x7f-\x9f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 64) || fallback
 }
 
-/** Turn a parsed MIDI file into a Crust project: tempo, step-grid tracks and the changes the grid made. */
-export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
-  const changes: string[] = []
+/** One channel of one track of a MIDI file. */
+export type Part = { label: string, channel: number, program?: number, notes: ParsedNote[] }
+
+/** Each channel of each track becomes a part. Format 0 keeps every channel in one track. */
+export function partsOf(midi: ParsedMidi): Part[] {
   const programs = new Map<number, number>()
   for (const track of midi.tracks) for (const [channel, program] of track.programs) if (!programs.has(channel)) programs.set(channel, program)
-
-  // Each channel of each track becomes a part. Format 0 keeps every channel in one track.
-  let parts = midi.tracks.flatMap(track => {
+  const parts = midi.tracks.flatMap(track => {
     const channels = [...new Set(track.notes.map(note => note.channel))].sort((a, b) => a - b)
     return channels.map(channel => ({
       label: channels.length > 1 || !track.name ? '' : track.name,
@@ -62,140 +63,48 @@ export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
       notes: track.notes.filter(note => note.channel === channel),
     }))
   })
-  const total = parts.reduce((sum, part) => sum + part.notes.length, 0)
-  if (!total) throw new RangeError('This MIDI file has no notes.')
-  if (parts.length > most) {
-    const kept = new Set([...parts].sort((a, b) => b.notes.length - a.notes.length).slice(0, most))
-    const left = parts.filter(part => !kept.has(part))
-    changes.push(`Kept the ${most} parts with the most notes. ${plural(left.length, 'part')} with `
-      + `${plural(left.reduce((sum, part) => sum + part.notes.length, 0), 'note')} left out.`)
-    parts = parts.filter(part => kept.has(part))
-  }
+  if (!parts.some(part => part.notes.length)) throw new RangeError('This MIDI file has no notes.')
+  return parts
+}
 
-  // One tempo for the whole project, rounded so a tempo Crust wrote comes back the same.
-  const first = midi.tempos[0]?.bpm ?? 120
-  const cpm = Math.min(50, Math.max(11.25, Math.round(first / 4 * 100) / 100))
-  const bpm = cpm * 4
-  const tempos = new Set(midi.tempos.map(tempo => tempo.bpm.toFixed(2)))
-  if (tempos.size > 1) changes.push(`Plays at ${+bpm.toFixed(2)} BPM throughout. The file changes tempo ${plural(tempos.size - 1, 'time')}.`)
-  if (Math.abs(bpm - first) > 0.02) changes.push(`The tempo of ${Math.round(first)} BPM became ${bpm} BPM, the ${bpm > first ? 'slowest' : 'fastest'} Crust plays.`)
-  const meter = midi.meters.find(item => item.numerator !== 4 || item.denominator !== 4)
-  if (meter) changes.push(`Counted in 4/4 bars. The file uses ${meter.numerator}/${meter.denominator}.`)
+/** How a part is named in a menu. */
+export function partName(part: Part) {
+  const kind = instrumentFor(part.channel, part.program, part.label)
+  return `${cleanName(part.label, part.channel === drums ? 'Drums' : kind.name)} · channel ${part.channel + 1} · ${plural(part.notes.length, 'note')}`
+}
 
-  // Positions in thirty-second notes. A part uses sixteen steps when every note starts and ends on a sixteenth.
+// Keep the parts with the most notes when the file has more than there is room for.
+function keepParts(parts: Part[], room: number, changes: string[]) {
+  if (parts.length <= room) return parts
+  const kept = new Set([...parts].sort((a, b) => b.notes.length - a.notes.length).slice(0, room))
+  const left = parts.filter(part => !kept.has(part))
+  changes.push(`Kept the ${plural(room, 'part')} with the most notes. ${plural(left.length, 'part')} with `
+    + `${plural(left.reduce((sum, part) => sum + part.notes.length, 0), 'note')} left out.`)
+  return parts.filter(part => kept.has(part))
+}
+
+// Positions in thirty-second notes. A tick that falls between them counts as moved.
+function timing(midi: ParsedMidi) {
   const unit = midi.division / 8
-  const place = (note: ParsedNote) => {
+  const timed = (note: ParsedNote): TimedNote => {
     const start = Math.round(note.tick / unit)
-    return { start, end: Math.max(start + 1, Math.round((note.tick + note.duration) / unit)) }
+    return { pitch: note.pitch, velocity: note.velocity, start, end: Math.max(start + 1, Math.round((note.tick + note.duration) / unit)) }
   }
-  // Loops, not spreads: a file may hold 200,000 notes.
-  let last = 0
-  for (const part of parts) for (const note of part.notes) last = Math.max(last, place(note).start)
-  let bars = Math.floor(last / 32) + 1
-  if (bars > maxBars) {
-    const later = parts.reduce((sum, part) => sum + part.notes.filter(note => place(note).start >= maxBars * 32).length, 0)
-    changes.push(`Kept the first ${maxBars} bars. ${plural(later, 'later note')} left out.`)
-    bars = maxBars
-  }
+  // A 16-step grid moves a note that starts or ends between sixteenths.
+  const moved = (part: Part, count: number) => part.notes.filter(note => {
+    const per = unit * 32 / count
+    const start = Math.round(note.tick / per) * per
+    const end = Math.max(start + per, Math.round((note.tick + note.duration) / per) * per)
+    return Math.abs(note.tick - start) > 1 || Math.abs(note.tick + note.duration - end) > 1
+  }).length
+  return { unit, timed, moved }
+}
 
-  const counts = { moved: 0, cut: 0, shortened: 0, dropped: 0, merged: 0, octave: 0 }
-  const used = new Set<string>()
-  const texts: string[] = []
-  const tracks: ArrangedTrack[] = parts.map((part, index) => {
-    const kind = instrumentFor(part.channel, part.program, part.label)
-    const placed = part.notes.map(note => ({ note, ...place(note) }))
-    const fine = placed.some(item => item.start % 2 || item.end % 2)
-    const count = fine ? 32 : 16
-    const per = fine ? 1 : 2
-    counts.moved += placed.filter(({ note, start, end }) => Math.abs(note.tick - start * unit) > 1
-      || Math.abs(note.tick + note.duration - end * unit) > 1).length
-
-    // Tones that start on the same step form a chord. A step holds up to four, the loudest first.
-    type Tone = { length: number, velocity: number, cut: boolean, octave: boolean }
-    const steps = new Map<number, Map<number, Tone>>()
-    for (const { note, start, end } of placed) {
-      const step = start / per
-      if (step >= bars * count) continue
-      let pitch = note.pitch
-      while (pitch < lowest) pitch += 12
-      while (pitch > highest) pitch -= 12
-      const local = step % count
-      const length = (end - start) / per
-      const tones = steps.get(step) ?? new Map<number, Tone>()
-      const same = tones.get(pitch)
-      tones.set(pitch, {
-        length: Math.min(count - local, Math.max(length, same?.length ?? 0)),
-        velocity: Math.max(note.velocity, same?.velocity ?? 0),
-        cut: local + length > count || !!same?.cut,
-        octave: pitch !== note.pitch || !!same?.octave,
-      })
-      steps.set(step, tones)
-    }
-    // Velocities are measured against the part's loudest note. The instrument's volume keeps the synths balanced.
-    let loudest = 1
-    for (const tones of steps.values()) for (const tone of tones.values()) loudest = Math.max(loudest, tone.velocity)
-    const notes = Array.from({ length: bars }, () => [] as (Note & { velocity: number })[])
-    for (const [step, tones] of [...steps].sort((a, b) => a[0] - b[0])) {
-      const chosen = [...tones].sort((a, b) => b[1].velocity - a[1].velocity || b[0] - a[0]).slice(0, chordLimit)
-      counts.dropped += tones.size - chosen.length
-      counts.cut += chosen.filter(([, tone]) => tone.cut).length
-      counts.octave += chosen.filter(([, tone]) => tone.octave).length
-      const lengths = new Set(chosen.map(([, tone]) => tone.length))
-      const levels = new Set(chosen.map(([, tone]) => tone.velocity))
-      if (lengths.size > 1 || levels.size > 1) counts.merged++
-      notes[Math.floor(step / count)].push({
-        step: step % count,
-        length: Math.max(...lengths),
-        pitches: chosen.map(([pitch]) => noteName(pitch)),
-        velocity: Math.max(...levels) / loudest,
-      })
-    }
-    const written = notes.map(list => {
-      list.forEach((note, i) => {
-        if (list[i + 1] && note.step + note.length > list[i + 1].step) counts.shortened++
-      })
-      const tokens = tokensFor(list, count)
-      const values = Array<number>(count).fill(1)
-      // A very soft note keeps a little level, because 0 would silence it.
-      for (const note of list) values[note.step] = Math.max(0.01, Math.round(note.velocity * 100) / 100)
-      return { tokens, values }
-    })
-    const soft = written.some(bar => bar.values.some(value => value !== 1))
-
-    const base = cleanName(part.label, part.channel === drums ? 'Drums' : kind.name)
-    let name = base
-    for (let n = 2; used.has(name); n++) name = `${base.slice(0, 60)} ${n}`
-    used.add(name)
-    texts.push(trackText(kind, {
-      name, orbit: index + 1, indent: '  ', eol: '\n',
-      notes: '<' + written.map(bar => `[${bar.tokens.join(' ')}]`).join(' ') + '>',
-      velocity: soft ? velocityCall(written) : '',
-    }))
-    return { name, instrument: kind.name, notes: part.notes.length, steps: count }
-  })
-
-  const moved = counts.moved
-  if (moved) changes.push(`${plural(moved, 'note')} moved to the nearest step.`)
-  if (counts.cut) changes.push(`${plural(counts.cut, 'note')} cut at the end of a bar. A held note cannot cross a bar line.`)
-  if (counts.shortened) changes.push(`${plural(counts.shortened, 'note')} shortened where the next note starts.`)
-  if (counts.dropped) changes.push(`${plural(counts.dropped, 'chord tone')} left out. A step holds up to ${chordLimit} notes.`)
-  if (counts.merged) changes.push(`Mixed lengths or velocities inside ${plural(counts.merged, 'chord')} became one per chord.`)
-  if (counts.octave) changes.push(`${plural(counts.octave, 'note')} outside C1–B7 moved by octaves.`)
-  const ignored = midi.tracks.reduce((sum, track) => sum + track.ignored, 0)
-  if (ignored) changes.push(`${plural(ignored, 'pitch bend, controller or other message', 'pitch bends, controllers and other messages')} left out.`)
-  if (parts.some(part => part.channel === drums)) changes.push('Drums on channel 10 play on the Pulse Drum synth. The Browser has sampled drums to swap in.')
-
-  const name = cleanName(title, 'Untitled').slice(0, 80)
-  const source = `// ${name}\nsetcpm(${cpm})\n\nstack(\n  ${texts.join(',\n\n  ')}\n)\n`
-  const project = score(source)
-  if (project.length !== bars || project.tracks.some(track => !track.grid)) {
-    throw new Error('Crust could not arrange this MIDI file as step-grid tracks.')
-  }
-
-  // Count the notes that play as written, by comparing the file with the events Strudel produces.
+// Count the notes that play as written, by comparing the file with the events Strudel produces.
+function exactNotes(parts: Part[], tracks: Score['tracks'], midi: ParsedMidi) {
   const bar = midi.division * 4
   const playing = new Map<string, number>()
-  project.tracks.forEach((track, i) => {
+  tracks.forEach((track, i) => {
     for (const event of track.events) {
       const key = `${i}:${event.note}:${Math.round(event.start * bar)}:${Math.round(event.duration * bar)}`
       playing.set(key, (playing.get(key) ?? 0) + 1)
@@ -212,5 +121,187 @@ export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
       }
     }
   })
-  return { title: name, source, project, bpm, bars, tracks, changes, total, exact }
+  return exact
+}
+
+// The tempo a file asks for, and the sentence when the project plays at another.
+function fileTempo(midi: ParsedMidi) {
+  return midi.tempos[0]?.bpm ?? 120
+}
+
+function extras(midi: ParsedMidi, parts: Part[], changes: string[]) {
+  const ignored = midi.tracks.reduce((sum, track) => sum + track.ignored, 0)
+  if (ignored) changes.push(`${plural(ignored, 'pitch bend, controller or other message', 'pitch bends, controllers and other messages')} left out.`)
+  if (parts.some(part => part.channel === drums)) changes.push('Drums on channel 10 play on the Pulse Drum synth. The Browser has sampled drums to swap in.')
+}
+
+/** Turn a parsed MIDI file into a Crust project: tempo, step-grid tracks and the changes the grid made. */
+export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
+  const changes: string[] = []
+  let parts = partsOf(midi)
+  const total = parts.reduce((sum, part) => sum + part.notes.length, 0)
+  parts = keepParts(parts, most, changes)
+
+  // One tempo for the whole project, rounded so a tempo Crust wrote comes back the same.
+  const first = fileTempo(midi)
+  const cpm = Math.min(50, Math.max(11.25, Math.round(first / 4 * 100) / 100))
+  const bpm = cpm * 4
+  const tempos = new Set(midi.tempos.map(tempo => tempo.bpm.toFixed(2)))
+  if (tempos.size > 1) changes.push(`Plays at ${+bpm.toFixed(2)} BPM throughout. The file changes tempo ${plural(tempos.size - 1, 'time')}.`)
+  if (Math.abs(bpm - first) > 0.02) changes.push(`The tempo of ${Math.round(first)} BPM became ${bpm} BPM, the ${bpm > first ? 'slowest' : 'fastest'} Crust plays.`)
+  const meter = midi.meters.find(item => item.numerator !== 4 || item.denominator !== 4)
+  if (meter) changes.push(`Counted in 4/4 bars. The file uses ${meter.numerator}/${meter.denominator}.`)
+
+  // Loops, not spreads: a file may hold 200,000 notes.
+  const { timed, moved } = timing(midi)
+  let last = 0
+  for (const part of parts) for (const note of part.notes) last = Math.max(last, timed(note).start)
+  let bars = Math.floor(last / 32) + 1
+  if (bars > maxBars) {
+    const later = parts.reduce((sum, part) => sum + part.notes.filter(note => timed(note).start >= maxBars * 32).length, 0)
+    changes.push(`Kept the first ${maxBars} bars. ${plural(later, 'later note')} left out.`)
+    bars = maxBars
+  }
+
+  const counts = { ...emptyCounts(), moved: 0 }
+  const used = new Set<string>()
+  const written = parts.map((part, index) => {
+    const kind = instrumentFor(part.channel, part.program, part.label)
+    const base = cleanName(part.label, part.channel === drums ? 'Drums' : kind.name)
+    let name = base
+    for (let n = 2; used.has(name); n++) name = `${base.slice(0, 60)} ${n}`
+    used.add(name)
+    return partText(part, kind, name, index + 1, { bars, timed, moved, counts, indent: '  ', eol: '\n' })
+  })
+  // Notes past the last bar are already counted above.
+  changes.push(...placeChanges({ ...counts, later: 0 }, bars))
+  extras(midi, parts, changes)
+
+  const name = cleanName(title, 'Untitled').slice(0, 80)
+  const source = `// ${name}\nsetcpm(${cpm})\n\nstack(\n  ${written.map(item => item.text).join(',\n\n  ')}\n)\n`
+  const project = score(source)
+  if (project.length !== bars || project.tracks.some(track => !track.grid)) {
+    throw new Error('Crust could not arrange this MIDI file as step-grid tracks.')
+  }
+  const exact = exactNotes(parts, project.tracks, midi)
+  return { title: name, source, project, bpm, bars, tracks: written.map(item => item.track), changes, total, exact }
+}
+
+type Fit = {
+  bars: number, timed: (note: ParsedNote) => TimedNote, moved: (part: Part, count: number) => number,
+  counts: ReturnType<typeof emptyCounts> & { moved: number }, indent: string, eol: string, count?: number,
+}
+
+// A part's bars on its grid. A part uses sixteen steps when every note starts and ends on a sixteenth, unless the grid
+// is given. Velocities are measured against the part's loudest note, and the instrument's volume keeps synths balanced.
+function partBars(part: Part, fit: Fit) {
+  const notes = part.notes.map(fit.timed)
+  const count = fit.count ?? stepsFor(notes)
+  fit.counts.moved += fit.moved(part, count)
+  const bars = placeNotes(notes, fit.bars, count, fit.counts, true)
+  const soft = bars.some(bar => bar.values.some(value => value !== 1))
+  return { bars, count, notes: '<' + bars.map(bar => `[${bar.tokens.join(' ')}]`).join(' ') + '>', soft }
+}
+
+function partText(part: Part, kind: Instrument, name: string, orbit: number, fit: Fit) {
+  const { bars, count, notes, soft } = partBars(part, fit)
+  const text = trackText(kind, {
+    name, orbit, indent: fit.indent, eol: fit.eol, notes, velocity: soft ? velocityCall(bars) : '',
+  })
+  return { text, track: { name, instrument: kind.name, notes: part.notes.length, steps: count } as ArrangedTrack }
+}
+
+/** New tracks for an open project, ready for the session to append in one revision. */
+export type Addition = {
+  title: string
+  tracks: (ArrangedTrack & { text: string, synth: string, orbit: number, controls: Instrument['controls'] })[]
+  changes: string[]
+  total: number
+  exact: number
+  bpm: number
+  bars: number
+}
+
+/**
+ * Add the parts of a MIDI file to an open project as step-grid tracks. The project keeps its tempo and length.
+ * Only as many parts as there is room for join, the ones with the most notes first.
+ */
+export function arrangeInto(midi: ParsedMidi, project: Score, title: string, indent = '  ', eol = '\n'): Addition {
+  const changes: string[] = []
+  const room = 8 - project.tracks.length
+  if (room <= 0) throw new RangeError('A project holds up to eight tracks. Remove one to add the parts of a MIDI file.')
+  let parts = partsOf(midi).filter(part => part.notes.length)
+  const total = parts.reduce((sum, part) => sum + part.notes.length, 0)
+  parts = keepParts(parts, room, changes)
+  const counted = parts.reduce((sum, part) => sum + part.notes.length, 0)
+  const first = fileTempo(midi)
+  if (Math.abs(first - project.bpm) > 0.02) {
+    changes.push(`Plays at the project's ${+project.bpm.toFixed(2)} BPM. The file asks for ${+first.toFixed(2)} BPM.`)
+  }
+  const { timed, moved } = timing(midi)
+  const counts = { ...emptyCounts(), moved: 0 }
+  const names = new Set(project.tracks.map(track => track.name))
+  // superdough plays a track without .orbit() on orbit 1.
+  const orbits = new Set(project.tracks.map(track => track.controls.orbit?.value ?? 1))
+  const tracks = parts.map(part => {
+    const kind = instrumentFor(part.channel, part.program, part.label)
+    const base = cleanName(part.label, part.channel === drums ? 'Drums' : kind.name)
+    let name = base
+    for (let n = 2; names.has(name); n++) name = `${base.slice(0, 60)} ${n}`
+    names.add(name)
+    const orbit = Array.from({ length: 16 }, (_, i) => i).find(i => !orbits.has(i)) ?? 0
+    orbits.add(orbit)
+    const { text, track } = partText(part, kind, name, orbit, { bars: project.length, timed, moved, counts, indent, eol })
+    return { ...track, text, synth: kind.synth, orbit, controls: kind.controls }
+  })
+  changes.push(...placeChanges(counts, project.length))
+  extras(midi, parts, changes)
+  // Score the new tracks on their own to count the notes that play as written.
+  const alone = score(`stack(\n  ${tracks.map(track => track.text.replaceAll(eol + indent, '\n  ')).join(',\n\n  ')}\n)\n`)
+  const exact = exactNotes(parts, alone.tracks, midi)
+  if (exact > counted) throw new Error('Crust could not arrange this MIDI file as step-grid tracks.')
+  return { title: cleanName(title, 'Untitled').slice(0, 80), tracks, changes, total, exact, bpm: project.bpm, bars: project.length }
+}
+
+/** New bars for one track, from one part of a MIDI file, on the track's own grid. */
+export type Replacement = {
+  title: string
+  part: number
+  parts: string[]
+  bars: { tokens: string[], values: number[] }[]
+  count: number
+  changes: string[]
+  total: number
+  exact: number
+  bpm: number
+}
+
+/** Replace a track's notes with one part of a MIDI file, by default the part with the most notes. */
+export function arrangeTrack(midi: ParsedMidi, project: Score, index: number, title: string, choice?: number): Replacement {
+  const track = project.tracks[index]
+  if (!track?.grid) throw new RangeError('This track uses a rule outside the step grid. Edit it in Code.')
+  const all = partsOf(midi).filter(part => part.notes.length)
+  const part = choice ?? all.reduce((best, item, i) => item.notes.length > all[best].notes.length ? i : best, 0)
+  if (!all[part]) throw new RangeError('Choose a part of the MIDI file.')
+  const changes: string[] = []
+  const first = fileTempo(midi)
+  if (Math.abs(first - project.bpm) > 0.02) {
+    changes.push(`Plays at the project's ${+project.bpm.toFixed(2)} BPM. The file asks for ${+first.toFixed(2)} BPM.`)
+  }
+  const { timed, moved } = timing(midi)
+  const counts = { ...emptyCounts(), moved: 0 }
+  const count = track.grid[0].steps.length
+  const { bars, notes } = partBars(all[part], { bars: project.length, timed, moved, counts, indent: '', eol: '\n', count })
+  changes.push(...placeChanges(counts, project.length))
+  if (count === 16 && stepsFor(all[part].notes.map(timed)) === 32) {
+    changes.push(`${track.name} has 16 steps a bar. Set its Grid to 32 in the Inspector for finer timing.`)
+  }
+  const ignored = midi.tracks.reduce((sum, item) => sum + item.ignored, 0)
+  if (ignored) changes.push(`${plural(ignored, 'pitch bend, controller or other message', 'pitch bends, controllers and other messages')} left out.`)
+  const alone = score(`note("${notes}")${bars.some(bar => bar.values.some(value => value !== 1)) ? velocityCall(bars) : ''}.s("sine")\n`)
+  const exact = exactNotes([all[part]], alone.tracks, midi)
+  return {
+    title: cleanName(title, 'Untitled').slice(0, 80), part, parts: all.map(partName),
+    bars: bars.map(({ tokens, values }) => ({ tokens, values })), count, changes, total: all[part].notes.length, exact, bpm: project.bpm,
+  }
 }

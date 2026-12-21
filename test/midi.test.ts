@@ -176,3 +176,75 @@ test('a file that fills every limit still opens', () => {
     assert.ok(track.notes.length <= limits.notes && track.velocity!.text.length <= limits.velocity)
   }
 })
+
+test('a MIDI file joins an open project as new tracks at its tempo and length, in one undo step', async () => {
+  const { createSession } = await import('../src/session/session.ts')
+  const { arrangeInto } = await import('../src/import/arrange.ts')
+  const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+  const session = createSession(source)
+  const file = parseMidi(encodeMidi('Riff', 90, [
+    { name: 'Sub Bass', channel: 0, notes: notes([[0, 1, 36], [1.5, 0.5, 40], [40, 1, 36]]) },
+    { name: 'Pad', channel: 1, notes: notes([[0, 4, 60], [0, 4, 64]]) },
+    { name: 'Lead', channel: 2, notes: notes([[0, 1, 72]]) },
+    { name: 'Spare', channel: 3, notes: notes([[0, 1, 50]]) },
+  ]))
+  const { indent, eol } = session.layout()
+  const plan = arrangeInto(file, session.project, 'Riff', indent, eol)
+  // Five tracks leave room for three. The busiest parts join on free buses, and the project keeps its tempo and bars.
+  assert.deepEqual(plan.tracks.map(track => [track.name, track.orbit, track.steps]), [['Sub Bass 2', 5, 16], ['Pad', 6, 16], ['Lead', 7, 16]])
+  assert.deepEqual(plan.changes, [
+    'Kept the 3 parts with the most notes. 1 part with 1 note left out.',
+    "Plays at the project's 104 BPM. The file asks for 90 BPM.",
+    '1 note after bar 8 left out. The project is 8 bars long.',
+  ])
+  assert.equal(plan.total, 7)
+  assert.equal(plan.exact, 5)
+  const before = session.project.tracks.map(track => source.slice(track.start, track.end))
+  session.appendTracks(plan.tracks)
+  assert.equal(session.project.tracks.length, 8)
+  assert.equal(session.project.length, 8)
+  assert.deepEqual(session.project.tracks.slice(0, 5).map(track => session.project.source.slice(track.start, track.end)), before)
+  assert.match(session.project.source, /\/\/ Sub Bass 2\n {2}note\("<\[c2 _ _ _ ~ ~ e2 _ ~/)
+  assert.ok(session.project.tracks.slice(5).every(track => track.grid))
+  session.undo()
+  assert.equal(session.project.source, source)
+  for (let i = 0; i < 3; i++) session.addTrack('keys')
+  assert.throws(() => arrangeInto(file, session.project, 'Riff'), /up to eight tracks/)
+})
+
+test('a MIDI part replaces one track’s notes on that track’s grid, and the user can pick the part', async () => {
+  const { createSession } = await import('../src/session/session.ts')
+  const { arrangeTrack } = await import('../src/import/arrange.ts')
+  const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+  const session = createSession(source)
+  const bass = session.project.tracks.findIndex(track => track.name === 'Sub Bass')
+  const file = parseMidi(encodeMidi('Line', 104, [
+    { name: 'Busy', channel: 0, notes: notes([[0, 0.5, 36, 127], [0.53125, 0.25, 43, 64], [2.125, 0.25, 45, 127], [4, 1, 38, 127]]) },
+    { name: 'Calm', channel: 1, notes: notes([[0, 4, 31]]) },
+  ]))
+  const plan = arrangeTrack(file, session.project, bass, 'Line')
+  assert.equal(plan.part, 0)
+  assert.deepEqual(plan.parts, ['Busy · channel 1 · 4 notes', 'Calm · channel 2 · 1 note'])
+  assert.equal(plan.count, 16)
+  assert.deepEqual(plan.changes, ['2 notes moved to the nearest step.', 'Sub Bass has 16 steps a bar. Set its Grid to 32 in the Inspector for finer timing.'])
+  assert.deepEqual(plan.bars[0].tokens, ['c2', '_', 'g2', ...Array(6).fill('~'), 'a2', ...Array(6).fill('~')])
+  assert.deepEqual(plan.bars[1].tokens, ['d2', '_', '_', '_', ...Array(12).fill('~')])
+  assert.equal(plan.bars[0].values[2], 0.5)
+  const ids = session.project.tracks.map(track => track.id)
+  const others = session.project.tracks.map(track => source.slice(track.start, track.end))
+  session.replaceNotes(bass, plan.bars)
+  const track = session.project.tracks[bass]
+  assert.deepEqual(track.grid![0].steps.map(step => step.note), plan.bars[0].tokens)
+  assert.ok(track.velocity)
+  assert.deepEqual(session.project.tracks.map(item => item.id), ids)
+  session.project.tracks.forEach((item, i) => {
+    if (i !== bass) assert.equal(session.project.source.slice(item.start, item.end), others[i])
+  })
+  session.undo()
+  assert.equal(session.project.source, source)
+
+  const calm = arrangeTrack(file, session.project, bass, 'Line', 1)
+  assert.deepEqual(calm.bars[0].tokens, ['g1', ...Array(15).fill('_')])
+  assert.deepEqual(calm.changes, [])
+  assert.equal(calm.exact, 1)
+})
