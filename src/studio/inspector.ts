@@ -12,6 +12,8 @@ export interface InspectorActions {
   report(error: unknown): void
   /** A sampled instrument was chosen. Load it. */
   sounds(): void
+  /** Pick a MIDI file whose notes replace this track's. */
+  midi(index: number): void
 }
 
 // What superdough's synths use when a track has no envelope calls.
@@ -120,6 +122,8 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   get('shift-right').onclick = () => shift(1)
   const reverse = () => place((note, steps) => ({ ...note, step: steps - note.step - note.length }))
   get('reverse').onclick = reverse
+  const replace = get<HTMLButtonElement>('replace-notes')
+  replace.onclick = () => actions.midi(session.selected)
   // Removing a track asks first. Undo still brings it back exactly.
   const dialog = get<HTMLDialogElement>('remove-dialog')
   const remove = get<HTMLButtonElement>('remove-track')
@@ -173,6 +177,8 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     get('step-count').textContent = notes ? `${count} / ${total}` : 'Rule'
     pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
     for (const button of tools) button.disabled = !count
+    replace.disabled = !track.grid
+    replace.title = track.grid ? '' : 'Only a track on the step grid takes notes from a MIDI file.'
     const only = session.project.tracks.length === 1
     remove.disabled = only
     remove.title = only ? 'A project keeps at least one track.' : ''

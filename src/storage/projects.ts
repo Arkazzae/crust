@@ -4,11 +4,17 @@ import { identity, newId } from '../project/identity.ts'
 import { limits, ticks } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get } from '../studio/dom.ts'
-import { arrangeMidi } from '../import/arrange.ts'
+import { arrangeInto, arrangeMidi, arrangeTrack } from '../import/arrange.ts'
 import { midiLimits, parseMidi } from '../import/midi.ts'
-import { showMidi } from '../studio/midi.ts'
+import { showAddition, showMidi, showReplacement } from '../studio/midi.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
 import type { Library, LocalProject, State } from './library.ts'
+
+/** Where a file was dropped: anywhere, onto the Arranger or Browser, or onto one track. */
+export type DropTarget = { kind: 'open' } | { kind: 'add' } | { kind: 'track', index: number }
+
+const isMidi = (file: File) => /\.midi?$/i.test(file.name) || /^audio\/(x-)?midi?$/.test(file.type)
+const isText = (file: File) => /\.(strudel|txt)$/i.test(file.name)
 
 interface Actions {
   closeMenu(): void
@@ -140,10 +146,12 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     actions.closeMenu()
     picker.click()
   }
-  picker.onchange = async () => {
+  picker.onchange = () => {
     const file = picker.files?.[0]
     picker.value = ''
-    if (!file) return
+    if (file) void openText(file)
+  }
+  async function openText(file: File) {
     const current = ++request
     const title = file.name.replace(/\.(strudel|txt)$/i, '').trim().slice(0, 80) || 'Untitled'
     let text
@@ -162,29 +170,87 @@ export function mountProjects(session: Session, library: Library, demo: string, 
   // A MIDI file becomes a new project after the user has seen what the step grid changes.
   // Its bytes are never offered as a .strudel file.
   const midi = get<HTMLInputElement>('midi-file')
-  get('import-midi').onclick = () => {
+  // The picker does what a drop on the same place would do. The target is kept until a file arrives.
+  // A track is remembered by its ID, since tracks can move while the picker is open.
+  let midiTarget: DropTarget = { kind: 'open' }
+  let midiTrack = ''
+  function chooseMidi(target: DropTarget) {
     actions.closeMenu()
+    midiTarget = target
+    midiTrack = target.kind === 'track' ? session.project.tracks[target.index]?.id ?? '' : ''
     midi.click()
   }
-  midi.onchange = async () => {
+  get('import-midi').onclick = () => chooseMidi({ kind: 'open' })
+  get('add-midi').onclick = () => chooseMidi({ kind: 'add' })
+  midi.onchange = () => {
     const file = midi.files?.[0]
     midi.value = ''
     if (!file) return
+    if (midiTarget.kind !== 'track') return void openMidi(file, midiTarget)
+    const index = session.project.tracks.findIndex(track => track.id === midiTrack)
+    if (index >= 0) void openMidi(file, { kind: 'track', index })
+  }
+
+  // The same file opens as a new project, joins this one as new tracks, or gives one track its notes.
+  async function openMidi(file: File, target: DropTarget) {
     const current = ++request
     const title = file.name.replace(/\.midi?$/i, '').trim().slice(0, 80) || 'Untitled'
-    let plan
+    let parsed
     try {
       if (file.size > midiLimits.bytes) throw new RangeError('Choose a MIDI file up to 1 MB.')
+      if (target.kind !== 'open' && session.dirty) throw new Error('Apply or revert the Code draft first.')
       const bytes = new Uint8Array(await file.arrayBuffer())
       if (current !== request) return
-      plan = arrangeMidi(parseMidi(bytes), title)
+      parsed = parseMidi(bytes)
+      if (target.kind === 'open') {
+        const plan = arrangeMidi(parsed, title)
+        showMidi(plan, () => {
+          if (current === request) activate(plan.project, undefined, plan.title)
+        })
+      } else if (target.kind === 'add') {
+        const { indent, eol } = session.layout()
+        const plan = arrangeInto(parsed, session.project, title, indent, eol)
+        const before = session.project.source
+        showAddition(plan, () => {
+          if (current !== request || session.project.source !== before) return
+          attempt(() => session.appendTracks(plan.tracks), title)
+        })
+      } else {
+        const track = session.project.tracks[target.index]
+        const before = session.project.source
+        const midiFile = parsed
+        const show = (part?: number) => {
+          const plan = arrangeTrack(midiFile, session.project, target.index, title, part)
+          showReplacement(plan, { name: track.name, sound: track.synth }, show, () => {
+            if (current !== request || session.project.source !== before) return
+            attempt(() => session.replaceNotes(target.index, plan.bars), title)
+          })
+        }
+        show()
+      }
     } catch (error) {
       if (current === request) showError(error, title)
-      return
     }
-    showMidi(plan, () => {
-      if (current === request) activate(plan.project, undefined, plan.title)
-    })
+  }
+
+  // A change the dialog confirmed can still fail its checks. Then nothing is written and the reason shows.
+  function attempt(change: () => void, title: string) {
+    try {
+      change()
+    } catch (error) {
+      showError(error, title)
+    }
+  }
+
+  /** Files dropped on the page. One file at a time: a .strudel file opens, a MIDI file goes where it was dropped. */
+  function drop(files: readonly File[], target: DropTarget) {
+    const file = files[0]
+    if (!file) return
+    const title = file.name.trim().slice(0, 80) || 'Untitled'
+    if (files.length > 1) return showError(new RangeError('Drop one file at a time.'), title)
+    if (isMidi(file)) return void openMidi(file, target)
+    if (isText(file)) return void openText(file)
+    showError(new RangeError('Crust opens .strudel and MIDI files. Drop one of those.'), title)
   }
 
   const dialog = get<HTMLDialogElement>('rename-dialog')
@@ -213,5 +279,5 @@ export function mountProjects(session: Session, library: Library, demo: string, 
 
   const last = projects.get(preferences.active)
   if (!last || !reopen(last)) save()
-  return { save }
+  return { save, drop, chooseMidi }
 }

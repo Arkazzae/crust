@@ -91,6 +91,10 @@
 
 #midi-dialog { width: min(35rem, 94vw) }
 #midi-summary { margin-top: 0.375rem; font: 0.75rem var(--mono); color: var(--soft) }
+#midi-part-field { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.75rem; font-size: 0.8125rem; color: var(--soft) }
+#midi-part-field[hidden] { display: none }
+#midi-part-field .preset { margin: 0; min-width: 0 }
+#midi-part-field select { max-width: min(26rem, 70vw) }
 #midi-tracks { width: 100%; margin-top: 0.75rem; border-collapse: collapse; font-size: 0.8125rem }
 #midi-tracks th { padding: 0 0.5rem 0.375rem 0; text-align: left; font-size: 0.75rem; font-weight: 600; color: var(--soft) }
 #midi-tracks td { padding: 0.375rem 0.5rem 0.375rem 0; border-top: 1px solid #ffffff14; overflow-wrap: anywhere }

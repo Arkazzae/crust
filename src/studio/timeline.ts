@@ -165,6 +165,7 @@ function row(track: Voice, i: number) {
   const header = create('div', 'track')
   const lane = create('div', 'lane')
   header.dataset.trackId = track.id
+  lane.dataset.trackId = track.id
   header.style.setProperty('--tint', color)
   lane.style.setProperty('--tint', color)
   const name = button(track.name, track.name, () => {})
