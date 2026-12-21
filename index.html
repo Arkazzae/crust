@@ -28,6 +28,7 @@
           <button id="import"><i data-icon="upload"></i>Import .strudel…</button>
           <input type="file" id="file" accept=".strudel,.txt,text/plain" hidden>
           <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
+          <button id="export-audio"><i data-icon="waveform"></i>Export audio or MIDI…</button>
           <button id="restore"><i data-icon="undo"></i>Restore demo</button>
           <strong>Display</strong>
           <label><input id="elapsed" type="checkbox">Show elapsed time</label>
@@ -269,6 +270,47 @@
       <button type="button" class="primary" id="confirm-remove">Remove</button>
     </div>
   </dialog>
+  <dialog id="export-dialog" aria-labelledby="export-title">
+    <form method="dialog"><h2 id="export-title">Export audio or MIDI</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <form id="export-form">
+      <fieldset id="export-fields">
+        <label for="export-format">Format</label>
+        <select id="export-format">
+          <option value="wav">WAV</option>
+          <option value="flac">FLAC</option>
+          <option value="mp3">MP3</option>
+          <option value="opus">Ogg Opus</option>
+          <option value="midi">MIDI</option>
+        </select>
+        <label for="export-quality" data-audio>Quality</label>
+        <select id="export-quality" data-audio></select>
+        <label for="export-rate" data-audio>Sample rate</label>
+        <select id="export-rate" data-audio>
+          <option value="44100">44.1 kHz</option>
+          <option value="48000" selected>48 kHz</option>
+        </select>
+        <label for="export-content">Tracks</label>
+        <select id="export-content">
+          <option value="mix">Full mix</option>
+          <option value="stems">Stems, one file per track (.zip)</option>
+          <option value="track">Selected track</option>
+        </select>
+        <label for="export-loops">Loops</label>
+        <input id="export-loops" type="number" min="1" max="16" step="1" value="1">
+        <label for="export-tail" data-audio>Tail (seconds)</label>
+        <input id="export-tail" type="number" min="0" max="10" step="0.5" value="2" data-audio>
+        <label class="check" data-audio><input id="export-normalize" type="checkbox" checked>Normalize peaks to −1 dBFS</label>
+      </fieldset>
+      <p id="export-summary"></p>
+      <p class="export-note">Exports the applied source with every track. Monitor mute, solo and level stay out of the file.</p>
+      <progress id="export-progress" max="1" value="0" hidden></progress>
+      <p id="export-status" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-export">Cancel</button>
+        <button class="primary" type="submit" id="start-export">Export</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="problem" aria-labelledby="problem-title">
     <form method="dialog"><h2 id="problem-title">Could not open project</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <p id="problem-message"></p>
@@ -282,9 +324,9 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials or pick a preset, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project or export a .strudel file.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials or pick a preset, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, export a .strudel file or render audio and MIDI.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
-      <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty.</p>
+      <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty. MP3 export uses <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a> (LGPL-3.0) in a separate worker.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
     </div>
     <dl id="shortcut-list">

@@ -13,6 +13,7 @@ import { mountMixer } from './studio/mixer.ts'
 import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
+import { mountExport } from './studio/export.ts'
 import { mountCode } from './code/view.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
@@ -46,6 +47,12 @@ async function openStudio() {
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
+  const exporter = mountExport(session, {
+    release() {
+      transport.stop()
+      audio.detach()
+    },
+  })
   // The Browser lists presets for the device shown in the rack.
   let deviceShown = () => {}
   const devices = mountDevices(session, 'Prism', {
@@ -275,6 +282,10 @@ async function openStudio() {
     if (settings.open) closeMenu()
   }
   get('export').onclick = () => exportProject()
+  get('export-audio').onclick = () => {
+    settings.open = false
+    exporter.open()
+  }
   get('reset-mix').onclick = () => {
     level.value = '72'
     muted = false

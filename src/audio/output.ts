@@ -90,7 +90,8 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
       void clock.start().catch(report)
     },
     stop() {
-      clock?.stop()
+      if (!clock) return
+      clock.stop()
       // SuperDough replaces the destination when it clears outstanding tails.
       resetGlobalEffects()
       connect()
@@ -102,5 +103,14 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     setEnd(cycle) { end = cycle },
   }
 
-  return { engine, refresh, setTempo, setVolume, level }
+  // An offline render closes the live context. The next Play prepares a new one.
+  function detach() {
+    clock?.stop()
+    clock = undefined
+    ready = undefined
+    output = undefined
+    analysers = []
+  }
+
+  return { engine, refresh, setTempo, setVolume, level, detach }
 }

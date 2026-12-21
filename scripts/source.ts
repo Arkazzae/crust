@@ -29,8 +29,14 @@ for (const name of engines) {
   }
 }
 
+// The MP3 encoder is LGPL-3.0. Ship the exact module the build bundles beside its license.
+for (const file of ['package.json', 'README.md', 'dist/lamejs.js']) {
+  add('node_modules/@breezystack/lamejs/' + file, 'upstream/@breezystack/lamejs/' + file)
+}
+for (const file of ['LGPL-3.0.txt', 'GPL-3.0.txt']) add('docs/licenses/' + file, 'upstream/@breezystack/lamejs/' + file)
+
 for (const name of [...engines, '@phosphor-icons/core', '@fontsource-variable/archivo',
-  '@fontsource/ibm-plex-mono', 'acorn', 'fraction.js', 'nanostores']) {
+  '@fontsource/ibm-plex-mono', 'acorn', 'fraction.js', 'nanostores', '@breezystack/lamejs', 'fflate']) {
   add('node_modules/' + name + '/LICENSE', 'upstream/' + name + '/LICENSE')
 }
 for (const file of ['monaco-editor/LICENSE', 'monaco-editor/ThirdPartyNotices.txt', '@vscode/diff/LICENSE',
@@ -50,6 +56,10 @@ https://codeberg.org/uzu/strudel
 
 Code uses Microsoft Monaco Editor (MIT), installed by npm ci with the other
 pinned dependencies. Its notices are in upstream/monaco-editor/.
+
+MP3 export loads LAME through @breezystack/lamejs (LGPL-3.0) in a separate
+worker. Its module and license are in upstream/@breezystack/lamejs/. Stem
+export zips files with fflate (MIT).
 
 Glass Prelude adapts bars 1–8 of J. S. Bach's Prelude in C major, BWV 846,
 from the public-domain Bach-Gesellschaft edition, volume XIV, edited by
