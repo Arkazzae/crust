@@ -36,12 +36,14 @@ function checkPreset(entry: unknown): UserPreset {
       preset.sound = value as Preset['sound']
       continue
     }
+    // A preset leaves a kept control, such as the track Pump lowers, as it is.
+    if (item.keeps?.includes(key as Parameter)) continue
     const control = item.controls.find(c => c.key === key)
     if (!control || typeof value !== 'number') throw new RangeError(`${item.name} has no control ${key}.`)
     validate(control, value)
     preset[key as Parameter] = value
   }
-  if (item.id === 'nova' ? !preset.sound : item.controls.some(c => preset[c.key] === undefined)) {
+  if (item.id === 'nova' ? !preset.sound : item.controls.some(c => !item.keeps?.includes(c.key) && preset[c.key] === undefined)) {
     throw new RangeError(`${checked} needs ${item.id === 'nova' ? 'a sound' : 'a value for every control'}.`)
   }
   return { device: item.id, name: checked, values: preset }

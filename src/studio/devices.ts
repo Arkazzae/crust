@@ -3,6 +3,7 @@ import { fraction } from '../devices/controls.ts'
 import {
   deviceOf, devices, isOn, presetChanges, presetOf, presetsOf, type Device, type DeviceId, type Preset,
 } from '../devices/devices.ts'
+import { defaultTarget, targetText } from '../project/orbits.ts'
 import type { Parameter, Span } from '../project/read.ts'
 import { bindDial } from './dial.ts'
 import { create, get, icon, pressed } from './dom.ts'
@@ -26,10 +27,11 @@ const colors: Record<DeviceId, string[]> = {
   halo: ['#ff7ab8', '#ffc1e0', '#b58cff'],
   tide: ['#3fb6ff', '#8ff0ff'],
   press: ['#a5c34a', '#e5f29a'],
+  pump: ['#ff5f6d', '#ffb199'],
   nova: ['#ffcf5a'],
 }
 
-function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d]: number[], phase: number) {
+function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e]: number[], phase: number) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   if (!w || !h) return
@@ -72,6 +74,14 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d]: number[], pha
         // Tremolo shapes the level of a steady tone.
         const swell = 1 - b * 0.5 * (1 + sin(2 * PI * x * (1 + a * 6) + phase))
         v = 0.62 * swell * sin(26 * PI * x + f * 0.6) * (0.55 + f * 0.45)
+      } else if (id === 'pump') {
+        // Each beat dips the target and lets it swell back. Depth sets the dip, the others its timing.
+        // Phase moves a quarter turn per cycle, so this scrolls one dip per beat.
+        const beat = ((x * 2 - phase * 8 / PI) % 1 + 1) % 1
+        const dip = 0.01 + d * 0.25
+        const swell = 0.03 + e * 0.35
+        const level = 1 - b * (beat < dip ? beat / dip : Math.exp(-(beat - dip) / swell))
+        v = 0.8 * level * sin(30 * PI * x + f * 0.6) * (0.55 + f * 0.45)
       } else if (id === 'press') {
         // The transfer curve bends at the threshold. A higher ratio flattens what is above it.
         const knee = 0.25 + a * 0.6
@@ -113,7 +123,9 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   const track = () => session.project.tracks[selected]
   const active = (item: Device) => isOn(item, track().controls)
   function fallback(item: Device, i: number) {
-    return memory.get(track().id)?.get(item.id)?.[i] ?? Object.values(item.presets)[0][item.controls[i].key]!
+    const key = item.controls[i].key
+    const start = key === 'duckorbit' ? defaultTarget(session.project.tracks, selected) : Object.values(item.presets)[0][key]!
+    return memory.get(track().id)?.get(item.id)?.[i] ?? start
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
   const named = (item: Device) => Object.fromEntries(item.controls.map((c, i) => [c.key, values(item)[i]]))
@@ -250,6 +262,10 @@ export function mountDevices(session: Session, preference: string, actions: Devi
         session, index: selected, control: c, name: `${current.name} ${c.label}`,
         fallback: fallback(current, i), original: voice.initial?.[c.key] ?? fallback(current, i), enabled: on,
         report: actions.report,
+        describe: c.key === 'duckorbit' ? value => {
+          const target = targetText(session.project.tracks, value)
+          return { text: target.text, full: target.full, warn: on && target.empty }
+        } : undefined,
         touched() {
           focus = c.key
           writeExpression()
