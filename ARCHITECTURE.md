@@ -112,6 +112,12 @@ The [encoders](src/export/) work on plain sample arrays and need no browser APIs
 
 **Try it.** Export stems and the mix as 32-bit float WAV without normalizing. The stems add up to the mix, apart from the noise in each reverb. [Unit tests](test/export.test.ts) decode FLAC and check WAV, MIDI and Ogg bytes. [Browser tests](test/browser/export.spec.ts) decode every format and play again afterwards.
 
+## Sampled instruments
+
+[Sampled instruments](src/project/sounds.ts) use the names and maps the Strudel REPL loads from `strudel.b-cdn.net`, so a file sounds the same in both. Crust lists only packs with a stated licence and asks before the first request. [The loader](src/audio/sounds.ts) fetches a pack's map, keeps only the listed sounds with plain paths inside the pack's folder, and fetches only the recordings the tracks' notes use, without cookies or a referrer. It reads the notes over the first 128 bars, the longest export, because playback continues past the project's end and a rule can change between loops. For each note it takes the closest key the way SuperDough picks it, the first listed key on a tie, and registers the loaded keys in the map's order, so SuperDough picks the same key as the Strudel REPL. SuperDough gets each file as a local blob, because its own loader would request the file again and keep a failed load for good. Live playback leaves a track out until its sound has a recording, so SuperDough never fetches on its own. A note whose key is still loading, or failed to load, plays from the nearest loaded one. Export waits for every recording the tracks it plays need.
+
+Soundfonts and wavetables are left out for now. Soundfonts need the `@strudel/soundfonts` package and a second host, and the wavetables the REPL loads state no licence.
+
 ## Input and dependencies
 
 Project files are data. Validate their shape, sizes and parameter ranges before changing the current session. Opening a file must never execute arbitrary JavaScript. Keep unrecognized source intact and explain which expressions are available in Code only. Include the Strudel copyright, license and corresponding source with integrated builds.

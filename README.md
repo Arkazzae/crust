@@ -131,6 +131,19 @@ A Pump preset changes the dip and keeps the target. A target with no track on it
 
 The **Master** strip at the end adds **Gain**, a three-band EQ and a **Limiter** that holds peaks under −0.3 dBFS. **Low** shelves at 120 Hz, **Mid** peaks at 1 kHz and **High** shelves at 8 kHz, each by up to ±12 dB. Double-click a master fader to return it to 0 dB. The master is not part of the source, because SuperDough has no EQ or master chain. Crust keeps it with the project in this browser, outside undo, and the `.strudel` file plays without it.
 
+## Sampled instruments
+
+**Sampled** in the Browser and the **+** menu adds recorded instruments: **Grand Piano**, **Marimba**, **Vibraphone**, **Kalimba**, **Bass Drum**, **Snare Drum**, **Hi-hat** and **Clap**. **Sound** in the Inspector and Nova's oscillator menu list more, such as harp, tenor sax and cowbell. The track gains `.s("piano")` or `.s("bassdrum1")`, the names the Strudel REPL loads by default, so the `.strudel` file plays there as it is.
+
+The recordings are not part of Crust. They load from `strudel.b-cdn.net`, the server the Strudel REPL uses, and only after you allow it. Crust asks before the first request, when a track gets a sampled sound or when you press **Play**, **Load sounds** or **Export**. The question lists where the recordings come from. Until you allow it, its track stays silent and a note says so. Once you allow it, a project's recordings load as soon as it opens or changes, and **Play** does not wait for them. Only the recordings your notes use load, as in the Strudel REPL, so a piano part needs a few files rather than one per key. **Load sampled instruments** in the gear menu changes your choice for this browser. Crust sends no cookies and no referrer with these requests, and the server sees your IP address.
+
+A drum plays its recording as is on `c2`, where a new step on a drum track starts. Other notes play it higher or lower. Nova's filter envelope, pitch envelope and filter LFO shape samples too. An export loads the recordings first and fails with a message when they cannot load.
+
+| Pack | Sounds | Licence |
+| --- | --- | --- |
+| [Versilian Community Sample Library](https://github.com/sgossner/VCSL) | Marimba, vibraphone, glockenspiel, kalimba, harp, tenor sax, pipe organ, harmonica, tubular bells, alto recorder and ten drums | CC0 1.0 |
+| [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | Grand piano | CC BY 3.0 |
+
 ## Save and reopen projects
 
 Crust autosaves in this browser on this site. The last project reopens paused, with the selected track, cue, device, view and master. If you left a draft in Code, you can review it before pressing **Apply**. Even an empty or invalid draft stays separate from the playable version.

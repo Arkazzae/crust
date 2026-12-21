@@ -159,7 +159,9 @@ Use what Strudel already offers: sidechain ducking between orbits and shared orb
 
 ### 13. Network sounds
 
-Samples, drum kits, soundfonts and wavetables load files over the network. Decide on bundling, third-party requests and sample licenses first, and give the pastry test the same sound maps.
+[Load sampled instruments](../README.md#sampled-instruments), [inspect the loader](../src/audio/sounds.ts) or [read the sound tests](../test/browser/sounds.spec.ts).
+
+Samples, drum kits, soundfonts and wavetables load files over the network. Crust bundles none of them. It loads the Strudel REPL's own maps from one host after the user allows it, and only from packs with a stated licence. The `.strudel` file keeps the REPL's names, so the pastry test compares the same events in both. Soundfonts and wavetables wait for a dependency and a licence.
 
 ## Checks and scope
 
