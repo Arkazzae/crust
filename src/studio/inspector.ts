@@ -18,6 +18,8 @@ export interface InspectorActions {
   /** Pick a MIDI file whose notes replace this track's. */
   midi(index: number): void
   samples: Pick<Samples, 'choose' | 'rename' | 'info' | 'ready'>
+  /** A bar as the other views show it, and a call before an edit so that a take on the track is written first. */
+  notes: { at(index: number, bar: number): readonly string[], settle(index: number): void }
 }
 
 const envelope: [Parameter, string][] = [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]
@@ -38,7 +40,11 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     if (sampleOf(sound.value)) actions.sounds()
   }
   const grid = get<HTMLSelectElement>('resolution')
-  grid.onchange = () => attempt(() => session.setResolution(session.selected, Number(grid.value)))
+  grid.onchange = () => {
+    const steps = Number(grid.value)
+    actions.notes.settle(session.selected)
+    attempt(() => session.setResolution(session.selected, steps))
+  }
 
   // An own sample: its name, base note, how long it plays and where it starts and ends.
   const own = get('own-sample')
@@ -168,6 +174,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   function transform(change: (notes: string[]) => string[]) {
     const index = session.selected
     const bar = session.bar
+    actions.notes.settle(index)
     attempt(() => session.setNotes(index, bar, change([...session.notesAt(index, bar)])))
   }
 
@@ -175,6 +182,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   function place(at: (note: Note, steps: number) => Note) {
     const index = session.selected
     const bar = session.bar
+    actions.notes.settle(index)
     attempt(() => {
       const tokens = session.notesAt(index, bar)
       const moved = moveNotes(tokens, session.velocitiesAt(index, bar), note => at(note, tokens.length))
@@ -244,7 +252,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     drawEnvelope()
     const bar = session.bar
     get('inspector-bar').textContent = 'Bar ' + pad(bar + 1)
-    const notes = track.grid ? session.notesAt(index, bar) : undefined
+    const notes = track.grid ? actions.notes.at(index, bar) : undefined
     const count = notes?.filter(note => note !== rest).length ?? 0
     const total = notes?.length ?? ticks
     if (pattern.childElementCount !== total) pattern.replaceChildren(...Array.from({ length: total }, () => create('i')))

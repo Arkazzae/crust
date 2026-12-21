@@ -1,6 +1,7 @@
 import { level, type Span, type Track } from './read.ts'
 
-export type Step = Span & { note: string }
+/** A step, marked while a take that is still recording plays there. */
+export type Step = Span & { note: string, taken?: boolean }
 export type Token = Span & { text: string }
 /** One bar of notes, and its velocity steps when the track has a .velocity() call. */
 export type Bar = Span & { steps: Step[], velocity?: Span & { steps: Token[] } }

@@ -1,5 +1,5 @@
 import { emptyCounts, placeNotes, type TimedNote } from '../import/place.ts'
-import { midi, notesIn } from '../project/grid.ts'
+import { midi, notesIn, rest } from '../project/grid.ts'
 
 /**
  * A note played during a take. Times are cycles on the transport's own count, which keeps rising across loops, so a
@@ -24,20 +24,26 @@ export type TakeOptions = {
 const wrap = (value: number, size: number) => ((value % size) + size) % size
 
 /**
- * The bar an overdub plays in one cycle of the transport's count, while it is still recording: the project's bar there
- * with the notes the take placed in the cycles before it. A note from the same cycle waits for the next pass, because
- * the player has just heard it, also when it was played a little early and its step is still to come. When the take
- * ends, the same notes are written the same way.
+ * The bar the track plays in one cycle of the transport's count, while a take is still recording into it.
+ *
+ * An overdub plays the project's bar with the notes the take placed in the cycles before it. A note from the same cycle
+ * waits for the next pass, because the player has just heard it, also when it was played a little early and its step is
+ * still to come. When the take ends, the same notes are written the same way.
+ *
+ * A take that replaces clears every step as the playhead gets there, notes of its own earlier passes too, so the only
+ * notes left are the ones being played.
  */
-export function takeBar(notes: readonly TakeNote[], bars: readonly TakeBar[], cycle: number, options: Omit<TakeOptions, 'to' | 'mode'>) {
-  const { route = (at: number) => at, length } = options
+export function takeBar(notes: readonly TakeNote[], bars: readonly TakeBar[], cycle: number, options: Omit<TakeOptions, 'to'>): TakeBar {
+  const { route = (at: number) => at, from, length, count, mode } = options
+  if (mode === 'replace') return { tokens: Array<string>(count).fill(rest), values: Array<number>(count).fill(1) }
   const index = wrap(Math.floor(route(cycle)), length)
-  return cycle <= options.from ? bars[index] : placeTake(notes, bars, { ...options, to: cycle, mode: 'overdub' }).bars[index]
+  return cycle <= from ? bars[index] : placeTake(notes, bars, { ...options, to: cycle }).bars[index]
 }
 
 /**
  * Fit a take into a track's bars, each note on its nearest step. A note played up to half a step before recording
- * began lands on its first step. Returns every bar, with those the take did not touch exactly as they were.
+ * began lands on its first step. Returns every bar, with those the take did not touch exactly as they were, and the
+ * steps, counted from the first bar, where the take starts a note.
  */
 export function placeTake(notes: readonly TakeNote[], bars: readonly TakeBar[], options: TakeOptions) {
   const { from, to, length, count, mode, route = (cycle: number) => cycle } = options
@@ -89,5 +95,5 @@ export function placeTake(notes: readonly TakeNote[], bars: readonly TakeBar[], 
   })
   const changed = result.some((bar, index) => bar.tokens.join() !== bars[index].tokens.join()
     || bar.values.some((value, i) => value !== (bars[index].values[i] ?? 1)))
-  return { bars: result, counts, recorded, changed }
+  return { bars: result, counts, recorded, changed, started }
 }

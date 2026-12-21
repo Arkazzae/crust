@@ -1,6 +1,6 @@
 import { audioTimeOf } from '../audio/live.ts'
 import type { Clicks } from '../audio/output.ts'
-import { barPattern, type Voice } from '../audio/score.ts'
+import { barPattern, withTake, type Voice } from '../audio/score.ts'
 import type { Transport } from '../audio/transport.ts'
 import { placeChanges } from '../import/place.ts'
 import { placeTake, takeBar, type TakeMode, type TakeNote } from '../live/take.ts'
@@ -26,6 +26,8 @@ export interface RecordActions {
   report(error: unknown): void
   /** Whether Studio is on show, so the take can be seen as it lands. */
   studio(): boolean
+  /** Show a track as the take would leave it now, or as it is written once the take has ended. */
+  show(track: Voice | undefined): void
   /** An audio take shares the button, the count-in and the keys that stop a take. */
   voice: { readonly active: boolean, stop(stamp?: number): void, finish(stamp?: number): void, cancel(): void, render(): void }
 }
@@ -40,6 +42,8 @@ type Take = {
   mode: TakeMode
   notes: TakeNote[]
   open: Map<number, { velocity: number, start: number }>
+  /** Counts keys that went down or up. */
+  moves: number
 }
 
 // A take records the selected step-grid track from the cue, after a bar of clicks, and writes once when it stops.
@@ -51,11 +55,14 @@ export function mountRecorder(session: Session, actions: RecordActions) {
   let take: Take | undefined
   // The bar an overdub played last, kept until its cycle, its notes or the track change.
   let layer: { key: readonly unknown[], voice: Voice } | undefined
+  // What the views last showed of the take.
+  let seen: { key: readonly unknown[], text?: string } | undefined
 
   actions.live.listen(played => {
     if (!take || played.track !== take.track) return
     const cycle = audio.cycleAt(played.time)
     if (cycle === undefined) return
+    take.moves++
     if (played.kind === 'on') {
       take.open.set(played.note, { velocity: Math.max(0.01, Math.round(played.velocity / 127 * 100) / 100), start: cycle })
       return
@@ -86,9 +93,9 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     const started = transport.record()
     take = {
       track: track.id, name: track.name, from: transport.position(), length: session.project.length,
-      count: track.grid![0].steps.length, cps: session.project.cps, mode: prefs.recordMode, notes: [], open: new Map(),
+      count: track.grid![0].steps.length, cps: session.project.cps, mode: prefs.recordMode, notes: [], open: new Map(), moves: 0,
     }
-    audio.setLayered(take.mode === 'overdub')
+    audio.setLayered(true)
     render()
     if (!await started) end()
     render()
@@ -96,9 +103,10 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   /** The take no longer records, and playback goes back to the track as it is written. */
   function end() {
-    take = layer = undefined
+    take = layer = seen = undefined
     audio.setClicks('off')
     audio.setLayered(false)
+    actions.show(undefined)
   }
 
   /** Why the take no longer fits its track, if it does not. */
@@ -113,18 +121,45 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   const written = (track: Voice) => track.grid!.map(bar => ({ tokens: bar.steps.map(step => step.note), values: velocitiesOf(bar) }))
 
+  const same = (a: readonly unknown[], b: readonly unknown[] | undefined) => !!b && a.every((value, i) => value === b[i])
+
+  /** How far a take has got at a time, in the transport's cycles. Without the loop it stops with the project. */
+  const reached = (current: Take, stamp: number) =>
+    Math.min(audio.cycleAt(audioTimeOf(stamp)) ?? current.from, transport.end)
+
+  /** What the take writes if it ends at a cycle. A key that is still down ends there too. */
+  function place(current: Take, track: Voice, to: number) {
+    const open = [...current.open].map(([pitch, { velocity, start }]) => ({ pitch, velocity, start, end: to }))
+    return placeTake([...current.notes, ...open], written(track), { ...current, to, route: transport.barAt })
+  }
+
+  /** Show the take on the grid as it would be written now. It changes when the playhead gets to a step or a key moves. */
+  function preview(current: Take) {
+    const to = reached(current, performance.now())
+    const key = [Math.ceil(to * current.count), current.moves, session.project]
+    if (same(key, seen?.key)) return
+    const track = session.project.tracks.find(item => item.id === current.track)
+    const placed = track && to > current.from && !misfit(current) ? place(current, track, to) : undefined
+    const shows = placed && (placed.changed || placed.started.size > 0)
+    const text = shows ? JSON.stringify([placed.bars, [...placed.started]]) : undefined
+    const drawn = seen && text === seen.text && (!shows || session.project === seen.key[2])
+    seen = { key, text }
+    if (!drawn) actions.show(shows ? withTake(track!, placed.bars, placed.started) : undefined)
+  }
+
   /**
    * The tracks as they play in one cycle. An overdub adds what its earlier cycles recorded, so each pass is heard in the
-   * next one. The project itself changes only when the take ends.
+   * next one, and a take that replaces keeps the notes it clears silent. The project changes only when the take ends.
    */
   function heard(cycle: number): Voice[] {
     const tracks = session.audibleTracks
     const index = take ? tracks.findIndex(track => track.id === take!.track) : -1
-    if (!take || !take.notes.length || misfit(take) || !tracks[index]?.grid) return tracks
+    if (!take || misfit(take) || !tracks[index]?.grid) return tracks
+    if (take.mode === 'overdub' && !take.notes.length) return tracks
     const track = tracks[index]
     const dial = session.dialAt(index)
     const key = [cycle, transport.barAt(cycle), take.notes.length, track, dial?.value]
-    if (!layer || key.some((value, i) => value !== layer!.key[i])) {
+    if (!layer || !same(key, layer.key)) {
       const bar = takeBar(take.notes, written(track), cycle, { ...take, route: transport.barAt })
       layer = { key, voice: { ...track, pattern: barPattern(track, bar, dial) } }
     }
@@ -139,17 +174,13 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     if (!current) return
     end()
     render()
-    // Without the loop, playback stops at the end of the project.
-    const to = Math.min(audio.cycleAt(audioTimeOf(stamp)) ?? current.from, transport.end)
-    for (const [pitch, note] of current.open) current.notes.push({ pitch, velocity: note.velocity, start: note.start, end: to })
+    const to = reached(current, stamp)
     if (to <= current.from) return actions.say('Recording stopped during the count-in, so nothing changed.')
     const index = session.project.tracks.findIndex(track => track.id === current.track)
     const track = session.project.tracks[index]
     const changed = misfit(current)
     if (changed) return actions.say(`The take was not written, because ${changed} while recording.`)
-    const result = placeTake(current.notes, written(track), {
-      from: current.from, to, length: current.length, count: current.count, mode: current.mode, route: transport.barAt,
-    })
+    const result = place(current, track, to)
     if (!result.changed) return actions.say(`Nothing new was recorded on ${track.name}.`)
     try {
       session.replaceNotes(index, result.bars)
@@ -196,6 +227,7 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     actions.voice.render()
     // A take ends with playback, however playback stopped.
     if (take && transport.state === 'idle') finish()
+    if (take) preview(take)
     const recording = !!take || actions.voice.active
     const counting = recording && transport.counting() > 0
     const mode = prefs.recordMode === 'overdub' ? 'overdub' : 'replace'

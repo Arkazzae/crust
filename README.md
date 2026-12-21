@@ -208,14 +208,14 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 
 ## Record notes
 
-Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
+Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. The notes show in red on the clip, the step keys and the piano roll as you play them, on the steps where they will be written. A chord that a new note joins turns red as a whole. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
 
-With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. Notes appear on the grid when the take ends, and until then **Replace** plays the track as it was. **Live** chooses what happens to notes already there:
+With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. **Live** chooses what happens to notes already there:
 
-- **Replace what the playhead passes** clears the steps the playhead went over and keeps the take's notes there. Going round again, the last pass over a step wins.
+- **Replace what the playhead passes** clears each step as the playhead gets to it and keeps the take's notes there. The track's old notes stay silent while you record. Going round again, the last pass over a step wins, so you hear only what you play now.
 - **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts. On every later pass you hear what the earlier ones added, on the steps where it will be written, so you can build a part up layer by layer. A key you still hold joins in after you let it go.
 
-The click plays on every beat while recording, unless you switch it off in **Live**. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Seeking, opening Code or stopping ends it, and opening another project drops it.
+The click plays on every beat while recording, unless you switch it off in **Live**. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Until it ends, the project and a download of it keep the notes as they were. Seeking, stopping, or opening Code or **Export audio or MIDI** ends it, and so does editing the notes of a track that shows one: Crust writes the take, then makes your edit, as two undo steps. Opening another project drops it.
 
 | Action | Pointer | Keyboard |
 | --- | --- | --- |

@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { alongRoute, barPattern, score, monitorMix } from '../src/audio/score.ts'
+import { alongRoute, barPattern, score, monitorMix, withTake } from '../src/audio/score.ts'
 import { createRoute } from '../src/audio/route.ts'
+import { velocitiesOf } from '../src/project/grid.ts'
 import { readProject } from '../src/project/read.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
@@ -108,4 +109,30 @@ test('one bar of a take sounds as it will once it is written, also while a dial 
   const layered = alongRoute(cycle => cycle < 5 ? before.pattern : bar, cycle => cycle % 2)
   assert.deepEqual([4, 5, 6].map(cycle => layered.queryArc(cycle, cycle + 1).filter(hap => hap.hasOnset()).length), [0, 3, 3])
   assert.equal(Number(layered.queryArc(6, 7)[0].whole.begin), 6)
+})
+
+test('a take shows the notes, lengths and velocities that the track has once they are written', () => {
+  const rests = (count: number) => Array<string>(count).fill('~')
+  for (const count of [16, 32]) {
+    const source = (bars: string[][], velocity = '') =>
+      `stack(\nnote("<${bars.map(tokens => `[${tokens.join(' ')}]`).join(' ')}>")${velocity}.s("sine").orbit(1)\n)`
+    const written = [['c3', '_', ...rests(count - 2)], rests(count)]
+    const track = score(source(written)).tracks[0]
+    const bars = [
+      { tokens: ['c3', '_', '[e3,g3]', '_', ...rests(count - 4)], values: [1, 1, 0.25, ...Array<number>(count - 3).fill(1)] },
+      { tokens: [...rests(count - 1), 'a4'], values: [...Array<number>(count - 1).fill(1), 0.5] },
+    ]
+    const levels = `.velocity("<[1 ~ 0.25 ${rests(count - 3).join(' ')}] [${rests(count - 1).join(' ')} 0.5]>")`
+    const after = score(source(bars.map(bar => bar.tokens), levels)).tracks[0]
+    const shown = withTake(track, bars, new Set([2, 2 * count - 1]))
+    assert.deepEqual(shown.events.map(({ taken, ...event }) => event), after.events)
+    assert.deepEqual(shown.events.map(event => !!event.taken), [false, true, true, true])
+    assert.deepEqual(shown.grid!.map(bar => bar.steps.map(step => step.note)), after.grid!.map(bar => bar.steps.map(step => step.note)))
+    assert.deepEqual(shown.grid!.map(velocitiesOf), after.grid!.map(velocitiesOf))
+    assert.deepEqual(shown.grid![0].steps.slice(0, 5).map(step => !!step.taken), [false, false, true, true, false])
+    // The track itself, with its places in the source, is left alone.
+    assert.deepEqual(track.grid![0].steps.map(step => step.note), written[0])
+    assert.equal(track.events.length, 1)
+    assert.equal(shown.pattern, track.pattern)
+  }
 })

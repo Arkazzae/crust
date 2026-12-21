@@ -50,10 +50,19 @@ export function mountRoll(editor: BarEditor) {
     base = Math.max(lowest, Math.min(highest - rows + 1, base))
   }
 
+  const inView = (pitch: number) => pitch >= base && pitch < base + rows
+
+  // A take can go beyond the rows on show. The bar's own range may be wider than the roll, so this can change nothing.
+  function refit() {
+    const before = [base, rows]
+    fit()
+    return base !== before[0] || rows !== before[1]
+  }
+
   // A click places a pitch or takes it away. On the first step of a note it adds a chord tone.
   // Inside a longer note it ends that note and starts a new one.
   function toggle(step: number, pitch: number) {
-    const tokens = session.notesAt(index(), bar)
+    const tokens = editor.begin(bar)
     const own = noteAt(tokens, step)
     const name = noteName(pitch)
     if (own?.pitches.some(note => midi(note) === pitch)) {
@@ -124,6 +133,7 @@ export function mountRoll(editor: BarEditor) {
           cell.onpointerdown = event => {
             if (drag || !event.isPrimary || event.button !== 0 || event.pointerType === 'touch') return
             swallow = false
+            editor.begin(bar)
             drag = { id: event.pointerId, step, pitch, to: step }
             cell.setPointerCapture(event.pointerId)
           }
@@ -153,7 +163,7 @@ export function mountRoll(editor: BarEditor) {
             event.preventDefault()
             if (event.shiftKey && delta[1]) {
               // Shift with ← or → shortens or lengthens the note at this step.
-              const tokens = session.notesAt(index(), bar)
+              const tokens = editor.begin(bar)
               const note = noteAt(tokens, step)
               const next = note && resized(tokens, note, delta[1])
               if (next) editor.edit(next)
@@ -182,10 +192,11 @@ export function mountRoll(editor: BarEditor) {
   function paint() {
     if (!track) return
     const pitches = events().map(event => midi(event.note))
-    const outside = pitches.filter(pitch => pitch < base || pitch >= base + rows).length
+    const outside = pitches.filter(pitch => !inView(pitch)).length
     layer.replaceChildren(playhead, ...events().map((event, i) => {
       const block = create('i')
       const row = base + rows - 1 - pitches[i]
+      block.classList.toggle('taken', !!event.taken)
       block.hidden = row < 0 || row >= rows
       block.style.left = (event.start - bar) * 100 + '%'
       block.style.width = Math.min(event.duration, bar + 1 - event.start) * 100 + '%'
@@ -195,7 +206,7 @@ export function mountRoll(editor: BarEditor) {
       return block
     }))
     if (track.grid) {
-      const notes = notesIn(session.notesAt(index(), bar))
+      const notes = notesIn(editor.notes(bar))
       cells.forEach((line, row) => line.forEach((cell, step) => {
         const pitch = base + rows - 1 - row
         const note = notes.find(item => step >= item.step && step < item.step + item.length
@@ -242,7 +253,8 @@ export function mountRoll(editor: BarEditor) {
       if (moved || piano.childElementCount === 0 || before !== steps()) {
         fit()
         build()
-      } else paint()
+      } else if (events().some(event => event.taken && !inView(midi(event.note))) && refit()) build()
+      else paint()
     },
     // Rebuild after the panel opens. While hidden it skips work on every bar change.
     open() {
