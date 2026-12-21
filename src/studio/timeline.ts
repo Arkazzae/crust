@@ -177,7 +177,10 @@ function row(track: Voice, i: number) {
   slider.setAttribute('aria-label', track.name + ' volume')
   slider.title = 'Volume, saved in the Strudel source'
   const level = create('output')
-  header.append(name, mute, solo, slider, level)
+  // The bottom edge of a header sets the height of every row.
+  const grip = create('div', 'row-grip')
+  grip.setAttribute('aria-hidden', 'true')
+  header.append(name, mute, solo, slider, level, grip)
   const canvas = create('canvas')
   canvas.setAttribute('aria-hidden', 'true')
   lane.append(canvas)
@@ -261,7 +264,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   }
 
   function fill(item: Row) {
-    const hint = item.voice.grid ? 'Click to cue. Drag to move, hold Alt to copy.' : 'Click to cue. Edit this rule in Code.'
+    const hint = item.voice.grid ? 'Click to cue, double-click to edit. Drag to move, hold Alt to copy.'
+      : 'Click to cue. Double-click to edit this rule in Code.'
     item.clips.forEach((clip, bar) => {
       clip.classList.toggle('filled', item.voice.events.some(e => Math.floor(e.start) === bar))
       clip.classList.toggle('fixed', !item.voice.grid)
@@ -296,6 +300,14 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     lastStep = -1
     actions.invalidate()
     actions.shown?.()
+  }
+
+  // A right-click chooses a clip like a click does, without moving the cue.
+  function pick(to: Slot) {
+    editor.engage()
+    if (to.track !== selected) select(to.track)
+    session.focusBar(to.bar)
+    showBar()
   }
 
   function select(index: number, control?: Parameter) {
@@ -562,7 +574,13 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   rebuild()
 
   return {
-    select, rebuild, refresh, copy, paste, paintMix, updateMix,
+    select, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick,
+    canPaste: () => !!clipboard,
+    channel(index: number, key: 'muted' | 'solo') {
+      mix.channels[index][key] = !mix.channels[index][key]
+      updateMix()
+    },
+    resetVolume: (index: number) => rows[index]?.fader?.reset(),
     openRoll: () => roll.open(),
     // Undo and redo show the changed track. A note edit also holds its bar while playing.
     restored(index: number, kind: Restored['kind'], control?: Parameter) {

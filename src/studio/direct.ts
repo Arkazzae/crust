@@ -1,0 +1,423 @@
+import { rest } from '../project/grid.ts'
+import { ticks, type Span } from '../project/read.ts'
+import type { monitorMix } from '../audio/score.ts'
+import type { Session, Slot } from '../session/session.ts'
+import type { Preferences, Sized } from '../storage/library.ts'
+import type { mountTimeline } from './timeline.ts'
+import type { mountInspector } from './inspector.ts'
+import { create, get } from './dom.ts'
+import { openMenu, type MenuEntry } from './menu.ts'
+import { bindSplitter, cancelSize, dragSize, sizing, type Resize } from './splitter.ts'
+import { scale } from './scale.ts'
+
+export interface Studio {
+  session: Session
+  mix: ReturnType<typeof monitorMix>
+  prefs: Preferences
+  save(): void
+  timeline: ReturnType<typeof mountTimeline>
+  inspector: ReturnType<typeof mountInspector>
+  seek(at: number): void
+  playing(): boolean
+  code(range: Span): void
+}
+
+// The smallest and largest size each divider keeps, in rem. The window can make the largest smaller.
+const bounds: Record<Sized, [number, number]> = {
+  rail: [10, 22], row: [2.5, 12], devices: [10, 30], roll: [11, 30], mixer: [12, 30], inspector: [13, 26], browser: [13, 26],
+}
+// Rows shorter than this use the tight track headers.
+const short = 3.25
+// The Arranger toolbar needs this much beside the track headers to keep its buttons full size.
+const toolbar = 41.5
+const lowers = ['devices', 'roll', 'mixer'] as const
+const rem = () => 16 * scale()
+const height = (element: Element) => element.getBoundingClientRect().height / rem()
+const width = (element: Element) => element.getBoundingClientRect().width / rem()
+const within = (size: number, [min, max]: [number, number]) => Math.min(Math.max(min, max), Math.max(min, size))
+const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+
+// Direct editing: dividers that resize the Studio's areas, menus on a right-click and double-clicks that open or reset.
+export function mountDirect(studio: Studio) {
+  const { session, mix, prefs, timeline, inspector } = studio
+  const html = document.documentElement
+  const arrangement = get('arrangement')
+  const main = get('studio')
+  const wide = matchMedia('(min-width: 901px)')
+  const sizes = () => prefs.sizes ??= {}
+  const stored = (key: Sized) => {
+    const value = prefs.sizes?.[key]
+    return typeof value === 'number' && Number.isFinite(value) ? within(value, bounds[key]) : undefined
+  }
+  function keep(key: Sized, size: number | undefined) {
+    if (size === undefined) delete sizes()[key]
+    else sizes()[key] = size
+    studio.save()
+  }
+
+  // A stored size has a cap in viewport units for the first frame. Then fit() trims it to the room this window has.
+  function show(element: HTMLElement, size: number | undefined, cap: string) {
+    element.classList.toggle('resized', size !== undefined)
+    if (size === undefined) element.style.removeProperty('--size')
+    else element.style.setProperty('--size', `min(${size}rem, ${cap})`)
+  }
+
+  const apply: Record<Sized, (size: number | undefined) => void> = {
+    rail(size) {
+      html.classList.toggle('rail-sized', size !== undefined)
+      if (size === undefined) html.style.removeProperty('--rail-size')
+      else html.style.setProperty('--rail-size', `min(${size}rem, 25vw)`)
+    },
+    row(size) {
+      const on = size !== undefined && wide.matches
+      arrangement.classList.toggle('sized', on)
+      arrangement.classList.toggle('short', on && size! < short)
+      if (size === undefined) arrangement.style.removeProperty('--row')
+      else arrangement.style.setProperty('--row', size + 'rem')
+    },
+    devices: size => show(get('devices'), size, '45svh'),
+    roll: size => show(get('roll'), size, '45svh'),
+    mixer: size => show(get('mixer'), size, '45svh'),
+    inspector: size => show(get('inspector'), size, '24vw'),
+    browser: size => show(get('browser'), size, '24vw'),
+  }
+  for (const key of Object.keys(bounds) as Sized[]) apply[key](stored(key))
+  wide.addEventListener('change', () => apply.row(stored('row')))
+
+  function resize(key: Sized, options: Pick<Resize, 'orientation' | 'direction' | 'measure'> & { room(): number, ratio?(): number }): Resize {
+    return {
+      ...options,
+      limits: () => [bounds[key][0], Math.max(bounds[key][0], Math.min(bounds[key][1], options.room()))],
+      stored: () => stored(key),
+      apply: size => apply[key](size),
+      commit: size => keep(key, size),
+    }
+  }
+  const resizes: Partial<Record<Sized, Resize>> = {}
+
+  // The track headers' column. The Arranger toolbar keeps its buttons full size beside it.
+  const caption = arrangement.querySelector<HTMLElement>('.caption')!
+  const railGrip = create('div')
+  railGrip.id = 'rail-grip'
+  caption.append(railGrip)
+  resizes.rail = resize('rail', {
+    orientation: 'vertical', direction: 1,
+    measure: () => width(caption),
+    room: () => width(main) - toolbar,
+  })
+  bindSplitter(railGrip, 'Resize the track headers', resizes.rail)
+
+  // The lower panel's top edge. Fitted rows keep their headers whole and the page never scrolls for it.
+  // Rows of a set height scroll instead.
+  const headers = () => [...arrangement.querySelectorAll<HTMLElement>('.track')]
+  function rowsMin() {
+    if (arrangement.classList.contains('sized')) return 8
+    const content = Math.max(0, ...headers().map(header => {
+      const parts = [...header.children].filter(part => part.className !== 'row-grip')
+        .map(part => part.getBoundingClientRect()).filter(box => box.height)
+      return (Math.max(...parts.map(box => box.bottom)) - Math.min(...parts.map(box => box.top))) / rem()
+    }))
+    return height(caption) + headers().length * (content + 0.125)
+  }
+  const overflow = () => Math.max(0, html.scrollHeight - innerHeight) / rem()
+  for (const name of lowers) {
+    resizes[name] = resize(name, {
+      orientation: 'horizontal', direction: -1,
+      measure: () => height(get(name)),
+      room: () => Math.min(height(get(name)) + height(arrangement) - rowsMin() - overflow(), innerHeight * 0.45 / rem()),
+    })
+  }
+  const lower = () => resizes[lowers.find(name => !get(name).hidden) ?? 'devices']!
+  const lowerGrip = create('div')
+  lowerGrip.id = 'lower-grip'
+  main.insertBefore(lowerGrip, get('devices'))
+  bindSplitter(lowerGrip, 'Resize the lower panel', {
+    orientation: 'horizontal', direction: -1,
+    measure: () => lower().measure(),
+    limits: () => lower().limits(),
+    stored: () => lower().stored(),
+    apply: size => lower().apply(size),
+    commit: size => lower().commit(size),
+  })
+
+  // Each side panel's inner edge, while it sits beside the Studio.
+  const docked = matchMedia('(min-width: 1180px)')
+  for (const side of ['inspector', 'browser'] as const) {
+    const panel = get(side)
+    const grip = create('div')
+    panel.append(grip)
+    resizes[side] = resize(side, {
+      orientation: 'vertical', direction: side === 'inspector' ? 1 : -1,
+      measure: () => width(panel),
+      room: () => width(panel) + width(main) - width(caption) - toolbar,
+    })
+    bindSplitter(grip, `Resize the ${side === 'inspector' ? 'Inspector' : 'Browser'}`, resizes[side])
+  }
+
+  // A size kept on a larger screen, or before a panel opened beside it, shrinks to fit without changing what is kept.
+  // The side panels give way first, then the headers, then the lower panel.
+  const shown: Partial<Record<Sized, () => boolean>> = {
+    inspector: () => docked.matches && !get('inspector').hidden,
+    browser: () => docked.matches && !get('browser').hidden,
+    rail: () => wide.matches,
+    devices: () => wide.matches && !get('devices').hidden,
+    roll: () => wide.matches && !get('roll').hidden,
+    mixer: () => wide.matches && !get('mixer').hidden,
+  }
+  let pending = 0
+  function fit() {
+    pending = 0
+    if (sizing()) return
+    for (const key of ['inspector', 'browser', 'rail', ...lowers] as const) {
+      const size = stored(key)
+      if (size === undefined) continue
+      apply[key](size)
+      if (shown[key]!()) apply[key](Math.min(size, resizes[key]!.limits()[1]))
+    }
+  }
+  const watch = new ResizeObserver(() => { pending ||= requestAnimationFrame(fit) })
+  watch.observe(main)
+  watch.observe(arrangement)
+
+  // The bottom edge of any track header sets the height of every row. The edge stays under the pointer.
+  const rows = (ratio = () => 1) => resize('row', {
+    orientation: 'horizontal', direction: 1, ratio,
+    measure: () => height(headers()[0] ?? caption),
+    room: () => bounds.row[1],
+  })
+  arrangement.addEventListener('pointerdown', event => {
+    const grip = (event.target as HTMLElement).closest<HTMLElement>('.row-grip')
+    if (!grip) return
+    const index = headers().indexOf(grip.parentElement!)
+    if (!wide.matches) return
+    // Fixed rows start from the height the rows have now, so nothing jumps.
+    if (stored('row') === undefined) apply.row(within(height(grip.parentElement!), bounds.row))
+    dragSize(event, grip, rows(() => index + 1))
+  })
+  function setRows(size: number | undefined) {
+    const next = size === undefined ? undefined : within(size, bounds.row)
+    apply.row(next)
+    keep('row', next)
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && cancelSize()) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }, true)
+
+  // Menus
+  const showRoll = () => {
+    const option = get<HTMLInputElement>('roll-option')
+    if (!option.checked) option.click()
+  }
+  const showInspector = () => {
+    if (!prefs.inspector) get('inspector-toggle').click()
+  }
+  function play(bar: number) {
+    studio.seek(bar)
+    if (!studio.playing()) get('play').click()
+  }
+  const proxy = (id: string, label: string): MenuEntry => {
+    const button = get<HTMLButtonElement>(id)
+    return { label, disabled: button.disabled, run: () => button.click() }
+  }
+
+  // The bar tools act on the bar the menu opened on, even if the playing bar has moved on since.
+  function barItems(slot: Slot): MenuEntry[] {
+    const track = session.project.tracks[slot.track]
+    const at = (run: () => void) => () => {
+      timeline.pick(slot)
+      run()
+    }
+    if (!track.grid) return [{ label: 'Edit in Code', run: at(() => studio.code(track.literal)) }]
+    const filled = session.notesAt(slot.track, slot.bar).some(note => note !== rest)
+    return [
+      { label: 'Edit in piano roll', run: at(showRoll), disabled: !get('roll').hidden },
+      'line',
+      { label: 'Copy bar', keys: shortcut + ' C', run: at(timeline.copy) },
+      { label: 'Paste bar', keys: shortcut + ' V', run: at(timeline.paste), disabled: !timeline.canPaste() },
+      { label: 'Clear bar', keys: 'Delete', run: at(timeline.clear), disabled: !filled },
+      'line',
+      { label: 'Transpose up a semitone', run: at(() => inspector.transpose(1)), disabled: !filled },
+      { label: 'Transpose down a semitone', run: at(() => inspector.transpose(-1)), disabled: !filled },
+      { label: 'Shift left a step', run: at(() => inspector.shift(-1)), disabled: !filled },
+      { label: 'Shift right a step', run: at(() => inspector.shift(1)), disabled: !filled },
+      { label: 'Reverse', run: at(inspector.reverse), disabled: !filled },
+      'line',
+      { label: 'Show in Code', run: at(() => studio.code(track.grid![slot.bar])) },
+    ]
+  }
+
+  const rowItems = (): MenuEntry[] => !wide.matches ? [] : [
+    'line',
+    { label: 'Taller tracks', run: () => setRows((stored('row') ?? height(headers()[0])) + 1) },
+    { label: 'Shorter tracks', run: () => setRows((stored('row') ?? height(headers()[0])) - 1) },
+    { label: 'Fit tracks to the window', run: () => setRows(undefined), disabled: stored('row') === undefined },
+  ]
+
+  function trackItems(index: number): MenuEntry[] {
+    const track = session.project.tracks[index]
+    const channel = mix.channels[index]
+    const gain = track.controls.gain?.value ?? 1
+    return [
+      { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
+      { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
+      { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
+      'line',
+      { label: 'Open in Inspector', run: showInspector, disabled: prefs.inspector },
+      { label: 'Show in Code', run: () => studio.code(track) },
+      ...rowItems(),
+      'line',
+      { label: 'Remove track…', danger: true, run: inspector.remove, disabled: session.project.tracks.length < 2 },
+    ]
+  }
+
+  type Found = { label: string, items: MenuEntry[] }
+  const menus: [string, (element: HTMLElement, at?: { x: number, y: number }) => Found | undefined][] = [
+    ['.lane button', clip => {
+      const slot = { track: Number(clip.dataset.track), bar: Number(clip.dataset.bar) }
+      timeline.pick(slot)
+      return {
+        label: `${session.project.tracks[slot.track].name}, bar ${slot.bar + 1}`,
+        items: [{ label: `Play from bar ${slot.bar + 1}`, run: () => play(slot.bar) }, 'line', ...barItems(slot)],
+      }
+    }],
+    ['.track', header => {
+      const index = headers().indexOf(header)
+      if (index < 0) return
+      timeline.select(index)
+      return { label: session.project.tracks[index].name, items: trackItems(index) }
+    }],
+    ['#ruler', (_, at) => {
+      const range = get<HTMLInputElement>('seek')
+      const box = range.getBoundingClientRect()
+      const length = session.project.length
+      const bar = at
+        ? Math.max(0, Math.min(length - 1, Math.floor((at.x - box.left) / box.width * length)))
+        : Math.floor(range.valueAsNumber / ticks)
+      return {
+        label: `Bar ${bar + 1}`,
+        items: [
+          { label: `Play from bar ${bar + 1}`, run: () => play(bar) },
+          { label: `Cue bar ${bar + 1}`, run: () => studio.seek(bar) },
+          'line',
+          proxy('zoom-in', 'Zoom in'),
+          proxy('zoom-out', 'Zoom out'),
+          proxy('zoom-fit', 'Fit all bars'),
+        ],
+      }
+    }],
+    ['#keyboard, #roll', () => {
+      const slot = { track: session.selected, bar: session.bar }
+      return { label: `${session.project.tracks[slot.track].name}, bar ${slot.bar + 1}`, items: barItems(slot) }
+    }],
+    ['.insert', insert => {
+      insert.querySelector<HTMLButtonElement>('.pick')!.click()
+      const power = insert.querySelector<HTMLButtonElement>('.power')
+      const nova = !get('synth').hidden
+      const name = insert.querySelector('strong')?.textContent ?? 'Device'
+      return {
+        label: name,
+        items: [
+          power ? { label: 'On', checked: power.ariaPressed === 'true', run: () => power.click() } : false,
+          proxy(nova ? 'nova-save' : 'save-preset', 'Save as a preset…'),
+          proxy(nova ? 'nova-code' : 'device-code', 'Show in Code'),
+        ],
+      }
+    }],
+    ['.editable', item => {
+      const dial = item.querySelector<HTMLElement>('.dial')
+      if (!dial) return
+      return {
+        label: dial.ariaLabel ?? 'Dial',
+        items: [{ label: 'Reset', run: () => dial.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }],
+      }
+    }],
+    ['#strips .strip:not(.bus-master)', strip => {
+      const index = [...get('strips').querySelectorAll('.strip:not(.bus-master)')].indexOf(strip)
+      if (index < 0) return
+      const channel = mix.channels[index]
+      const faders = [...strip.querySelectorAll<HTMLInputElement>('input[type=range]')]
+      return {
+        label: session.project.tracks[index].name,
+        items: [
+          { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
+          { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
+          'line',
+          ...faders.map(input => ({
+            label: 'Reset ' + (input.closest('.prop')?.querySelector('span')?.textContent ?? 'fader').toLowerCase(),
+            run: () => input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })),
+          })),
+          'line',
+          { label: 'Open in Inspector', run: () => { timeline.select(index); showInspector() } },
+        ],
+      }
+    }],
+    ['input[type=range]', input => {
+      if (!input.ondblclick) return
+      return {
+        label: input.ariaLabel ?? 'Fader',
+        items: [{ label: 'Reset', run: () => input.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }],
+      }
+    }],
+    ['.splitter', grip => ({
+      label: grip.ariaLabel ?? 'Divider',
+      items: [{ label: 'Fit to the window', run: () => grip.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })) }],
+    })],
+    ['#arrangement', () => wide.matches ? { label: 'Tracks', items: rowItems() } : undefined],
+  ]
+
+  // Text fields and the Code editor keep the browser's own menu.
+  const native = '#code, dialog, input:not([type=range]), select, textarea, .menu'
+
+  function open(target: HTMLElement, at?: { x: number, y: number }) {
+    if (target.closest(native) || main.hidden) return false
+    for (const [selector, build] of menus) {
+      const element = target.closest<HTMLElement>(selector)
+      const found = element && build(element, at)
+      if (!found) continue
+      // A press that opens a menu, such as Control-click on a Mac, does not also drag.
+      timeline.cancel()
+      const from = target.closest<HTMLElement>('button, input, [tabindex]') ?? target
+      const box = from.getBoundingClientRect()
+      openMenu(found.items, at ?? { x: box.left + 8, y: box.bottom }, { label: found.label, from, keyboard: !at })
+      return true
+    }
+    return false
+  }
+
+  document.addEventListener('contextmenu', event => {
+    const target = event.target
+    if (!(target instanceof HTMLElement)) return
+    // A menu key with no pointer reports the corner of the page.
+    const at = event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined
+    if (open(target, at)) event.preventDefault()
+  })
+  document.addEventListener('keydown', event => {
+    if (!(event.key === 'F10' && event.shiftKey) && event.key !== 'ContextMenu') return
+    const target = document.activeElement
+    if (target instanceof HTMLElement && open(target)) {
+      event.preventDefault()
+      event.stopPropagation()
+    }
+  }, true)
+
+  // Double-clicks open a clip in the piano roll, a rule in Code and a track in the Inspector,
+  // play from the ruler and give the rows back to the window.
+  arrangement.addEventListener('dblclick', event => {
+    const target = event.target as HTMLElement
+    const clip = target.closest<HTMLElement>('.lane button')
+    if (clip) {
+      const slot = { track: Number(clip.dataset.track), bar: Number(clip.dataset.bar) }
+      const track = session.project.tracks[slot.track]
+      if (track.grid) {
+        timeline.pick(slot)
+        showRoll()
+      } else studio.code(track.literal)
+    } else if (target.closest('.track-name')) showInspector()
+    else if (target.closest('#seek') && !studio.playing()) get('play').click()
+    else if (target.closest('.row-grip')) setRows(undefined)
+  })
+}

@@ -118,17 +118,20 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   get('raise').onclick = () => transpose(1)
   get('shift-left').onclick = () => shift(-1)
   get('shift-right').onclick = () => shift(1)
-  get('reverse').onclick = () => place((note, steps) => ({ ...note, step: steps - note.step - note.length }))
+  const reverse = () => place((note, steps) => ({ ...note, step: steps - note.step - note.length }))
+  get('reverse').onclick = reverse
   // Removing a track asks first. Undo still brings it back exactly.
   const dialog = get<HTMLDialogElement>('remove-dialog')
   const remove = get<HTMLButtonElement>('remove-track')
   let removing = ''
-  remove.onclick = () => {
+  function askRemove() {
     const track = session.project.tracks[session.selected]
+    if (session.project.tracks.length < 2) return
     removing = track.id
     get('remove-title').textContent = `Remove ${track.name}?`
     dialog.showModal()
   }
+  remove.onclick = askRemove
   get('cancel-remove').onclick = () => dialog.close()
   get('confirm-remove').onclick = () => {
     dialog.close()
@@ -176,7 +179,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   }
 
   return {
-    render,
+    render, transpose, shift, reverse, remove: askRemove,
     cancel() { faders.forEach(f => f.cancel()) },
     rebuild() {
       shape = ''

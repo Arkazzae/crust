@@ -24,7 +24,12 @@ export interface Preferences {
   keys: boolean
   /** Sampled instruments may load from the network. */
   network: boolean
+  /** Sizes dragged in this browser, in rem. A missing size follows the window. */
+  sizes?: Sizes
 }
+
+export type Sized = 'rail' | 'row' | 'devices' | 'roll' | 'mixer' | 'inspector' | 'browser'
+export type Sizes = Partial<Record<Sized, number>>
 
 type Write = (project: LocalProject, preferences: Preferences, previous?: string) => Promise<void>
 export type State = 'Saving…' | 'Saved locally' | 'Session only'

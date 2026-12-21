@@ -83,6 +83,22 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
     paint()
   }
 
+  // A double-click returns the control to the value Strudel plays without the call.
+  function reset() {
+    edit?.cancel()
+    edit = undefined
+    if (value() !== options.fallback) {
+      try {
+        session.setControl(index, key, options.fallback)
+      } catch (error) {
+        report(error)
+      }
+    }
+    paint()
+  }
+  input.ondblclick = reset
+  input.title = (input.title ? input.title + '. ' : '') + 'Double-click to reset.'
+
   paint()
-  return { paint, cancel() { edit?.cancel(); edit = undefined; paint() } }
+  return { paint, reset, cancel() { edit?.cancel(); edit = undefined; paint() } }
 }
