@@ -24,7 +24,7 @@ The session owns one applied source revision. It derives the track list, source 
 
 ## Local projects
 
-The [library](src/storage/library.ts) queues snapshots in order. One IndexedDB transaction writes a project record and the active project pointer with the display preferences. The record holds the applied source, an optional draft, track and clip IDs, the last explicit cue and the selected view and device. An empty draft is valid. Drag previews, monitor changes, playback ticks and undo history stay in memory.
+The [library](src/storage/library.ts) queues snapshots in order. One IndexedDB transaction writes a project record and the active project pointer with the display preferences. The record holds the applied source, an optional draft, track and clip IDs, the last explicit cue and the selected view and device. An empty draft is valid. Saved presets have a record of their own in the same database. Drag previews, monitor changes, playback ticks and undo history stay in memory.
 
 A transaction checks the prior content revision before writing. Only the most recent successful commit displays **Saved locally**. A stale tab, blocked database or write failure leaves the session in memory with **Session only** and both export paths available. Clearing site data removes local copies.
 
@@ -66,13 +66,17 @@ Every control edit goes through one session function. It replaces an argument, a
 
 [Nova](src/studio/synth.ts) is the track's sound. It owns `.s()` and cannot be switched off. Its modules are small devices of their own: a module is on while any of its calls is present, and switching it off keeps its values in memory like a device. A module stays visible after an oscillator change while its calls remain, with a note that the new oscillator ignores it. Presets are values by control name, so a device can gain a control without breaking them. A Nova preset also names the oscillator and removes the modules it leaves out, in the same revision as the sound change. The reader accepts a minus sign before a number, as in `.penv(-12)`.
 
+[Saved presets](src/devices/presets.ts) have the same shape as the built-in ones. Every preset is checked against the device's controls and ranges when it is saved, imported or read from storage. An effect preset needs every control of its device, and a Nova preset needs an oscillator. A stored preset that no longer fits is skipped and the others still load. A name may not repeat a built-in preset or Custom, and saving an existing name replaces that preset. Presets belong to the browser, not to a project: they sit in their own IndexedDB record, at most 200, and travel as a JSON file with `"format": "crust-presets"` and `"version": 1`. Applying a saved preset is the same revision as applying a built-in one.
+
+An [instrument](src/project/instruments.ts) is a Nova sound with its envelope, level and any other controls. Those other controls go on a third line of the new track, so a Hyper Saw track starts with Unison on.
+
 The track faders and the mixer write `.gain()` and `.pan()`. Mute, solo, the master level and loop change only what this tab plays. Mute and solo follow track IDs, so they stay with a track when another one moves or leaves.
 
 The Inspector edits the selected track. Its sound menu replaces only the name between the quotes of `.s()`. Its bar tools write the focused bar through the same step edits as the keys. Adding a track appends it to `stack()` with eight empty bars, a unique name and the lowest free orbit. A track without `.orbit()` counts as orbit 1, as in SuperDough. A single track is wrapped in `stack()` first. Removing a track takes its name comment and the comma that separates it from its neighbour. Both structural edits carry explicit IDs, keep every other track byte for byte and record one revision.
 
 The Inspector and the Browser sit beside the Studio from 1180 px and side by side from 1440 px. Narrower screens open one at a time as a drawer between the header and the footer, so the transport stays in reach.
 
-**Try it.** Add a track, give it a preset and a new sound, then export and open the file in the Strudel REPL. Remove the first track and undo. [Unit tests](test/tracks.test.ts) cover the text of each structural edit. [Browser tests](test/browser/devices.spec.ts) cover dials, presets and power.
+**Try it.** Add a track, give it a preset and a new sound, then export and open the file in the Strudel REPL. Remove the first track and undo. [Unit tests](test/tracks.test.ts) cover the text of each structural edit. [Browser tests](test/browser/devices.spec.ts) cover dials, presets and power, and [preset tests](test/browser/presets.spec.ts) cover saving, reloading, export and import.
 
 ## Playback
 
