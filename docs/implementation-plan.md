@@ -147,7 +147,9 @@ Add note lengths with holds, chords of up to four notes, a velocity for each not
 
 ### 11. MIDI import
 
-Turn the tracks of a MIDI file into Crust tracks with their tempo, and show what will be simplified before anything is written.
+[Import a MIDI file](../README.md#save-and-reopen-projects), [inspect the MIDI reader](../src/import/midi.ts) or [read the import tests](../test/midi.test.ts).
+
+Turn the tracks of a MIDI file into Crust tracks with their tempo, and show what will be simplified before anything is written. The file opens as a new project, because its tempo and length belong to the whole project.
 
 ### 12. Mix
 
