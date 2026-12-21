@@ -31,6 +31,8 @@ For Code changes, open Studio with the network panel visible. Check that the fir
 
 The build writes a static site to `dist/`. Serve the complete directory over HTTP on localhost or HTTPS on a host. Keep `crust-source.zip` beside `index.html`. When adding a runtime dependency, include its notices in [the source archive](scripts/source.ts).
 
+Each push to `main` runs the unit tests and the build, then publishes `dist/` to GitHub Pages through [the Pages workflow](.github/workflows/pages.yml). It then checks that the site serves every file of the build unchanged, including the workers and `crust-source.zip`. To check another copy, run `node scripts/check-site.ts dist <URL>`.
+
 ## Commit subjects and pull request titles
 
 Use `type(scope): subject`. The scope is optional. Start the description with a lowercase verb, keep the full line within 72 characters and leave off the final period.

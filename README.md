@@ -17,6 +17,8 @@
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
+Try it at [arkazzae.github.io/crust](https://arkazzae.github.io/crust/) without installing anything. Projects stay in that browser.
+
 ## Run Studio
 
 Use Node.js 24 or newer and run these commands from the repository root.
