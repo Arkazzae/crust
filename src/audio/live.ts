@@ -8,12 +8,18 @@ export const polyphony = 48
 // release fades that gain over the track's release. Everything after the voice, from filters to the orbit's effects
 // and the master, is SuperDough's, as in playback.
 const hold = 30
-// Time to find the sound and build its nodes, as the scheduler's own lead does.
-const lead = 0.02
+// Time to find the sound and build its nodes, as the scheduler's own lead does. SuperDough drops a note whose start the
+// audio clock has passed by the time its nodes are ready, which happens when audio has only just started and runs in
+// larger steps. A dropped note starts again with the next, longer lead.
+const leads = [0.02, 0.05, 0.1]
 // The name has a hyphen, so no own sample can take it.
 const key = 'crust-live'
 
-type Voice = { oneShot: boolean, gate?: GainNode, stop?(time: number): void, fading?: number }
+type Voice = {
+  oneShot: boolean, gate?: GainNode, stop?(time: number): void, fading?: number,
+  /** SuperDough connected the gate to the track's effects, so the note was not dropped. */
+  joined?: boolean,
+}
 const voices = new Map<number, Voice>()
 let next = 1
 let registered = false
@@ -49,22 +55,31 @@ function register() {
     const id = value.liveId as number
     const voice = voices.get(id)
     const sound = getSound(String(value.liveSound))
+    // A note started again replaces its voice, so only the current voice may forget it.
+    const forget = () => {
+      if (voices.get(id) === voice) voices.delete(id)
+    }
     if (!voice || !sound) {
-      voices.delete(id)
+      forget()
       return undefined
     }
     const { liveSound, liveId, ...rest } = value
     const inner = { ...rest, s: liveSound }
     const handle = await sound.onTrigger(time, inner, () => {
-      voices.delete(id)
+      forget()
       onended()
     }, cps)
     if (!handle) {
-      voices.delete(id)
+      forget()
       return undefined
     }
     const gate = new GainNode(getAudioContext())
     handle.node.connect(gate)
+    const connect = gate.connect.bind(gate) as (...args: unknown[]) => unknown
+    gate.connect = ((...args: unknown[]) => {
+      voice.joined = true
+      return connect(...args)
+    }) as typeof gate.connect
     voice.gate = gate
     voice.stop = handle.stop
     // A key released, or a panic, before the sound was ready.
@@ -97,10 +112,24 @@ export function noteOn(value: Record<string, unknown>, cps: number, oneShot: boo
   if (!oneShot) reserve(length + Number(value.release ?? 0))
   else setMaxPolyphony(polyphony + reserved)
   openDuckTarget(value as Parameters<typeof openDuckTarget>[0])
-  const time = getAudioContext().currentTime + lead
-  superdough({ ...value, s: key, liveSound: value.s, liveId: id }, time, length, cps, 0)
-    .catch(() => voices.delete(id))
-  return { id, time }
+  return { id, time: start(id, value, length, cps, 0) }
+}
+
+function start(id: number, value: Record<string, unknown>, length: number, cps: number, attempt: number) {
+  const voice = voices.get(id)!
+  const time = getAudioContext().currentTime + leads[attempt]
+  superdough({ ...value, s: key, liveSound: value.s, liveId: id }, time, length, cps, 0).then(() => {
+    if (voices.get(id) !== voice || voice.joined) return
+    // Dropped: the sound, if it started, plays to nothing. Stop it and start the note again.
+    voice.stop?.(getAudioContext().currentTime)
+    voice.gate?.disconnect()
+    if (attempt + 1 === leads.length) return voices.delete(id)
+    voices.set(id, { oneShot: voice.oneShot, fading: voice.fading })
+    start(id, value, length, cps, attempt + 1)
+  }, () => {
+    if (voices.get(id) === voice) voices.delete(id)
+  })
+  return time
 }
 
 /** Release a held note over its track's release, in seconds. */
