@@ -161,6 +161,63 @@ test('a take goes round the chosen bars, starts in them and writes only there, i
   await check()
 })
 
+test('an overdub plays each pass back in the next one, before anything is written', async ({ page }) => {
+  const check = await open(page)
+  // Only the take can sound: the other tracks are muted, bar 2 is empty and the click stops after the count-in.
+  await page.getByRole('button', { name: 'Solo Sub Bass' }).click()
+  await page.getByRole('button', { name: 'Cue Sub Bass, bar 2' }).click()
+  await page.locator('#clear-bar').click()
+  const before = await download(page)
+  await computerKeys(page, 'Overdub: keep them and add the take')
+  await page.getByRole('button', { name: 'Play live' }).click()
+  await page.getByRole('dialog', { name: 'Play live' }).locator('#record-click').uncheck()
+  await page.getByRole('dialog', { name: 'Play live' }).getByRole('button', { name: 'Close' }).click()
+  const ruler = (await page.locator('#seek').boundingBox())!
+  await page.mouse.click(ruler.x + ruler.width * 1.5 / 8, ruler.y + ruler.height * 0.7, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'Loop bar 2', exact: true }).click()
+  await page.keyboard.press('r')
+  await countIn(page)
+  // The loudest meter reading in every beat of three passes, read on each frame.
+  const beats = page.evaluate(() => new Promise<number[][]>(resolve => {
+    const passes: number[][] = [[0, 0, 0, 0]]
+    let last = 0
+    const meter = document.querySelector('.meter i')!
+    const position = document.getElementById('position')!
+    const frame = () => {
+      const beat = Number(position.textContent!.split('.')[1]) - 1
+      if (beat < last) passes.push([0, 0, 0, 0])
+      last = beat
+      if (passes.length > 3) return resolve(passes.slice(0, 3))
+      const now = passes.at(-1)!
+      now[beat] = Math.max(now[beat], new DOMMatrix(getComputedStyle(meter).transform).a)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }))
+  await page.waitForFunction(() => document.getElementById('position')!.textContent!.startsWith('02.2.'))
+  await page.keyboard.press('a')
+  const [played, first, second] = await beats
+  // The note, then silence to the end of the bar, so what follows is not its echo.
+  expect(played[1]).toBeGreaterThan(0.05)
+  expect(played[3]).toBe(0)
+  for (const pass of [first, second]) {
+    expect(pass[0]).toBe(0)
+    expect(pass[1]).toBeGreaterThan(0.05)
+    expect(pass[3]).toBe(0)
+  }
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  // Nothing is written until the take ends, and then it is one undo step.
+  await expect(page.locator('.lane button[data-track="1"][data-bar="1"]')).not.toHaveClass(/filled/)
+  await page.keyboard.press('r')
+  await expect(page.locator('.lane button[data-track="1"][data-bar="1"]')).toHaveClass(/filled/)
+  await expect(page.locator('#live-hint-text')).toHaveText('Recorded 1 note on Sub Bass.')
+  const after = await download(page)
+  expect(bar(after, 'Sub Bass', 1).filter(step => step !== '~' && step !== '_')).toEqual(['c4'])
+  await page.locator('#undo').click()
+  expect(await download(page)).toBe(before)
+  await check()
+})
+
 test('a take stopped before playback starts changes nothing, however long the audio takes to start', async ({ page }) => {
   // Starting audio can take a while, as after an export. Playback has run before, so an old timing exists.
   await page.addInitScript(() => {

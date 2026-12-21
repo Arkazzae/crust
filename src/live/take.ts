@@ -24,6 +24,18 @@ export type TakeOptions = {
 const wrap = (value: number, size: number) => ((value % size) + size) % size
 
 /**
+ * The bar an overdub plays in one cycle of the transport's count, while it is still recording: the project's bar there
+ * with the notes the take placed in the cycles before it. A note from the same cycle waits for the next pass, because
+ * the player has just heard it, also when it was played a little early and its step is still to come. When the take
+ * ends, the same notes are written the same way.
+ */
+export function takeBar(notes: readonly TakeNote[], bars: readonly TakeBar[], cycle: number, options: Omit<TakeOptions, 'to' | 'mode'>) {
+  const { route = (at: number) => at, length } = options
+  const index = wrap(Math.floor(route(cycle)), length)
+  return cycle <= options.from ? bars[index] : placeTake(notes, bars, { ...options, to: cycle, mode: 'overdub' }).bars[index]
+}
+
+/**
  * Fit a take into a track's bars, each note on its nearest step. A note played up to half a step before recording
  * began lands on its first step. Returns every bar, with those the take did not touch exactly as they were.
  */
