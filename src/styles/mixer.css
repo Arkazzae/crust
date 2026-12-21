@@ -1,63 +1,63 @@
 #mixer {
-  flex: none; height: clamp(214px, 28vh, 330px); overflow-x: auto;
-  background: linear-gradient(160deg, #353638, #262729); box-shadow: var(--edge);
+  flex: none; display: grid; height: clamp(13.375rem, 28vh, 15.75rem); overflow-x: auto;
+  background: var(--deck); box-shadow: var(--edge);
 }
 #strips { display: flex; height: 100%; min-width: min-content }
 .strip {
-  flex: 1 1 0; min-width: 150px; max-width: 255px; display: flex; flex-direction: column; justify-content: space-evenly;
-  gap: 4px; padding: 10px 14px 12px; border-left: 1px solid #151619;
-  box-shadow: inset 0 3px var(--tint), inset 1px 1px #ffffff0b; background: #2a2b2e;
+  flex: 1 1 0; min-width: 9.375rem; max-width: 15.9375rem; display: flex; flex-direction: column; justify-content: space-evenly;
+  gap: 0.25rem; padding: 0.625rem 0.875rem 0.75rem; border-left: 1px solid #151619;
+  box-shadow: inset 0 0.1875rem var(--tint), inset 1px 1px #ffffff0b; background: #2a2b2e;
 }
 .strip:first-child { border-left: 0 }
-.strip .head { display: flex; align-items: center; gap: 6px; min-width: 0 }
+.strip .head { display: flex; align-items: center; gap: 0.375rem; min-width: 0 }
 .strip .head > button {
-  flex: 1; min-width: 0; justify-content: flex-start; gap: 8px; padding: 4px 6px; margin-left: -6px; font-size: 13px; overflow: hidden;
+  flex: 1; min-width: 0; justify-content: flex-start; gap: 0.5rem; padding: 0.25rem 0.375rem; margin-left: -0.375rem; font-size: 0.8125rem; overflow: hidden;
 }
-.strip .head > button span { font: 11px var(--mono); color: var(--tint) }
+.strip .head > button span { font: 0.6875rem var(--mono); color: var(--tint) }
 .strip .head > button strong { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .strip .head > button[aria-pressed=true] { background: #ffffff0d }
 .strip .bus {
-  flex: none; width: 62px; height: 24px; padding: 0 4px; border: 1px solid #ffffff1f; border-radius: 4px;
-  background: #1d1e21; color: #c7c7c5; font: 11px var(--mono); text-overflow: ellipsis;
+  flex: none; width: 3.875rem; height: 1.5rem; padding: 0 0.25rem; border: 1px solid #ffffff1f; border-radius: 0.25rem;
+  background: #1d1e21; color: #c7c7c5; font: 0.6875rem var(--mono); text-overflow: ellipsis;
 }
 .strip.clashing .bus { border-color: #ff915c; color: #ff915c }
-.strip .sends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
-.strip .clash { margin: 0; font-size: 11px; line-height: 1.25; color: #ff915c }
+.strip .sends { display: grid; grid-template-columns: 1fr 1fr; gap: 0.625rem }
+.strip .clash { margin: 0; font-size: 0.6875rem; line-height: 1.25; color: #ff915c }
 .strip.quiet { opacity: .55 }
-.prop { display: grid; grid-template-columns: 52px minmax(0, 1fr) 58px; align-items: center; gap: 8px; height: 30px; font-size: 12px; color: #c7c7c5 }
-.prop output { font: 11px var(--mono); color: var(--tint, #dedddb); text-align: right; white-space: nowrap }
+.prop { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr) 3.625rem; align-items: center; gap: 0.5rem; height: 1.875rem; font-size: 0.75rem; color: #c7c7c5 }
+.prop output { font: 0.6875rem var(--mono); color: var(--tint, #dedddb); text-align: right; white-space: nowrap }
 .prop input {
-  appearance: none; width: 100%; height: 20px; touch-action: pan-y;
-  background: linear-gradient(to right, var(--tint, var(--orange)) 0 var(--fill), #101113 var(--fill)) center / 100% 3px no-repeat;
+  appearance: none; width: 100%; height: 1.25rem; touch-action: pan-y;
+  background: linear-gradient(to right, var(--tint, var(--orange)) 0 var(--fill), #101113 var(--fill)) center / 100% 0.1875rem no-repeat;
 }
-.prop input::-webkit-slider-thumb { height: 13px; width: 10px; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
-.prop input::-moz-range-thumb { height: 13px; width: 10px }
-.strip .prop { grid-template-columns: 1fr auto; grid-template-areas: 'name value' 'input input'; height: auto; row-gap: 2px }
+.prop input::-webkit-slider-thumb { height: 0.8125rem; width: 0.625rem; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
+.prop input::-moz-range-thumb { height: 0.8125rem; width: 0.625rem }
+.strip .prop { grid-template-columns: 1fr auto; grid-template-areas: 'name value' 'input input'; height: auto; row-gap: 0.125rem }
 .strip .prop span { grid-area: name }
 .strip .prop output { grid-area: value }
 .strip .prop input { grid-area: input }
-.strip .ms { display: flex; gap: 5px; margin-top: 2px }
+.strip .ms { display: flex; gap: 0.3125rem; margin-top: 0.125rem }
 .strip .ms button {
-  flex: 1; height: 28px; font-size: 12px; color: #cccac5;
-  background: linear-gradient(#494a4d, #353638); box-shadow: var(--edge); border-radius: 3px;
+  flex: 1; height: 1.75rem; font-size: 0.75rem; color: #cccac5;
+  background: linear-gradient(#494a4d, #353638); box-shadow: var(--edge); border-radius: 0.1875rem;
 }
 .strip .ms button[aria-pressed=true] { color: #1c1c1e; background: var(--tint) }
 @media (max-width: 900px) {
-  #mixer { height: 214px }
-  .strip { min-width: 140px; padding: 8px 10px 10px }
+  #mixer { --low: 13.375rem; --high: min(30svh, 20rem); height: auto; flex: 100 0 var(--low); min-height: var(--low); max-height: max(var(--low), var(--high)) }
+  .strip { min-width: 8.75rem; padding: 0.5rem 0.625rem 0.625rem }
 }
 @media (max-width: 660px) {
-  #mixer { height: clamp(226px, 100dvh - 561px, min(34vh, 360px)) }
-  .strip { min-width: 132px }
+  #mixer { --low: 14.125rem; --high: min(34svh, 22.5rem) }
+  .strip { min-width: 8.25rem }
 }
-.strip.bus-master { --tint: #e8e6e1; min-width: 210px; background: #262729 }
-.strip.bus-master .head { justify-content: space-between; height: 28px }
-.strip.bus-master .head strong { font-size: 13px; font-weight: 600 }
+.strip.bus-master { --tint: #e8e6e1; min-width: 13.125rem; background: #262729 }
+.strip.bus-master .head { justify-content: space-between; height: 1.75rem }
+.strip.bus-master .head strong { font-size: 0.8125rem; font-weight: 600 }
 .strip.bus-master .head button {
-  flex: none; height: 24px; margin: 0; padding: 0 10px; font-size: 12px; color: #cccac5;
-  background: linear-gradient(#494a4d, #353638); box-shadow: var(--edge); border-radius: 3px;
+  flex: none; height: 1.5rem; margin: 0; padding: 0 0.625rem; font-size: 0.75rem; color: #cccac5;
+  background: linear-gradient(#494a4d, #353638); box-shadow: var(--edge); border-radius: 0.1875rem;
 }
 .strip.bus-master .head button[aria-pressed=true] { color: #1c1c1e; background: var(--orange) }
-.strip.bus-master .eq { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px }
-.strip.bus-master .eq output { font-size: 10px }
-.strip.bus-master .note { margin: 0; font-size: 11px; line-height: 1.3; color: var(--soft) }
+.strip.bus-master .eq { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem }
+.strip.bus-master .eq output { font-size: 0.6875rem }
+.strip.bus-master .note { margin: 0; font-size: 0.6875rem; line-height: 1.3; color: var(--soft) }

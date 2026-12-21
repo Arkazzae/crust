@@ -1,6 +1,7 @@
 import * as monaco from 'monaco-editor/editor/editor.api.js'
 import EditorWorker from './editor.worker.ts?worker'
 import type { Diagnostics, Issue } from './editor.worker.ts'
+import { scale } from '../studio/scale.ts'
 import 'monaco-editor/editor/contrib/linesOperations/browser/linesOperations.js'
 import 'monaco-editor/editor/contrib/wordOperations/browser/wordOperations.js'
 import 'monaco-editor/editor/contrib/find/browser/findController.js'
@@ -60,12 +61,18 @@ interface Actions {
   download(): void
 }
 
+// The editor text follows the interface scale, like the rest of the page.
+function sized(by: number) {
+  return { fontSize: Math.round(14 * by * 2) / 2, lineHeight: Math.round(23 * by), padding: { top: Math.round(16 * by), bottom: Math.round(14 * by) } }
+}
+
 export function mountEditor(container: HTMLElement, value: string, actions: Actions) {
+  let size = scale()
   const editor = monaco.editor.create(container, {
     value, language: 'javascript', theme: 'crust', ariaLabel: 'Strudel code',
-    fontFamily: 'IBM Plex Mono, monospace', fontSize: 14, lineHeight: 23, tabSize: 2,
+    fontFamily: 'IBM Plex Mono, monospace', ...sized(size), tabSize: 2,
     minimap: { enabled: false }, scrollBeyondLastLine: false, wordWrap: 'on', wrappingIndent: 'indent',
-    lineNumbersMinChars: 3, padding: { top: 16, bottom: 14 }, automaticLayout: true,
+    lineNumbersMinChars: 3, automaticLayout: true,
     folding: false, stickyScroll: { enabled: false }, contextmenu: false,
     fixedOverflowWidgets: true, quickSuggestions: { other: false, comments: false, strings: false },
     wordBasedSuggestions: 'off', bracketPairColorization: { enabled: false },
@@ -105,6 +112,11 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
         // A blocked worker leaves explicit validation and playback available.
       }
     }, 280)
+  })
+  addEventListener('resize', () => {
+    if (scale() === size) return
+    size = scale()
+    editor.updateOptions(sized(size))
   })
   let width = editor.getLayoutInfo().width
   editor.onDidLayoutChange(layout => {
