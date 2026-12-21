@@ -283,6 +283,7 @@
     <button id="roll-toggle" aria-label="Piano roll" aria-pressed="false" aria-controls="roll"><i data-icon="roll"></i><span>Piano roll</span></button>
     <button id="mixer-toggle" aria-label="Mixer" aria-pressed="false" aria-controls="mixer"><i data-icon="faders"></i><span>Mixer</span></button>
     <button id="keys-toggle" aria-label="Keys" aria-pressed="true" aria-controls="keyboard"><i data-icon="keys"></i><span>Keys</span></button>
+    <button id="live-open" aria-label="Play live" aria-haspopup="dialog" title="Play live"><i data-icon="keyboard"></i><span>Live</span></button>
     <span id="source-language"><i data-icon="code"></i>Strudel</span>
     <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
@@ -441,7 +442,7 @@
   <dialog id="info" aria-labelledby="info-title">
     <form method="dialog"><h2 id="info-title">About Crust</h2><button aria-label="Close" autofocus><i data-icon="close"></i></button></form>
     <div id="about-content">
-      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials, pick a preset or save your own, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, import a .strudel or MIDI file, export a .strudel file or render audio and MIDI. Drop a file on the page to open it, on the Arranger to add its MIDI parts as tracks, or on a track to replace its notes. Drop an audio file to add your own sample, which stays in this browser.</p>
+      <p>Crust is a visual studio for <a href="https://strudel.cc/" target="_blank" rel="noopener">Strudel</a>. Click a clip or the ruler to cue playback. Click a key to switch a step on or off, and drag it up or down to tune. Drag a clip to move it, or hold Alt to copy it. The piano roll edits the same bar. Open a device to turn its dials, pick a preset or save your own, and use its power button to switch it off or on. The Inspector edits the selected track’s sound, envelope and bar. The Browser adds tracks and finds effects and presets. Open Code to edit the same Strudel in Monaco. Apply a draft to hear it. Crust saves projects and drafts in this browser when storage is available. Use the gear menu to open a project, import a .strudel or MIDI file, export a .strudel file or render audio and MIDI. Drop a file on the page to open it, on the Arranger to add its MIDI parts as tracks, or on a track to replace its notes. Drop an audio file to add your own sample, which stays in this browser. Open Live in the footer to play the selected track from a MIDI keyboard or the computer keys, and right-click a dial or fader to link it to a knob.</p>
       <p>Glass Prelude adapts bars 1–8 of J. S. Bach’s Prelude in C major, BWV 846. <a href="https://imslp.org/wiki/Special:ReverseLookup/2206" target="_blank" rel="noopener">Bach-Gesellschaft XIV, edited by Franz Kroll, 1866</a>.</p>
       <p>After the first visit, Crust also works offline, except for sampled instruments. To install it as an app, choose Install Crust in the gear menu in Chrome or Edge, or in Safari use Share, then Add to Home Screen on iPhone and iPad, or File, then Add to Dock on a Mac.</p>
       <p>Sampled instruments load from strudel.b-cdn.net only after you allow it: the <a href="https://github.com/sgossner/VCSL" target="_blank" rel="noopener">Versilian Community Sample Library</a> (CC0 1.0) and the <a href="https://archive.org/details/SalamanderGrandPianoV3" target="_blank" rel="noopener">Salamander Grand Piano</a> by Alexander Holm (<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>).</p>
@@ -470,6 +471,8 @@
       <dt>Close menu, panel or drag</dt><dd>Esc</dd>
       <dt>Open a menu for the focused item</dt><dd>Shift + F10</dd>
       <dt>Move a focused divider / by a quarter step</dt><dd>Arrows, Shift + arrows</dd>
+      <dt>Play notes, once the computer keys are on in Live</dt><dd>A to ’, W to P</dd>
+      <dt>Octave down / up, velocity down / up</dt><dd>Z / X, C / V</dd>
     </dl>
   </dialog>
   <dialog id="sounds-dialog" aria-labelledby="sounds-title">
@@ -483,6 +486,26 @@
       <button type="button" class="primary" id="sounds-allow">Load sounds</button>
     </div>
   </dialog>
+  <dialog id="live-dialog" aria-labelledby="live-title">
+    <form method="dialog"><h2 id="live-title">Play live</h2><button aria-label="Close"><i data-icon="close"></i></button></form>
+    <p id="live-track"></p>
+    <h3>MIDI devices</h3>
+    <p id="midi-state" role="status"></p>
+    <ul id="midi-inputs" hidden></ul>
+    <div class="live-row">
+      <button type="button" id="midi-connect">Connect MIDI devices</button>
+    </div>
+    <label class="check"><input id="midi-programs" type="checkbox">A program change chooses a preset of the device on show</label>
+    <h3>Computer keys</h3>
+    <label class="check"><input id="computer-keys" type="checkbox">Play notes from the computer keys</label>
+    <p class="hint">A S D F G H J K L ; ' play the white keys and W E T Y U O P the black ones, by position on any layout. Z and X change the octave, C and V the velocity.</p>
+    <p id="keys-state" role="status" hidden></p>
+    <h3>Linked controls</h3>
+    <p class="hint">Right-click a dial or fader, or focus it and press Shift F10, then move a knob or fader on your device. Each project keeps its own links.</p>
+    <ul id="midi-links"></ul>
+    <p id="links-empty" class="hint">No links yet.</p>
+  </dialog>
+  <div id="live-hint" hidden><span id="live-hint-text" role="status"></span><button type="button" id="live-hint-cancel" hidden>Cancel</button></div>
   <div id="drop-hint" role="status" hidden></div>
   <div id="error" role="alert" hidden></div>
   <noscript>Enable JavaScript to play Glass Prelude.</noscript>

@@ -56,7 +56,7 @@ body.coding { height: 100dvh; min-height: 21.25rem }
 #diagnostic[data-state=error]::before { background: #ff765e }
 #source-language, #caret { display: none }
 /* Studio's panels and side panels have nothing to show in Code. */
-.coding footer #devices-toggle, .coding footer #keys-toggle, .coding footer #roll-toggle, .coding footer #mixer-toggle,
+.coding footer #devices-toggle, .coding footer #keys-toggle, .coding footer #roll-toggle, .coding footer #mixer-toggle, .coding footer #live-open,
 .coding footer .dock, .coding footer #credits { display: none }
 .coding #source-language, .coding #caret { display: flex; align-items: center; gap: 0.5rem; padding: 0 0.9375rem }
 #source-language i { color: var(--orange) }

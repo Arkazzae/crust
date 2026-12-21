@@ -10,6 +10,7 @@ import { showAddition, showMidi, showReplacement } from '../studio/midi.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
 import type { Library, LocalProject, State } from './library.ts'
 import { isAudioFile, isMidiFile, type OwnSample } from '../project/samples.ts'
+import type { Link } from '../live/links.ts'
 import type { SampleTarget } from '../studio/samples.ts'
 
 /** Where a file was dropped: anywhere, onto the Arranger or Browser, or onto one track. */
@@ -19,8 +20,8 @@ const isText = (file: File) => /\.(strudel|txt)$/i.test(file.name)
 
 interface Actions {
   closeMenu(): void
-  activate(device: string, code: boolean, master: Master): void
-  view(): { device: string, code: boolean, master: Master }
+  activate(device: string, code: boolean, master: Master, links: unknown): void
+  view(): { device: string, code: boolean, master: Master, links: Link[] }
   refreshCode(): void
   openDraft(): void
   samples: {
@@ -79,7 +80,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
       active = saved?.id ?? newId()
       session.open(next, saved, name)
       void actions.samples.open(saved?.samples)
-      actions.activate(saved?.device ?? 'Prism', saved?.code ?? false, readMaster(saved?.master))
+      actions.activate(saved?.device ?? 'Prism', saved?.code ?? false, readMaster(saved?.master), saved?.links)
     } finally {
       switching = false
     }

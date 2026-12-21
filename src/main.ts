@@ -25,6 +25,8 @@ import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
 import { mountDirect } from './studio/direct.ts'
 import { mountOffline } from './pwa/offline.ts'
+import { mountLive } from './studio/live.ts'
+import { sounding } from './audio/live.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
@@ -84,6 +86,7 @@ async function openStudio() {
   const exporter = mountExport(session, {
     release() {
       transport.stop()
+      live.release()
       audio.detach()
     },
     master: () => master,
@@ -174,6 +177,17 @@ async function openStudio() {
       devices.refresh()
       browser.render()
     },
+  })
+  // Notes played live go to the selected track, through its devices and the master, as playback does.
+  const live = mountLive(session, {
+    audio,
+    playable: track => sounds?.playable(track) ?? true,
+    program: number => devices.program(number),
+    prefs,
+    savePrefs: saveView,
+    linksChanged: saveView,
+    sounding: invalidate,
+    report: warn,
   })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
@@ -301,13 +315,13 @@ async function openStudio() {
       play.ariaLabel = action
       play.title = action + ' (Space)'
     }
+    // Live notes move the meters while the transport is stopped.
+    const heard = playing || sounding()
     meter.forEach((bar, i) => {
-      bar.style.transform = `scaleX(${playing ? audio.level(i) : 0})`
+      bar.style.transform = `scaleX(${heard ? audio.level(i) : 0})`
     })
-    if (playing) {
-      if (!code.open) devices.render(now, at)
-      invalidate()
-    }
+    if (playing && !code.open) devices.render(now, at)
+    if (heard) invalidate()
   }
 
   const toggle = () => {
@@ -475,8 +489,9 @@ async function openStudio() {
   })
   projects = mountProjects(session, library, source, {
     closeMenu,
-    view: () => ({ device: devices.name, code: code.open, master }),
-    activate(device, open, saved) {
+    view: () => ({ device: devices.name, code: code.open, master, links: live.links }),
+    activate(device, open, saved, links) {
+      live.open(links)
       master = saved
       audio.setMaster(saved)
       cue = session.cue
@@ -584,7 +599,7 @@ async function openStudio() {
     if (document.hidden) cancelGestures()
     syncFrame()
   })
-  window.addEventListener('pagehide', () => { transport.stop(); cancelAnimationFrame(frame) })
+  window.addEventListener('pagehide', () => { transport.stop(); live.silence(); cancelAnimationFrame(frame) })
   window.addEventListener('pageshow', syncFrame)
   syncFrame()
 }

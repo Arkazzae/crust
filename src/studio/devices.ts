@@ -1,7 +1,8 @@
 import type { Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
 import {
-  deviceOf, devices, isOn, presetChanges, presetOf, presetsOf, stepPreset, type Device, type DeviceId, type Preset,
+  deviceOf, devices, isOn, presetChanges, presetNames, presetOf, presetsOf, stepPreset, type Device, type DeviceId,
+  type Preset,
 } from '../devices/devices.ts'
 import { defaultTarget, targetText } from '../project/orbits.ts'
 import type { Parameter, Span } from '../project/read.ts'
@@ -219,6 +220,20 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     get('preset-status').textContent = `${current.name} preset ${name}`
   }
 
+  /**
+   * Apply the shown device's preset at this place in its list, for a MIDI program change. Returns what happened, or
+   * nothing when no track is selected.
+   */
+  function program(number: number) {
+    if (selected < 0 || !track()) return undefined
+    const name = presetNames(current)[number]
+    if (!name) return `${current.name} has ${presetNames(current).length} presets, so program ${number + 1} chooses none.`
+    usePreset(name, true)
+    const text = `${current.name} preset ${name}`
+    get('preset-status').textContent = text
+    return text
+  }
+
   // Consecutive presets on one device and track are one undo step, so undo returns to the sound before browsing.
   // Stepping onto a sampled instrument leaves loading to the note bar rather than opening a question mid-browse.
   function usePreset(name: string, stepping = false) {
@@ -364,6 +379,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     },
     usePreset,
     step,
+    program,
     /** The control Code should reveal for this track. */
     get parameter() { return current.id === 'nova' ? undefined : parameter() },
     resetSelection(device?: string) {

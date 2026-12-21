@@ -1,0 +1,258 @@
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+
+const demo = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+
+// A MIDI keyboard the page can see: one input, and a way to play it from the test.
+function fakeMidi(page: Page) {
+  return page.addInitScript(() => {
+    const input = { id: '1', name: 'Test Keys', state: 'connected', onmidimessage: null as null | ((event: unknown) => void), close: async () => {} }
+    const access = { inputs: new Map([['1', input]]), outputs: new Map(), onstatechange: null, sysexEnabled: false }
+    const target = window as unknown as { requested: unknown[], midi(bytes: number[]): void }
+    target.requested = []
+    target.midi = bytes => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() })
+    Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
+      configurable: true,
+      value: async (options: unknown) => {
+        target.requested.push(options)
+        return access
+      },
+    })
+  })
+}
+
+const midi = (page: Page, bytes: number[]) => page.evaluate(data => (window as unknown as { midi(bytes: number[]): void }).midi(data), bytes)
+
+async function open(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('./')
+  await expect(page.locator('#play')).toBeEnabled()
+  return async () => {
+    expect(errors).toEqual([])
+    await expect(page.locator('#error')).toBeHidden()
+  }
+}
+
+async function download(page: Page) {
+  const pending = page.waitForEvent('download')
+  await page.keyboard.press('ControlOrMeta+s')
+  return readFileSync(await (await pending).path(), 'utf8')
+}
+
+const level = (page: Page) => page.locator('.meter i').first().evaluate(element =>
+  new DOMMatrix(getComputedStyle(element).transform).a)
+
+async function connect(page: Page) {
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await dialog.getByRole('button', { name: 'Connect MIDI devices' }).click()
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Test Keys' })).toBeVisible()
+  await expect(dialog).toContainText('Notes play Glass Keys, the selected track')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+}
+
+test('a MIDI keyboard plays the selected track live, with its release, and writes nothing', async ({ page }) => {
+  await fakeMidi(page)
+  const check = await open(page)
+  await connect(page)
+  expect(await page.evaluate(() => (window as unknown as { requested: unknown[] }).requested)).toEqual([{ sysex: false }])
+  await expect(page.getByRole('button', { name: 'Play live' })).toHaveClass(/armed/)
+  await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: MIDI from Test Keys')
+
+  // The transport is stopped, so only the live note moves the meters.
+  await midi(page, [0x90, 60, 110])
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  // Held past a second, a note of a synth keeps sounding.
+  await page.waitForTimeout(1200)
+  expect(await level(page)).toBeGreaterThan(0.2)
+  await midi(page, [0x80, 60, 0])
+  await expect.poll(() => level(page)).toBe(0)
+
+  // The sustain pedal holds a note until it comes up, and All notes off ends everything.
+  await midi(page, [0xb0, 64, 127])
+  await midi(page, [0x90, 64, 100])
+  await midi(page, [0x80, 64, 0])
+  await page.waitForTimeout(700)
+  expect(await level(page)).toBeGreaterThan(0.2)
+  await midi(page, [0xb0, 64, 0])
+  await expect.poll(() => level(page)).toBe(0)
+  await midi(page, [0x90, 67, 100])
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await midi(page, [0xb0, 123, 0])
+  await expect.poll(() => level(page)).toBe(0)
+
+  // An export takes the audio context. A note held through it ends, and the keyboard plays again afterwards.
+  await midi(page, [0x90, 72, 100])
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await page.locator('#settings summary').click()
+  await page.getByRole('button', { name: 'Export audio or MIDI…' }).click()
+  const exporting = page.getByRole('dialog', { name: 'Export audio or MIDI' })
+  const saved = page.waitForEvent('download')
+  await exporting.getByRole('button', { name: 'Export', exact: true }).click()
+  await saved
+  await expect(exporting.getByRole('status')).toHaveText(/^Exported/)
+  await exporting.getByRole('button', { name: 'Cancel' }).click()
+  await expect.poll(() => level(page)).toBe(0)
+  await midi(page, [0x80, 72, 0])
+  await midi(page, [0x90, 60, 100])
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await midi(page, [0x80, 60, 0])
+  await expect.poll(() => level(page)).toBe(0)
+
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('MIDI learn links a knob to a dial, one revision per turn, and the project keeps the link', async ({ page }) => {
+  await page.context().grantPermissions(['midi'])
+  await fakeMidi(page)
+  const check = await open(page)
+  await connect(page)
+  const cutoff = page.getByRole('slider', { name: 'Prism Cutoff' })
+  await cutoff.click({ button: 'right' })
+  const hint = page.locator('#live-hint')
+  await expect(hint).toContainText('Move a knob or fader on your MIDI device to link it to Glass Keys, Prism Cutoff.')
+  // Escape stops listening, and the next right-click starts again.
+  await page.keyboard.press('Escape')
+  await expect(hint).toBeHidden()
+  await cutoff.focus()
+  await page.keyboard.press('Shift+F10')
+  await expect(hint).toContainText('link it to Glass Keys, Prism Cutoff')
+  // Notes, the pedal and bank select never become links.
+  await midi(page, [0xb0, 64, 127])
+  await midi(page, [0xb0, 0, 1])
+  await expect(hint).toContainText('link it to')
+  await midi(page, [0xb0, 64, 0])
+  await midi(page, [0xb0, 74, 30])
+  await expect(hint).toContainText('Linked controller 74 on channel 1 to Glass Keys, Prism Cutoff.')
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '3400')
+
+  // A sweep previews every step and writes one revision when the knob rests.
+  for (const value of [40, 80, 110, 127]) await midi(page, [0xb0, 74, value])
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '16000')
+  await expect(page.locator('#undo')).toBeEnabled()
+  expect(await download(page)).toBe(demo.replace('.lpf(3400)', '.lpf(16000)'))
+  await page.locator('#undo').click()
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '3400')
+  await expect(page.locator('#undo')).toBeDisabled()
+
+  // Another channel or controller moves nothing.
+  await midi(page, [0xb1, 74, 0])
+  await midi(page, [0xb0, 75, 0])
+  await page.waitForTimeout(500)
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '3400')
+
+  // Behind Code, the knob and program changes leave the project alone and say why.
+  await page.locator('#code-tab').click()
+  await midi(page, [0xb0, 74, 127])
+  await midi(page, [0xc0, 3])
+  await expect(page.locator('#live-hint-text')).toHaveText('Linked controls and program changes rest while Code or a dialog is open.')
+  await page.waitForTimeout(500)
+  await page.locator('#studio-tab').click()
+  await expect(cutoff).toHaveAttribute('aria-valuenow', '3400')
+  await expect(page.locator('#undo')).toBeDisabled()
+
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await expect(dialog.locator('#midi-links li')).toHaveText(['Controller 74, channel 1: Glass Keys, Prism CutoffForget'])
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  // The link stays with the project, and MIDI connects again without asking.
+  await page.reload()
+  await expect(page.locator('#play')).toBeEnabled()
+  await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: MIDI from Test Keys')
+  expect(await page.evaluate(() => (window as unknown as { requested: unknown[] }).requested)).toEqual([{ sysex: false }])
+  await page.getByRole('button', { name: 'Play live' }).click()
+  await expect(dialog.locator('#midi-links li')).toHaveCount(1)
+  await dialog.getByRole('button', { name: /^Forget the link to Glass Keys, Prism Cutoff$/ }).click()
+  await expect(dialog.locator('#midi-links li')).toHaveCount(0)
+  await expect(dialog.locator('#links-empty')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await check()
+})
+
+test('a program change picks a preset of the device on show, and can be switched off', async ({ page }) => {
+  await fakeMidi(page)
+  const check = await open(page)
+  await connect(page)
+  const preset = page.getByRole('combobox', { name: 'Prism preset' })
+  const names = await preset.locator('option').evaluateAll(options =>
+    options.map(option => (option as HTMLOptionElement).value).filter(value => value !== 'Custom'))
+  // The demo's keys start on the first preset.
+  await expect(preset).toHaveValue(names[0])
+  await midi(page, [0xc0, 2])
+  await expect(preset).toHaveValue(names[2])
+  await expect(page.locator('#live-hint-text')).toHaveText(`Prism preset ${names[2]}`)
+  await midi(page, [0xc0, 1])
+  await expect(preset).toHaveValue(names[1])
+  // Browsing presets is one undo step, as with the arrows.
+  await page.locator('#undo').click()
+  await expect(preset).toHaveValue(names[0])
+  await expect(page.locator('#undo')).toBeDisabled()
+  await midi(page, [0xc0, 120])
+  await expect(page.locator('#live-hint')).toContainText(`program 121 chooses none`)
+
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await dialog.getByRole('checkbox', { name: /program change/ }).uncheck()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await midi(page, [0xc0, 2])
+  await page.waitForTimeout(300)
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('the computer keys play notes, change octave and velocity, and stay out of text fields', async ({ page }) => {
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await expect(dialog.locator('#keys-state')).toHaveText('A plays c4 at velocity 90.')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: computer keys on')
+
+  await page.keyboard.down('a')
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await page.keyboard.up('a')
+  await expect.poll(() => level(page)).toBe(0)
+  await page.keyboard.press('x')
+  await expect(page.locator('#live-hint-text')).toHaveText('A plays c5 at velocity 90.')
+  await page.keyboard.press('c')
+  await expect(page.locator('#live-hint-text')).toHaveText('A plays c5 at velocity 64.')
+
+  // A letter typed into a field is only text, and shortcuts with a modifier keep their meaning.
+  await page.getByRole('button', { name: 'Browser', exact: true }).click()
+  await page.getByRole('searchbox').fill('as')
+  await expect(page.getByRole('searchbox')).toHaveValue('as')
+  await page.waitForTimeout(300)
+  expect(await level(page)).toBe(0)
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('a browser without Web MIDI says so and still plays from the computer keys', async ({ page }) => {
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { requestMIDIAccess?: unknown }).requestMIDIAccess
+  })
+  const check = await open(page)
+  // A right-click on a dial keeps the browser's own menu, since nothing could be linked.
+  await page.getByRole('slider', { name: 'Prism Cutoff' }).click({ button: 'right' })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#live-hint')).toBeHidden()
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await expect(dialog.locator('#midi-state')).toContainText('This browser has no Web MIDI')
+  await expect(dialog.locator('#midi-state')).toContainText('Safari')
+  await expect(dialog.getByRole('button', { name: 'Connect MIDI devices' })).toBeHidden()
+  await expect(dialog.getByRole('checkbox', { name: /program change/ })).toBeDisabled()
+  await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.down('k')
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await page.keyboard.up('k')
+  await check()
+})
