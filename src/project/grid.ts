@@ -180,14 +180,20 @@ export function velocitiesOf(bar: Bar) {
   return bar.steps.map((_, i) => level(bar.velocity?.steps[i].text ?? '') ?? 1)
 }
 
+// A value read from the source keeps up to four decimals. Anything else is written with two.
+function levelText(value = 1) {
+  const text = String(value)
+  return /^(0|1)(\.\d{1,4})?$/.test(text) && level(text) === value ? text : String(roundLevel(value))
+}
+
 /** Velocity tokens for a bar: a number on each step that starts a note, a rest elsewhere. */
 export function velocityTokens(tokens: readonly string[], values: readonly number[]) {
-  return tokens.map((token, i) => isOnset(token) ? String(roundLevel(values[i] ?? 1)) : rest)
+  return tokens.map((token, i) => isOnset(token) ? levelText(values[i]) : rest)
 }
 
 /** Whether every note in these bars plays at full velocity, so the track needs no .velocity() call. */
 export function full(bars: readonly { tokens: readonly string[], values: readonly number[] }[]) {
-  return bars.every(bar => bar.tokens.every((token, i) => !isOnset(token) || roundLevel(bar.values[i] ?? 1) === 1))
+  return bars.every(bar => bar.tokens.every((token, i) => !isOnset(token) || (bar.values[i] ?? 1) === 1))
 }
 
 /** A .velocity() call for whole bars, quoted like the note pattern. */
@@ -204,8 +210,9 @@ export function velocityPatches(bar: Bar, tokens: readonly string[], values: rea
   return tokens.flatMap((token, i) => {
     const step = steps[i]
     if (!isOnset(token)) return isOnset(bar.steps[i].note) && step.text !== rest ? [{ start: step.start, end: step.end, text: rest }] : []
-    const value = roundLevel(values[i] ?? 1)
-    return level(step.text) === value ? [] : [{ start: step.start, end: step.end, text: String(value) }]
+    const value = values[i] ?? 1
+    const text = levelText(value)
+    return level(step.text) === value || level(step.text) === level(text) ? [] : [{ start: step.start, end: step.end, text }]
   })
 }
 
