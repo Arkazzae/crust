@@ -67,6 +67,15 @@ test('the Inspector edits the sound, envelope and bar of the selected track as S
   await expect(sound).toHaveValue('triangle')
   expect(await download(page)).toBe(demo)
 
+  // The bar tools follow the bar shown on the keys.
+  await page.getByRole('button', { name: 'Edit the next bar' }).first().click()
+  await expect(page.locator('#bar')).toHaveText(/02/)
+  await expect(inspector.locator('#inspector-bar')).toHaveText('Bar 02')
+  await inspector.getByRole('button', { name: 'Transpose down a semitone' }).click()
+  expect(await download(page)).toBe(demo.replace('[c4 d4 a4 d5 f5 a4 d5 f5 c4 d4 a4 d5 f5 a4 d5 f5]',
+    '[b3 c#4 g#4 c#5 e5 g#4 c#5 e5 b3 c#4 g#4 c#5 e5 g#4 c#5 e5]'))
+  await page.locator('#undo').click()
+
   // The panel follows the selected track and stays open after a reload.
   await page.getByRole('button', { name: 'Cue Sub Bass, bar 2' }).click()
   await expect(inspector.locator('#inspector-name')).toHaveText('Sub Bass')

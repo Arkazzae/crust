@@ -55,8 +55,9 @@ body.coding { height: 100dvh; min-height: 340px }
 .coding #diagnostic[data-state=error] { color: #ffbaaa; background: #3b2323; max-height: 24vh; overflow-y: auto }
 #diagnostic[data-state=error]::before { background: #ff765e }
 #source-language, #caret { display: none }
-.coding footer #devices-toggle, .coding footer #keys-toggle, .coding footer .hint,
-.coding footer #credits { display: none }
+/* Studio's panels and side panels have nothing to show in Code. */
+.coding footer #devices-toggle, .coding footer #keys-toggle, .coding footer #roll-toggle, .coding footer #mixer-toggle,
+.coding footer .dock, .coding footer .hint, .coding footer #credits { display: none }
 .coding #source-language, .coding #caret { display: flex; align-items: center; gap: 8px; padding: 0 15px }
 #source-language i { color: var(--orange) }
 #caret { font: 11px var(--mono); white-space: nowrap }

@@ -6,7 +6,8 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 #add-track { position: relative; margin-right: 6px }
 #add-track summary { width: 30px; height: 28px; min-height: 0; padding: 0; justify-content: center; border-radius: 4px }
 #add-track[open] summary { background: #ffffff14; color: white }
-#add-track .menu { width: 220px; z-index: 6 }
+/* The gear menu's small-screen offset does not apply here. */
+#add-track .menu { left: 0; width: min(220px, calc(100vw - 16px)); z-index: 6 }
 #add-track .menu button { flex: none; width: 100%; max-width: none; height: 38px; padding: 0 10px; justify-content: flex-start }
 #add-track .menu i { color: #bcbdc0 }
 #track-limit { margin: 0; padding: 8px 10px; color: var(--soft); font-size: 12px; line-height: 1.4; white-space: normal }

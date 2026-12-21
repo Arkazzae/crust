@@ -137,6 +137,8 @@ interface Actions {
   report(error: unknown): void
   /** Mute or solo changed here, so other views can show it. */
   mixed?(): void
+  /** The keys and the piano roll moved to another track or bar. */
+  shown?(): void
 }
 
 type Row = ReturnType<typeof row>
@@ -276,6 +278,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     tools()
     lastStep = -1
     actions.invalidate()
+    actions.shown?.()
   }
 
   function select(index: number, control?: Parameter) {

@@ -56,11 +56,16 @@ test('the Browser finds tracks, adds instruments and applies effects and presets
   await expect(page.getByRole('combobox', { name: 'Rust preset' })).toHaveValue('Arcade')
   expect(await download(page)).toBe(demo.replace('.distort(0.05).crush(15).postgain(0.84)', '.distort(0.17).crush(6).postgain(0.58)'))
 
+  // Presets follow a device picked in the rack.
+  await page.locator('#choices').getByRole('button', { name: 'Aura', exact: true }).click()
+  await expect(panel.getByRole('heading', { name: 'Aura presets' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Aura preset Small room' }).click()
+  await expect(page.getByRole('combobox', { name: 'Aura preset' })).toHaveValue('Small room')
+
   await panel.getByRole('button', { name: 'Add Soft Pluck track' }).click()
   await expect(page.locator('#name')).toHaveText('Soft Pluck 2')
   await expect(panel.getByRole('button', { name: 'Select Soft Pluck 2' })).toHaveAttribute('aria-pressed', 'true')
-  await page.locator('#undo').click()
-  await page.locator('#undo').click()
+  for (let i = 0; i < 3; i++) await page.locator('#undo').click()
   expect(await download(page)).toBe(demo)
 
   // Both side panels fit on a wide screen. Below that, one replaces the other.
@@ -93,7 +98,9 @@ test('on a small screen the Browser is a drawer that closes after a choice', asy
   await page.keyboard.press('/')
   await expect(panel).toBeVisible()
   await page.keyboard.type('lead')
+  await expect(panel.locator('.asset')).toHaveCount(1)
   await page.keyboard.press('Escape')
+  await expect(panel.locator('.asset')).not.toHaveCount(1)
   await expect(panel.getByRole('searchbox')).toHaveValue('')
   await expect(panel).toBeVisible()
   await page.keyboard.press('Escape')

@@ -83,8 +83,6 @@ aside {
 #scrim { position: fixed; inset: var(--drawer-top, 0) 0 var(--drawer-bottom, 0); z-index: 7; background: #0a0b0cb3 }
 footer .dock { border-right: 1px solid #131416 }
 footer #browser-toggle { border-right: 0; border-left: 1px solid #131416 }
-/* The side panels belong to the Studio. */
-body:has(#studio[hidden]) footer .dock { display: none }
 
 /* Below this width the panels open as drawers over the Studio, one at a time. */
 @media (max-width: 1179px) {
