@@ -137,7 +137,9 @@ function track(reader: Reader, notesSoFar: number, timing: Timing): ParsedTrack 
     if ((first | second) & 0x80) throw new RangeError('This MIDI file has a data byte above 127.')
     if (kind === 0x90 && second > 0) {
       const key = channel * 128 + first
-      open.set(key, [...open.get(key) ?? [], { tick, velocity: second }])
+      const list = open.get(key)
+      if (list) list.push({ tick, velocity: second })
+      else open.set(key, [{ tick, velocity: second }])
     } else if (kind === 0x80 || kind === 0x90) close(channel, first, tick)
     else if (kind === 0xc0) {
       if (!programs.has(channel)) programs.set(channel, first)
