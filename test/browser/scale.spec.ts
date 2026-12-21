@@ -73,10 +73,37 @@ test.describe('phones', () => {
     const reference = await measure(page, phone)
     await page.setViewportSize({ width: 430, height: 932 })
     expectScaled(reference, await measure(page, phone), 430 / 375)
-    for (const [width, height] of [[375, 812], [430, 932]]) {
-      await page.setViewportSize({ width, height })
-      await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]))
-        .toEqual([width, height])
+    const fits = async () => {
+      for (const [width, height] of [[375, 812], [430, 932]]) {
+        await page.setViewportSize({ width, height })
+        await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]))
+          .toEqual([width, height])
+      }
+    }
+    await fits()
+    // Each lower panel shares the free height the same way.
+    await page.getByRole('button', { name: 'Piano roll', exact: true }).tap()
+    await expect(page.locator('#roll')).toBeVisible()
+    await fits()
+    await page.getByRole('button', { name: 'Mixer', exact: true }).tap()
+    await expect(page.locator('#mixer')).toBeVisible()
+    await fits()
+    await page.getByRole('button', { name: 'Devices', exact: true }).tap()
+    await page.getByRole('button', { name: 'Nova', exact: true }).tap()
+    await expect(page.locator('#synth')).toBeVisible()
+    await fits()
+  })
+
+  test('six or more tracks keep mute and solo big enough to touch', async ({ page }) => {
+    await open(page, 375, 812)
+    for (const count of ['06', '07', '08']) {
+      await page.locator('#add-track summary').tap()
+      await page.getByRole('button', { name: 'Add Pulse Drum track' }).tap()
+      await expect(page.locator('#count')).toHaveText(count)
+    }
+    for (const button of await page.locator('.track button:not(.track-name)').all()) {
+      const box = (await button.boundingBox())!
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(22)
     }
   })
 

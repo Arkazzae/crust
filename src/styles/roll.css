@@ -59,6 +59,10 @@
 
 #roll.rule .notes i:not(.playhead) { opacity: 0.8; background-image: repeating-linear-gradient(135deg, #0002 0 0.1875rem, transparent 0.1875rem 0.375rem) }
 
+/* Like the other lower panels, the roll takes the free height first, up to a third of the screen. */
+@media (max-width: 900px) {
+  #roll { --low: 13.875rem; --high: min(34svh, 22.5rem); height: auto; flex: 100 0 var(--low); min-height: var(--low); max-height: max(var(--low), var(--high)) }
+}
 @media (max-width: 540px) {
   .rollbar { padding: 0 0.5rem; gap: 0.125rem }
   #roll-hint { display: none }
