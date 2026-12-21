@@ -4,6 +4,7 @@ import {
   homeOctave, inRange, isNoteKey, keyNote, learnable, noteRange, octaves, readMessage,
 } from '../src/live/input.ts'
 import { addLink, linkLimit, linkValue, readLinks, type Link } from '../src/live/links.ts'
+import { heardInputs } from '../src/live/access.ts'
 
 test('MIDI messages read as notes, controllers and program changes, counting channels from 1', () => {
   assert.deepEqual(readMessage([0x90, 60, 100]), { kind: 'on', channel: 1, note: 60, velocity: 100 })
@@ -17,6 +18,20 @@ test('MIDI messages read as notes, controllers and program changes, counting cha
   for (const data of [[0xf8], [0xfe], [0xa0, 60, 10], [0xd0, 10], [0xe0, 0, 64], [60, 100], [0x90, 128, 1], [0xb0, 7, 200], []]) {
     assert.equal(readMessage(data), undefined, JSON.stringify(data))
   }
+})
+
+test('every MIDI input plays, or the chosen one, found again by name when its id changed', () => {
+  const keys = { id: 'a', name: 'Keys' }
+  const pads = { id: 'b', name: 'Pads' }
+  assert.deepEqual(heardInputs([keys, pads], undefined), [keys, pads])
+  assert.deepEqual(heardInputs([keys, pads], pads), [pads])
+  // Plugged into another port, the same device comes back with another id.
+  const moved = { id: 'c', name: 'Pads' }
+  assert.deepEqual(heardInputs([keys, moved], pads), [moved])
+  // Two devices of one model share a name, so only the first is heard.
+  assert.deepEqual(heardInputs([moved, { id: 'd', name: 'Pads' }], pads), [moved])
+  // A chosen input that is gone plays nothing, rather than every other input.
+  assert.deepEqual(heardInputs([keys], pads), [])
 })
 
 test('notes outside c1 to b7, the notes a step grid holds, stay silent', () => {

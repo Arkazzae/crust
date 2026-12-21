@@ -3,7 +3,7 @@ import { allNotesOff, audioTime, forgetVoices, noteOff, noteOn, sounding } from 
 import type { Voice } from '../audio/score.ts'
 import { control } from '../devices/controls.ts'
 import { deviceOf, isOn, sectionOn } from '../devices/devices.ts'
-import { connectMidi, hasMidi, midiProblem, type Connection } from '../live/access.ts'
+import { connectMidi, hasMidi, midiProblem, type Connection, type Input } from '../live/access.ts'
 import {
   allOff, homeOctave, homeVelocity, inRange, isNoteKey, keyNote, keyVelocities, learnable, octaves, sustainPedal,
   type Message,
@@ -28,6 +28,8 @@ export interface LivePreferences {
   programs: boolean
   /** Connect again on the next visit, if the browser still allows it without asking. */
   midi: boolean
+  /** The MIDI input to play from. Without one, every input plays. */
+  midiInput?: Input
 }
 
 export interface LiveActions {
@@ -58,6 +60,8 @@ export function mountLive(session: Session, actions: LiveActions) {
   const connect = get<HTMLButtonElement>('midi-connect')
   const state = get('midi-state')
   const inputs = get('midi-inputs')
+  const inputField = get('midi-input-field')
+  const inputChoice = get<HTMLSelectElement>('midi-input')
   const programs = get<HTMLInputElement>('midi-programs')
   const keyboard = get<HTMLInputElement>('computer-keys')
   const keysState = get('keys-state')
@@ -307,7 +311,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     problem = ''
     render()
     try {
-      connection = await connectMidi(receive, render)
+      connection = await connectMidi(receive, render, chosen())
       prefs.midi = true
     } catch (error) {
       problem = asked ? midiProblem(error) : ''
@@ -327,6 +331,23 @@ export function mountLive(session: Session, actions: LiveActions) {
     cancelLearning()
     prefs.midi = false
     actions.savePrefs()
+    render()
+  }
+
+  // The input chosen in this browser, if any. Without one, every input plays.
+  function chosen(): Input | undefined {
+    const input = prefs.midiInput
+    return typeof input?.id === 'string' && typeof input.name === 'string' ? { id: input.id, name: input.name } : undefined
+  }
+
+  inputChoice.onchange = () => {
+    const picked = connection?.inputs().find(input => input.id === inputChoice.value)
+    prefs.midiInput = picked
+    actions.savePrefs()
+    // Notes held on an input Crust stops hearing would never end.
+    for (const [key, entry] of [...held]) if (entry.channel > 0) lift(key)
+    pedal.clear()
+    connection?.choose(picked)
     render()
   }
 
@@ -432,7 +453,10 @@ export function mountLive(session: Session, actions: LiveActions) {
 
   function render() {
     const supported = hasMidi()
-    const names = connection?.names() ?? []
+    const found = connection?.inputs() ?? []
+    const names = connection?.heard().map(input => input.name) ?? []
+    const choice = chosen()
+    const missing = connection && choice && !names.length
     connect.hidden = !supported
     connect.disabled = connecting
     connect.textContent = connection ? 'Disconnect' : 'Connect MIDI devices'
@@ -443,9 +467,20 @@ export function mountLive(session: Session, actions: LiveActions) {
       ? 'This browser has no Web MIDI, so a MIDI device cannot play here. Safari is one of them. Use Chrome, Edge or Firefox for MIDI, or play from the computer keys.'
       : connecting ? 'Waiting for the browser to allow MIDI…'
       : problem || (!connection ? 'Not connected. Crust asks the browser first and only listens: it sends your devices nothing.'
+      : missing ? `${choice.name} is not connected. Plug it in, or choose another input.`
       : names.length ? 'Listening to every channel of:' : 'Connected. Plug in a MIDI device and it appears here.')
     inputs.replaceChildren(...names.map(name => create('li', '', name)))
     inputs.hidden = !names.length
+    // A choice only matters with more than one input, or with a chosen one that is gone.
+    inputField.hidden = !connection || (found.length < 2 && !choice)
+    const options = [{ id: '', name: 'Every input' }, ...found]
+    if (missing) options.push({ id: choice.id, name: `${choice.name} (not connected)` })
+    inputChoice.replaceChildren(...options.map(input => {
+      const option = create('option', '', input.name)
+      option.value = input.id
+      return option
+    }))
+    inputChoice.value = choice ? (connection?.heard()[0]?.id ?? choice.id) : ''
     const track = session.project.tracks[session.selected]
     get('live-track').textContent = track
       ? `Notes play ${track.name}, the selected track, with its sound and devices. Playing writes nothing to the project.`

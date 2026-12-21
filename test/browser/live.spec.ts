@@ -3,14 +3,34 @@ import { test, expect, type Page } from '@playwright/test'
 
 const demo = readFileSync('src/project/glass-prelude.strudel', 'utf8')
 
-// A MIDI keyboard the page can see: one input, and a way to play it from the test.
-function fakeMidi(page: Page) {
-  return page.addInitScript(() => {
-    const input = { id: '1', name: 'Test Keys', state: 'connected', onmidimessage: null as null | ((event: unknown) => void), close: async () => {} }
-    const access = { inputs: new Map([['1', input]]), outputs: new Map(), onstatechange: null, sysexEnabled: false }
-    const target = window as unknown as { requested: unknown[], midi(bytes: number[]): void }
+type Fake = {
+  requested: unknown[]
+  midi(bytes: number[], id?: string): void
+  plug(id: string, name?: string): void
+  unplug(id: string): void
+}
+
+// MIDI inputs the page can see, by default one keyboard, and a way to play, plug and unplug them from the test.
+function fakeMidi(page: Page, names = ['Test Keys']) {
+  return page.addInitScript(list => {
+    type Port = { id: string, name: string, state: string, onmidimessage: null | ((event: unknown) => void), close(): Promise<void> }
+    const port = (id: string, name: string): Port => ({ id, name, state: 'connected', onmidimessage: null, close: async () => {} })
+    const inputs = new Map(list.map((name, i) => [String(i + 1), port(String(i + 1), name)]))
+    const access = { inputs, outputs: new Map(), onstatechange: null as null | (() => void), sysexEnabled: false }
+    const target = window as unknown as Fake
     target.requested = []
-    target.midi = bytes => input.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() })
+    target.midi = (bytes, id = '1') => inputs.get(id)?.onmidimessage?.({ data: new Uint8Array(bytes), timeStamp: performance.now() })
+    target.plug = (id, name) => {
+      const known = inputs.get(id)
+      if (known) known.state = 'connected'
+      else inputs.set(id, port(id, name ?? 'MIDI input'))
+      access.onstatechange?.()
+    }
+    target.unplug = id => {
+      const known = inputs.get(id)
+      if (known) known.state = 'disconnected'
+      access.onstatechange?.()
+    }
     Object.defineProperty(Navigator.prototype, 'requestMIDIAccess', {
       configurable: true,
       value: async (options: unknown) => {
@@ -18,10 +38,11 @@ function fakeMidi(page: Page) {
         return access
       },
     })
-  })
+  }, names)
 }
 
-const midi = (page: Page, bytes: number[]) => page.evaluate(data => (window as unknown as { midi(bytes: number[]): void }).midi(data), bytes)
+const midi = (page: Page, bytes: number[], id = '1') =>
+  page.evaluate(([data, port]) => (window as unknown as Fake).midi(data, port), [bytes, id] as const)
 
 async function open(page: Page) {
   const errors: string[] = []
@@ -156,6 +177,12 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await expect(hint).toContainText(/Linked controller 7 on channel 1 to Glass Keys/)
   await expect(page.locator('#undo')).toBeDisabled()
   await page.getByRole('button', { name: 'Devices', exact: true }).click()
+  // A track's menu links its volume, as the right-click on its fader opens the track's menu.
+  await page.locator('#arrangement .track').nth(2).locator('input[type=range]').click({ button: 'right' })
+  await expect(page.getByRole('menu')).toHaveAccessibleName('Glass Keys')
+  await expect(page.getByRole('menu').getByRole('menuitem', { name: 'Link volume to MIDI control…' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menu')).toBeHidden()
 
   // Behind Code, the knob and program changes leave the project alone and say why.
   await page.locator('#code-tab').click()
@@ -186,6 +213,57 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await dialog.getByRole('button', { name: /^Forget the link to Glass Keys, Volume$/ }).click()
   await expect(dialog.locator('#midi-links li')).toHaveCount(0)
   await expect(dialog.locator('#links-empty')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await check()
+})
+
+test('the Live dialog plays from one chosen input, and finds it again when it comes back', async ({ page }) => {
+  await page.context().grantPermissions(['midi'])
+  await fakeMidi(page, ['Test Keys', 'Pads'])
+  const check = await open(page)
+  await connect(page)
+  const live = page.getByRole('button', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const choice = dialog.getByRole('combobox', { name: 'Play from' })
+  await expect(live).toHaveAttribute('title', 'Play live: MIDI from Test Keys, Pads')
+  await live.click()
+  await expect(dialog.locator('#midi-inputs li')).toHaveText(['Test Keys', 'Pads'])
+  await expect(choice).toHaveValue('')
+  await choice.selectOption({ label: 'Pads' })
+  await expect(dialog.locator('#midi-inputs li')).toHaveText(['Pads'])
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(live).toHaveAttribute('title', 'Play live: MIDI from Pads')
+
+  // The other input plays nothing, and its knobs and program changes do nothing either.
+  await midi(page, [0x90, 60, 100], '1')
+  await midi(page, [0xc0, 2], '1')
+  await page.waitForTimeout(400)
+  expect(await level(page)).toBe(0)
+  await midi(page, [0x90, 60, 100], '2')
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await midi(page, [0x80, 60, 0], '2')
+  await expect.poll(() => level(page)).toBe(0)
+  await expect(page.locator('#undo')).toBeDisabled()
+
+  // Unplugged, the chosen input is missed rather than replaced by the other one.
+  await page.evaluate(() => (window as unknown as Fake).unplug('2'))
+  await live.click()
+  await expect(dialog.locator('#midi-state')).toHaveText('Pads is not connected. Plug it in, or choose another input.')
+  await expect(choice.locator('option:checked')).toHaveText('Pads (not connected)')
+  await expect(live).not.toHaveClass(/armed/)
+  // Back on another port, it comes with another id and is found by its name.
+  await page.evaluate(() => (window as unknown as Fake).plug('3', 'Pads'))
+  await expect(dialog.locator('#midi-inputs li')).toHaveText(['Pads'])
+  await expect(choice.locator('option:checked')).toHaveText('Pads')
+  await dialog.getByRole('button', { name: 'Close' }).click()
+
+  // The choice belongs to this browser and survives a reload. Every input plays again once chosen.
+  await page.reload()
+  await expect(page.locator('#play')).toBeEnabled()
+  await expect(live).toHaveAttribute('title', 'Play live: MIDI from Pads')
+  await live.click()
+  await choice.selectOption({ label: 'Every input' })
+  await expect(dialog.locator('#midi-inputs li')).toHaveText(['Test Keys', 'Pads'])
   await dialog.getByRole('button', { name: 'Close' }).click()
   await check()
 })
