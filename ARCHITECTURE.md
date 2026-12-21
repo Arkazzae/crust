@@ -76,13 +76,23 @@ Every control edit goes through one session function. It replaces an argument, a
 
 An [instrument](src/project/instruments.ts) is a Nova sound with its envelope, level and any other controls. Those other controls go on a third line of the new track, so a Hyper Saw track starts with Unison on.
 
-The track faders and the mixer write `.gain()` and `.pan()`. Mute, solo, the master level and loop change only what this tab plays. Mute and solo follow track IDs, so they stay with a track when another one moves or leaves.
+The track faders and the mixer write `.gain()` and `.pan()`, and the mixer also writes `.orbit()`, `.room()` and `.delay()`. Mute, solo, the monitor volume and loop change only what this tab plays. A muted track plays at gain 0, so it still ducks with Pump. Mute and solo follow track IDs, so they stay with a track when another one moves or leaves.
 
 The Inspector edits the selected track. Its sound menu replaces only the name between the quotes of `.s()`. Its bar tools write the focused bar through the same step edits as the keys. Adding a track appends it to `stack()` with an empty bar for each bar of the project, a unique name and the lowest free orbit. A track without `.orbit()` counts as orbit 1, as in SuperDough. A single track is wrapped in `stack()` first. Removing a track takes its name comment and the comma that separates it from its neighbour. Both structural edits carry explicit IDs, keep every other track byte for byte and record one revision.
 
 The Inspector and the Browser sit beside the Studio from 1180 px and side by side from 1440 px. Narrower screens open one at a time as a drawer between the header and the footer, so the transport stays in reach.
 
 **Try it.** Add a track, give it a preset and a new sound, then export and open the file in the Strudel REPL. Remove the first track and undo. [Unit tests](test/tracks.test.ts) cover the text of each structural edit. [Browser tests](test/browser/devices.spec.ts) cover dials, presets and power, and [preset tests](test/browser/presets.spec.ts) cover saving, reloading, export and import.
+
+## Buses, sidechain and master
+
+A bus is a Strudel orbit. SuperDough gives each orbit one echo and one reverb, so `.room()` and `.delay()` are send levels, and the echo time of the latest note applies to every track on the orbit. The [mixer](src/studio/mixer.ts) marks buses whose tracks send to the echo with different times. Studio says bus because Orbit is already the vibrato device.
+
+[Pump](src/devices/devices.ts) writes `.duckorbit()`, `.duckdepth()`, `.duckonset()` and `.duckattack()`. A device can keep a control out of its presets, so Pump's presets shape the dip and leave the target alone. SuperDough lowers only an orbit that has already played and clears its orbits on every Stop, so [playback and export](src/audio/duck.ts) open the target before each trigger. SuperDough starts the dip from a timer 10 ms before the trigger, which reads the clock. The offline render pauses there too, after a short silent lead that it trims from the file. A stem or a selected-track export plays the tracks that duck it at gain 0, because SuperDough ducks before it applies gain.
+
+The [master](src/audio/master.ts) is Crust's own: gain, three biquad bands and a limiter after SuperDough's output. Strudel has no master chain, so the `.strudel` file cannot carry it. The project record in IndexedDB keeps it next to the device view, outside undo. One function builds it for playback, ahead of the monitor volume and meters, and for export. Flat settings add no nodes, so such an export matches the source sample for sample. The limiter is a DynamicsCompressorNode without its makeup gain, followed by a clipper at −0.3 dBFS. Its look-ahead delays the sound by a few milliseconds. The render measures that delay with a click through the same nodes and trims it, so a mastered mix still lines up with stems.
+
+**Try it.** Turn Pump on for Pulse Drum and export Sub Bass alone: its dips stay without the kick. [Unit tests](test/mix.test.ts) cover targets, presets, stems and clashing echo times. [Browser tests](test/browser/mix.spec.ts) measure the dips, the limiter's level and ceiling, and its alignment in exported WAV files.
 
 ## Playback
 
