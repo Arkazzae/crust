@@ -8,6 +8,8 @@ export interface BarEditor {
   session: Session
   track(): Voice
   edit(notes: readonly string[]): void
+  /** Write the velocity of each step in the focused bar. */
+  velocity(values: readonly number[]): void
   focus(bar: number): void
   engage(): void
   code(): void

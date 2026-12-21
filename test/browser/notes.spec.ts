@@ -150,3 +150,60 @@ test('the Inspector moves a track to 32 steps and back, and refuses a change tha
   await expect(page.locator('#error')).toBeHidden({ timeout: 8000 })
   await check()
 })
+
+const level = (page: Page, step: number) => page.getByRole('slider', { name: new RegExp(`^Velocity, step ${step},`) })
+const levels = (page: Page) => page.locator('#velocity .level')
+  .evaluateAll(list => list.map(item => Number(item.getAttribute('aria-valuenow'))))
+
+test('the velocity lane writes the call, follows a drag and leaves again at full velocity', async ({ page }) => {
+  const check = await open(page)
+  await page.locator('#roll-toggle').click()
+  await expect(page.locator('#velocity .level')).toHaveCount(16)
+  await level(page, 1).focus()
+  await page.keyboard.press('PageDown')
+  await expect(level(page, 1)).toHaveAttribute('aria-valuenow', '75')
+  await expect(level(page, 1)).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(level(page, 2)).toBeFocused()
+  await page.keyboard.press('Home')
+  await expect(level(page, 2)).toHaveAttribute('aria-valuetext', '0%')
+  const text = await download(page)
+  const velocity = readProject(text).tracks[keys].velocity!
+  expect(velocity.text).toMatch(/^<\[0\.75 0 1 1 1 1 1 1 1 1 1 1 1 1 1 1\] \[1 1 /)
+  // Softer notes fade in the roll.
+  await expect(page.locator('#piano .notes i').nth(2)).toHaveCSS('opacity', '0.45')
+
+  // A drag sets every note it passes, on a line from where it starts to where it ends.
+  const box = (await page.locator('#velocity').boundingBox())!
+  await page.mouse.move(box.x + box.width * 0.55, box.y + box.height - 2)
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width - 4, box.y + 4, { steps: 2 })
+  await page.mouse.up()
+  await expect.poll(async () => (await levels(page))[15]).toBeGreaterThan(85)
+  const values = await levels(page)
+  expect(values.slice(0, 2)).toEqual([75, 0])
+  for (let step = 9; step < 15; step++) expect(values[step + 1]).toBeGreaterThan(values[step])
+
+  // Back at full velocity, the call leaves the source.
+  for (let i = 0; i < 3; i++) await page.locator('#undo').click()
+  await expect(level(page, 1)).toHaveAttribute('aria-valuenow', '100')
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('a velocity rest where a note starts makes the track a rule and says why', async ({ page }) => {
+  const check = await open(page)
+  const rests = (count: number) => Array(count).fill('~').join(' ')
+  const text = `// Soft\nnote("<[c4 e4 ${rests(14)}]>").velocity("<[1 ~ ${rests(14)}]>").s("sine")\n`
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('#settings summary').click()
+  await page.locator('#import').click()
+  await (await chooser).setFiles({ name: 'Soft.strudel', mimeType: 'text/plain', buffer: Buffer.from(text) })
+  await expect(page.locator('#title')).toHaveText('Soft')
+  await page.locator('#roll-toggle').click()
+  await expect(page.locator('#roll-hint')).toHaveText('Velocity steps do not match the notes')
+  await expect(page.locator('#velocity .level')).toHaveCount(0)
+  // Only the first note plays.
+  await expect(page.locator('#piano .notes i:not(.playhead)')).toHaveCount(1)
+  await check()
+})

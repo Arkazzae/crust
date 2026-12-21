@@ -1,6 +1,7 @@
 import type { Voice } from '../audio/score.ts'
-import { highest, lowest, midi, noteAt, notesIn, noteName, resized, tokensFor, withNote, withoutNote, type Note } from '../project/grid.ts'
+import { highest, lowest, midi, noteAt, notesIn, noteName, readGrid, resized, tokensFor, withNote, withoutNote, type Note } from '../project/grid.ts'
 import { ticks } from '../project/read.ts'
+import { mountVelocity } from './velocity.ts'
 import { create, get, pad, pressed } from './dom.ts'
 import type { Session } from '../session/session.ts'
 import type { BarEditor } from './keys.ts'
@@ -19,6 +20,7 @@ export function mountRoll(editor: BarEditor) {
   const hint = get('roll-hint')
   const down = get<HTMLButtonElement>('roll-down')
   const up = get<HTMLButtonElement>('roll-up')
+  const velocity = mountVelocity(editor)
   let track: Voice | undefined
   let bar = -1
   let base = 60
@@ -189,6 +191,7 @@ export function mountRoll(editor: BarEditor) {
       block.style.width = Math.min(event.duration, bar + 1 - event.start) * 100 + '%'
       block.style.top = row * 100 / rows + '%'
       block.style.height = 100 / rows + '%'
+      block.style.setProperty('--velocity', String(event.velocity))
       return block
     }))
     if (track.grid) {
@@ -206,8 +209,16 @@ export function mountRoll(editor: BarEditor) {
     down.disabled = base - 12 < lowest
     up.disabled = base + 12 + rows - 1 > highest
     const out = outside ? ` · ${outside} ${outside === 1 ? 'note' : 'notes'} out of view` : ''
-    hint.textContent = (track.grid ? 'Click to place or remove a note · Drag right to hold it' : 'Rule outside the step grid') + out
+    hint.textContent = (track.grid ? 'Click to place or remove a note · Drag right to hold it' : reason()) + out
     root.classList.toggle('rule', !track.grid)
+    velocity.render(track, bar)
+  }
+
+  // A track whose notes fit the grid but whose velocities do not is a rule too. Say which part to fix.
+  function reason() {
+    const { velocity: levels, ...notes } = track!
+    return levels && readGrid(notes) && !readGrid(track!)
+      ? 'Velocity steps do not match the notes' : 'Rule outside the step grid'
   }
 
   function shift(delta: number) {

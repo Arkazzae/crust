@@ -1,5 +1,5 @@
 import { soundNames } from '../devices/devices.ts'
-import { notesIn, rest, tokensFor, transposeToken } from '../project/grid.ts'
+import { moveNotes, rest, transposeToken, type Note } from '../project/grid.ts'
 import { synths, ticks, type Parameter, type Span } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad } from './dom.ts'
@@ -89,24 +89,34 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     attempt(() => session.setNotes(index, bar, change([...session.notesAt(index, bar)])))
   }
 
+  // Moving notes in time takes each note's velocity along.
+  function place(at: (note: Note, steps: number) => Note) {
+    const index = session.selected
+    const bar = session.bar
+    attempt(() => {
+      const tokens = session.notesAt(index, bar)
+      const moved = moveNotes(tokens, session.velocitiesAt(index, bar), note => at(note, tokens.length))
+      session.setNotes(index, bar, moved.tokens, moved.values)
+    })
+  }
+
   function transpose(shift: number) {
     transform(notes => notes.map(note => transposeToken(note, shift)))
   }
 
   // Shifting moves whole notes and wraps them around the bar. A note that would cross the end is shortened.
   function shift(by: number) {
-    transform(tokens => tokensFor(notesIn(tokens).map(note => {
-      const step = (note.step + by + tokens.length) % tokens.length
-      return { ...note, step, length: Math.min(note.length, tokens.length - step) }
-    }), tokens.length))
+    place((note, steps) => {
+      const step = (note.step + by + steps) % steps
+      return { ...note, step, length: Math.min(note.length, steps - step) }
+    })
   }
 
   get('lower').onclick = () => transpose(-1)
   get('raise').onclick = () => transpose(1)
   get('shift-left').onclick = () => shift(-1)
   get('shift-right').onclick = () => shift(1)
-  get('reverse').onclick = () => transform(tokens => tokensFor(notesIn(tokens).map(note =>
-    ({ ...note, step: tokens.length - note.step - note.length })), tokens.length))
+  get('reverse').onclick = () => place((note, steps) => ({ ...note, step: steps - note.step - note.length }))
   // Removing a track asks first. Undo still brings it back exactly.
   const dialog = get<HTMLDialogElement>('remove-dialog')
   const remove = get<HTMLButtonElement>('remove-track')

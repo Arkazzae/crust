@@ -5,12 +5,13 @@ declare module '@strudel/core' {
     duration: number
     hasOnset(): boolean
     value: { note: string, s: string, cutoff?: number, orbit: number } &
-      Partial<Record<import('../project/read.ts').Parameter | 'resonance' | 'hcutoff', number>>
+      Partial<Record<import('../project/read.ts').Parameter | 'resonance' | 'hcutoff' | 'velocity', number>>
   }
   export type Pattern = {
     queryArc(start: number, end: number): Hap[]
     early(offset: number): Pattern
     s(synth: string): Pattern
+    velocity(levels: Pattern): Pattern
   } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
   export function note(pattern: Pattern): Pattern
   export function stack(...patterns: Pattern[]): Pattern

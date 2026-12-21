@@ -43,7 +43,7 @@ monaco.languages.registerCompletionItemProvider('javascript', {
     const word = model.getWordUntilPosition(position)
     const range = new monaco.Range(position.lineNumber, word.startColumn, position.lineNumber, word.endColumn)
     const prefix = model.getLineContent(position.lineNumber).slice(0, word.startColumn - 1).trimEnd()
-    const keys = prefix.endsWith('.') ? ['s', ...Object.keys(ranges)] : ['note', 'stack', 'setcpm']
+    const keys = prefix.endsWith('.') ? ['s', 'velocity', ...Object.keys(ranges)] : ['note', 'stack', 'setcpm']
     return { suggestions: keys.map(key => ({
       label: key, range, kind: monaco.languages.CompletionItemKind.Function,
       insertText: key + '($1)', insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
