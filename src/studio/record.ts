@@ -25,6 +25,8 @@ export interface RecordActions {
   report(error: unknown): void
   /** Whether Studio is on show, so the take can be seen as it lands. */
   studio(): boolean
+  /** An audio take shares the button, the count-in and the keys that stop a take. */
+  voice: { readonly active: boolean, stop(stamp?: number): void, finish(stamp?: number): void, cancel(): void, render(): void }
 }
 
 type Take = {
@@ -93,6 +95,7 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   /** Write the take, as one undo step, before playback stops or moves. The time is when Stop was pressed. */
   function finish(stamp = performance.now()) {
+    actions.voice.finish(stamp)
     const current = take
     if (!current) return
     take = undefined
@@ -126,12 +129,14 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   /** Drop a take without writing it, when another project opens. */
   function cancel() {
+    actions.voice.cancel()
     take = undefined
     audio.setClicks('off')
     render()
   }
 
   async function toggle(stamp?: number) {
+    if (actions.voice.active) return actions.voice.stop(stamp)
     if (take) {
       finish(stamp)
       transport.stop(transport.position())
@@ -156,16 +161,18 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   let shown = ''
   function render() {
+    actions.voice.render()
     // A take ends with playback, however playback stopped.
     if (take && transport.state === 'idle') finish()
-    const counting = !!take && transport.counting() > 0
+    const recording = !!take || actions.voice.active
+    const counting = recording && transport.counting() > 0
     const mode = prefs.recordMode === 'overdub' ? 'overdub' : 'replace'
-    const next = [!!take, counting, mode, prefs.recordClick].join()
+    const next = [recording, counting, mode, prefs.recordClick].join()
     if (next === shown) return
     shown = next
-    pressed(button, !!take)
+    pressed(button, recording)
     button.classList.toggle('counting', counting)
-    button.title = take ? 'Stop recording (R)' : `Record notes, ${mode === 'overdub' ? 'overdubbing' : 'replacing'} (R)`
+    button.title = recording ? 'Stop recording (R)' : `Record notes, ${mode === 'overdub' ? 'overdubbing' : 'replacing'} (R)`
     for (const item of modes) item.checked = item.value === mode
     click.checked = prefs.recordClick
   }
@@ -173,8 +180,9 @@ export function mountRecorder(session: Session, actions: RecordActions) {
 
   return {
     toggle, finish, cancel, render,
-    get active() { return !!take },
+    /** Whether a take of notes or audio is recording. */
+    get active() { return !!take || actions.voice.active },
     /** The count-in beat for the position display, or 0. */
-    get beat() { return take ? transport.counting() : 0 },
+    get beat() { return take || actions.voice.active ? transport.counting() : 0 },
   }
 }

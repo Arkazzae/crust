@@ -26,6 +26,7 @@ import { mountCode } from './code/view.ts'
 import { mountDirect } from './studio/direct.ts'
 import { mountOffline } from './pwa/offline.ts'
 import { mountLive } from './studio/live.ts'
+import { mountVoice } from './studio/voice.ts'
 import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
@@ -86,6 +87,7 @@ async function openStudio() {
   let master = flatMaster
   const exporter = mountExport(session, {
     release() {
+      voice.release()
       transport.stop()
       live.release()
       return audio.detach()
@@ -202,9 +204,25 @@ async function openStudio() {
     sounding: invalidate,
     report: warn,
   })
+  // An audio take records the input from the cue's bar, after a count-in, onto a new track that plays it.
+  const voice = mountVoice(session, {
+    transport, audio, samples, prefs,
+    savePrefs: saveView,
+    say: live.say,
+    offer: live.offer,
+    report: warn,
+    studio: () => !get('studio').hidden,
+    cue(at) {
+      cue = at
+      session.setCue(at)
+      transport.stop(at)
+    },
+    before: () => recorder.finish(),
+  })
+  get('voice-open').onclick = () => voice.open()
   // A take records the selected track from the cue and writes once, as one undo step, when playback stops.
   const recorder = mountRecorder(session, {
-    transport, audio, live, prefs,
+    transport, audio, live, prefs, voice,
     savePrefs: saveView,
     say: live.say,
     report: warn,

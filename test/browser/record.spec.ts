@@ -38,7 +38,7 @@ async function computerKeys(page: Page, mode: 'Replace what the playhead passes'
 // the meter, read on every frame, moves with them alone. Returns the loudest reading and the position after it.
 async function countIn(page: Page) {
   await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
-  await expect(page.getByRole('button', { name: 'Record' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'true')
   return page.evaluate(() => new Promise<{ peak: number, after: string }>(resolve => {
     let peak = 0
     const meter = document.querySelector('.meter i')!
@@ -66,7 +66,7 @@ test('a take records played notes on the grid after a count-in, and one undo rem
   await page.keyboard.up('a')
   await page.waitForTimeout(300)
   await page.keyboard.press('r')
-  await expect(page.getByRole('button', { name: 'Record' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { name: 'Record', exact: true })).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#play')).toHaveAccessibleName('Play')
   await expect(page.locator('#live-hint-text')).toHaveText('Recorded 1 note on Sub Bass.')
 
@@ -196,7 +196,7 @@ test('Escape in the count-in stops without a take, and recording needs something
   await expect(page.locator('#play')).toHaveAccessibleName('Play')
 
   await computerKeys(page, 'Replace what the playhead passes')
-  await page.getByRole('button', { name: 'Record' }).click()
+  await page.getByRole('button', { name: 'Record', exact: true }).click()
   await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
   await page.keyboard.press('Escape')
   await expect(page.locator('#live-hint-text')).toHaveText('Recording stopped during the count-in, so nothing changed.')

@@ -193,3 +193,32 @@ test('a range keeps to the bars the project has', async () => {
     transport.stop()
   }
 })
+
+test('a take of a set number of bars stops playback where it ends, until it lets go', async () => {
+  const { transport, clock } = setup()
+  transport.seek(2)
+  assert.equal(await transport.record(5), true)
+  try {
+    assert.equal(clock.end, 5)
+    // Turning the loop off keeps the earlier end.
+    transport.setLoop(false)
+    assert.equal(clock.end, 5)
+    transport.setLoop(true)
+    assert.equal(clock.end, 5)
+    transport.unlimit()
+    assert.equal(clock.end, Infinity)
+    // A seek leaves the take behind.
+    await transport.record(4)
+    assert.equal(clock.end, 4)
+    transport.seek(1)
+    assert.equal(clock.end, Infinity)
+  } finally {
+    transport.stop()
+  }
+  // Stopping forgets the end, so plain playback runs on.
+  await transport.record(3)
+  transport.stop()
+  await transport.toggle()
+  assert.equal(clock.end, Infinity)
+  transport.stop()
+})

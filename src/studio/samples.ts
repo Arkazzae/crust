@@ -2,7 +2,7 @@ import { measure, playsOwn, registerOwn } from '../audio/own.ts'
 import { zip } from '../export/zip.ts'
 import { noteName } from '../project/grid.ts'
 import {
-  baseNotes, extensionOf, isAudioFile, isOwnName, nameProblem, sampleLimits, speedFor, suggestName, type OwnSample,
+  baseNotes, extensionOf, isAudioFile, isOwnName, keptBy, nameProblem, sampleLimits, speedFor, suggestName, type OwnSample,
 } from '../project/samples.ts'
 import { isHit } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
@@ -150,10 +150,9 @@ export function mountSamples(session: Session, blobs: BlobStore | undefined, act
       if (decoded.seconds > sampleLimits.seconds) {
         throw new RangeError(`Choose a sample up to ${sampleLimits.seconds} seconds long. This one lasts ${Math.round(decoded.seconds)} seconds.`)
       }
-      const others = new Map(samples.filter(item => item.hash !== hash).map(item => [item.hash, item.seconds]))
-      if (others.size >= sampleLimits.count) throw new RangeError(`A project keeps up to ${sampleLimits.count} samples.`)
-      const total = [...others.values()].reduce((sum, value) => sum + value, decoded.seconds)
-      if (total > sampleLimits.total) {
+      const others = keptBy(samples, used(), hash)
+      if (others.count >= sampleLimits.count) throw new RangeError(`A project keeps up to ${sampleLimits.count} samples.`)
+      if (others.seconds + decoded.seconds > sampleLimits.total) {
         throw new RangeError(`A project keeps up to ${sampleLimits.total / 60} minutes of samples. Remove a sample's tracks first.`)
       }
       show(file, { hash, blob, seconds: decoded.seconds, channels: decoded.channels }, target)
@@ -217,6 +216,35 @@ export function mountSamples(session: Session, blobs: BlobStore | undefined, act
     }
     dialog.showModal()
     nameInput.select()
+  }
+
+  /** What counts against the project's limits: how many samples its tracks play, and how many seconds of them. */
+  const room = () => keptBy(samples, used())
+
+  /**
+   * A recorded take becomes a new track that plays it once from the start of a bar, as one undo step. Returns the
+   * new track's name. A take that cannot be kept throws, and its file is the caller's to offer.
+   */
+  async function addTake(blob: Blob, seconds: number, at: number) {
+    if (session.dirty) throw new Error('A Code draft is open.')
+    if (session.project.tracks.length >= 8) throw new RangeError('The project holds eight tracks already.')
+    const kept = room()
+    if (kept.count >= sampleLimits.count || kept.seconds + seconds > sampleLimits.total) {
+      throw new RangeError('The project keeps as many samples as it may.')
+    }
+    const source = session.project.source
+    const hash = hex(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))
+    const name = suggestName('take', new Set([...used(), ...samples.map(item => item.name)]))
+    try {
+      if (session.project.source !== source) throw new Error('The project changed while the take was saved.')
+      await keep({ name, hash, file: name + '.wav', type: 'audio/wav', seconds, bytes: blob.size }, blob)
+      if (session.project.source !== source) throw new Error('The project changed while the take was saved.')
+      session.addSampleTrack(name, undefined, at)
+      return session.project.tracks.at(-1)!.name
+    } finally {
+      actions.changed()
+      actions.loaded()
+    }
   }
 
   /** Every track that plays one sample plays it under another name. Undo brings the old name back, and it still plays. */
@@ -302,6 +330,8 @@ export function mountSamples(session: Session, blobs: BlobStore | undefined, act
     choose,
     rename,
     exportZip,
+    room,
+    addTake,
     /** What to save with the project. */
     list: () => samples.map(item => ({ ...item })),
     /** The sample a name plays, if this project has its file. */
