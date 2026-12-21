@@ -1,15 +1,33 @@
 import { loadBuffer, samples } from '@strudel/webaudio'
-import { checkMap, firstTakes, packs, sampleHost, sampleOf, type Bank, type Pack, type PackId } from '../project/sounds.ts'
+import { checkMap, packs, pathsOf, sampleHost, sampleOf, takesFor, type Bank, type Pack, type PackId } from '../project/sounds.ts'
 
 const host = new URL(sampleHost).host
 const banks = new Map<PackId, Promise<Record<string, Bank>>>()
-const sounds = new Map<string, Promise<void>>()
-const ready = new Set<string>()
+// The checked maps, once they arrive, so readiness can be read without waiting.
+const known = new Map<PackId, Record<string, Bank>>()
+// A local copy of each file, by its URL on the sample host.
+const files = new Map<string, Promise<string>>()
+const local = new Map<string, string>()
+// The sounds registered with SuperDough, each with at least one take.
+const registered = new Set<string>()
 // Samples decode in a context of their own, so they outlast the live context an export closes.
 let decoder: OfflineAudioContext | undefined
 
-export function isLoaded(name: string) {
-  return ready.has(name)
+/** The sampled sounds a project plays, with the MIDI notes each one plays. */
+export type Wants = ReadonlyMap<string, ReadonlySet<number>>
+
+/** Whether a sound has any recording ready, so its track can play. */
+export function hasSound(name: string) {
+  return registered.has(name)
+}
+
+/** Whether every recording these notes need is ready. False until the pack's list has arrived. */
+export function isReady(name: string, notes: ReadonlySet<number>) {
+  const sample = sampleOf(name)
+  if (!sample) return true
+  const pack = packs[sample.pack]
+  const bank = known.get(pack.id)?.[name]
+  return !!bank && pathsOf(takesFor(bank, notes)).every(path => local.has(pack.base + path))
 }
 
 // No cookies and no referrer: the sample host learns only that a file was asked for.
@@ -40,41 +58,63 @@ function bankOf(pack: Pack) {
     } catch {
       throw new Error(`Could not load the ${pack.name} list from ${host}. Check your connection and try again.`)
     }
-    return checkMap(pack, text)
+    const checked = checkMap(pack, text)
+    known.set(pack.id, checked)
+    return checked
   })
 }
 
+// SuperDough gets a local copy of each file. Its own loader would ask the host again and keep a failed file for good.
+function fileOf(url: string, name: string) {
+  return remember(files, url, async () => {
+    const bytes = await (await request(url)).arrayBuffer()
+    const copy = URL.createObjectURL(new Blob([bytes]))
+    decoder ??= new OfflineAudioContext(2, 1, 48000)
+    try {
+      await loadBuffer(copy, decoder, name)
+    } catch (error) {
+      URL.revokeObjectURL(copy)
+      throw error
+    }
+    local.set(url, copy)
+    return copy
+  })
+}
+
+// Register every take loaded so far in the map's order, so SuperDough picks among them as it would among all keys.
+async function register(name: string, pack: Pack, bank: Bank) {
+  const copies = (list: string[]) => list.slice(0, 1).flatMap(path => local.get(pack.base + path) ?? [])
+  const ready: Bank = Array.isArray(bank) ? copies(bank)
+    : Object.fromEntries(Object.entries(bank).flatMap(([key, list]) => copies(list).length ? [[key, copies(list)]] : []))
+  if (!pathsOf(ready).length) return
+  await samples({ [name]: ready }, '')
+  registered.add(name)
+}
+
 /**
- * Fetch what the named sampled instruments need before they play. Each file is fetched once, here, and
- * SuperDough gets a local copy: its own loader would ask the host again, and it keeps a failed file for good.
+ * Fetch the recordings these sounds need for their notes. Only the keys the notes use load, as in the
+ * Strudel REPL, so a piano part needs a few files rather than every key.
  */
-export function loadSounds(names: readonly string[], progress?: (done: number, total: number) => void) {
-  const wanted = [...new Set(names)].filter(name => sampleOf(name) && !ready.has(name))
+export async function loadSounds(wants: Wants, progress?: (done: number, total: number) => void) {
   let done = 0
   let total = 0
-  return Promise.all(wanted.map(name => remember(sounds, name, async () => {
+  // Every file settles before this returns, so the takes that did load can play while the rest wait for another try.
+  const sounds = await Promise.allSettled([...wants].filter(([name]) => sampleOf(name)).map(async ([name, notes]) => {
     const sample = sampleOf(name)!
     const pack = packs[sample.pack]
-    const bank = firstTakes((await bankOf(pack))[name])
-    const paths = [...new Set(Array.isArray(bank) ? bank : Object.values(bank).flat())]
-    total += paths.length
+    const bank = (await bankOf(pack))[name]
+    const urls = pathsOf(takesFor(bank, notes)).map(path => pack.base + path).filter(url => !local.has(url))
+    total += urls.length
     progress?.(done, total)
-    decoder ??= new OfflineAudioContext(2, 1, 48000)
-    const local = new Map<string, string>()
-    try {
-      await Promise.all(paths.map(async path => {
-        const bytes = await (await request(pack.base + path)).arrayBuffer()
-        const url = URL.createObjectURL(new Blob([bytes]))
-        local.set(path, url)
-        await loadBuffer(url, decoder!, name)
-        progress?.(++done, total)
-      }))
-    } catch {
-      for (const url of local.values()) URL.revokeObjectURL(url)
+    const files = await Promise.allSettled(urls.map(async url => {
+      await fileOf(url, name)
+      progress?.(++done, total)
+    }))
+    await register(name, pack, bank)
+    if (files.some(file => file.status === 'rejected')) {
       throw new Error(`Could not load ${sample.label.toLowerCase()} from ${host}. Check your connection and try again.`)
     }
-    const swap = (list: string[]) => list.map(path => local.get(path)!)
-    await samples({ [name]: Array.isArray(bank) ? swap(bank) : Object.fromEntries(Object.entries(bank).map(([note, list]) => [note, swap(list)])) }, '')
-    ready.add(name)
-  })))
+  }))
+  const failed = sounds.find(sound => sound.status === 'rejected')
+  if (failed) throw failed.reason
 }

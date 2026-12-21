@@ -1,4 +1,5 @@
 import { synths, type Parameter } from '../project/read.ts'
+import { sampleOf } from '../project/sounds.ts'
 import { validate } from './controls.ts'
 import { devices, setUserPresets, userPresets, type Device, type Preset, type UserPreset } from './devices.ts'
 
@@ -32,8 +33,9 @@ function checkPreset(entry: unknown): UserPreset {
   const preset: Preset = {}
   for (const [key, value] of Object.entries(values)) {
     if (key === 'sound') {
-      if (item.id !== 'nova' || !(synths as readonly unknown[]).includes(value)) throw new RangeError(`Check the sound of ${checked}.`)
-      preset.sound = value as Preset['sound']
+      const known = typeof value === 'string' && ((synths as readonly string[]).includes(value) || !!sampleOf(value))
+      if (item.id !== 'nova' || !known) throw new RangeError(`Check the sound of ${checked}.`)
+      preset.sound = value
       continue
     }
     // A preset leaves a kept control, such as the track Pump lowers, as it is.

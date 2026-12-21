@@ -1,5 +1,6 @@
 import type { Voice } from '../audio/score.ts'
 import { hold, noteAt, notesIn, pitchesOf, rest, resized, shifted, withNote, withoutNote, type Note } from '../project/grid.ts'
+import { isHit } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad, pressed } from './dom.ts'
 
@@ -50,7 +51,8 @@ export function mountKeys(editor: BarEditor) {
     if (kept) return { ...kept, step }
     const notes = notesIn(tokens)
     const near = notes.filter(note => note.step < step).at(-1) ?? notes[0]
-    return { step, length: 1, pitches: near?.pitches ?? [track!.events[0]?.note ?? 'c4'] }
+    // A drum plays its recording as is on c2.
+    return { step, length: 1, pitches: near?.pitches ?? [track!.events[0]?.note ?? (isHit(track!.synth) ? 'c2' : 'c4')] }
   }
 
   function toggle(step: number) {
