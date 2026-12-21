@@ -5,8 +5,8 @@ import { control, type Control } from './controls.ts'
 export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press' | 'pump'
 export type Sound = (typeof synths)[number]
 
-/** Values by control name. A Nova preset also names the sound. */
-export type Preset = Partial<Record<Parameter, number>> & { sound?: Sound }
+/** Values by control name. A Nova preset also names the sound, a synth or a sampled instrument. */
+export type Preset = Partial<Record<Parameter, number>> & { sound?: string }
 
 export interface Section {
   id: string

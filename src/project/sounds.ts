@@ -117,13 +117,30 @@ export function checkMap(pack: Pack, text: string): Record<string, Bank> {
   return banks
 }
 
-/** The takes Crust plays: the first of a hit, and the first of each note of a pitched sample. */
-export function firstTakes(bank: Bank): Bank {
-  return Array.isArray(bank) ? bank.slice(0, 1) : Object.fromEntries(Object.entries(bank).map(([note, list]) => [note, list.slice(0, 1)]))
+const chromas: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
+
+/** A note name or sample map key as a MIDI number, read as SuperDough reads it: A0, c#4 or Ds4. */
+export function keyMidi(key: string) {
+  const [, pitch, accidental, octave] = /^([a-g])(#|b|s)?(-?\d)$/i.exec(key) ?? []
+  if (!pitch) return undefined
+  return (Number(octave) + 1) * 12 + chromas[pitch.toLowerCase()] + (accidental === 'b' ? -1 : accidental ? 1 : 0)
 }
 
-/** The files to fetch before playing a sound. */
-export function filesOf(pack: Pack, bank: Bank) {
-  const takes = firstTakes(bank)
-  return (Array.isArray(takes) ? takes : Object.values(takes).flat()).map(item => pack.base + item)
+/**
+ * The takes a sound needs for these MIDI notes. A hit needs its first take. A pitched sample needs the first take
+ * of the key closest to each note, chosen as SuperDough chooses it, so the earlier key wins a tie. Keys keep their
+ * order, so SuperDough picks the same key among these as among all of them.
+ */
+export function takesFor(bank: Bank, notes: Iterable<number>): Bank {
+  if (Array.isArray(bank)) return bank.slice(0, 1)
+  const keys = Object.keys(bank)
+  const distance = (key: string, note: number) => Math.abs(keyMidi(key)! - note)
+  const wanted = new Set([...new Set(notes)].map(note =>
+    keys.reduce((best, key) => distance(key, note) < distance(best, note) ? key : best)))
+  return Object.fromEntries(keys.filter(key => wanted.has(key)).map(key => [key, bank[key].slice(0, 1)]))
+}
+
+/** The paths in a bank, each once. */
+export function pathsOf(bank: Bank) {
+  return [...new Set(Array.isArray(bank) ? bank : Object.values(bank).flat())]
 }

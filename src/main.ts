@@ -52,7 +52,7 @@ async function openStudio() {
   // Sampled instruments load once this browser allows them, and Play asks first when it does not.
   let sounds: ReturnType<typeof mountSounds> | undefined
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks, sounds?.playable),
-    report, () => sounds?.ensure(undefined, true) ?? Promise.resolve())
+    report, () => sounds?.prepare() ?? Promise.resolve())
   const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
   // The master belongs to the project in this browser and stays out of undo.
   let master = flatMaster

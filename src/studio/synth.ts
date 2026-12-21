@@ -86,6 +86,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
     const used = nova.sections!.filter(part => part.controls.some(c => chosen[c.key] !== undefined))
     memory.delete(track().id)
     attempt(() => session.setControls(selected, needs(used, changes), undefined, chosen.sound))
+    if (chosen.sound && sampleOf(chosen.sound)) actions.sounds()
   }
 
   oscillator.onchange = () => {
@@ -94,7 +95,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
   get('nova-save').onclick = () => {
     const present = Object.fromEntries(Object.entries(values()).filter(([key]) => track().controls[key as Parameter]))
-    actions.savePreset(nova, { sound: track().synth as Preset['sound'], ...present })
+    actions.savePreset(nova, { sound: track().synth, ...present })
   }
   preset.onchange = () => usePreset(preset.value)
   showCode.onclick = () => {

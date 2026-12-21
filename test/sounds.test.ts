@@ -3,10 +3,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { monitorMix, score } from '../src/audio/score.ts'
 import { novaSections } from '../src/devices/devices.ts'
+import { readPresets } from '../src/devices/presets.ts'
 import { instruments } from '../src/project/instruments.ts'
 import { defaultTarget } from '../src/project/orbits.ts'
 import { synths } from '../src/project/read.ts'
-import { checkMap, filesOf, isHit, packs, packsFor, sampleHost, sampleOf, sampleSounds } from '../src/project/sounds.ts'
+import { checkMap, isHit, keyMidi, packs, packsFor, pathsOf, sampleHost, sampleOf, sampleSounds, takesFor } from '../src/project/sounds.ts'
 import { createSession } from '../src/session/session.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
@@ -58,12 +59,24 @@ test('a sample map keeps only the listed sounds and plain paths inside its folde
   assert.equal('unrelated' in banks, false)
   assert.equal('_base' in banks, false)
   assert.deepEqual(banks.marimba, { c4: ['Folder/marimba C4.wav'], g4: ['Folder/marimba G4.wav'] })
-  // A hit loads its first take. A pitched sound loads the first take of each note.
-  assert.deepEqual(filesOf(vcsl, banks.hihat), [vcsl.base + 'Folder/hihat-1.wav'])
-  assert.deepEqual(filesOf(vcsl, banks.marimba), [vcsl.base + 'Folder/marimba C4.wav', vcsl.base + 'Folder/marimba G4.wav'])
-
+  assert.deepEqual(banks.hihat, ['Folder/hihat-1.wav', 'Folder/hihat-2.wav'])
   const pianoMap = JSON.stringify({ piano: { A0: 'A0v8.mp3', C4: ['C4v8.mp3'], 'F#4': 'Fs4v8.mp3' } })
-  assert.deepEqual(filesOf(piano, checkMap(piano, pianoMap).piano), ['A0v8.mp3', 'C4v8.mp3', 'Fs4v8.mp3'].map(file => piano.base + file))
+  assert.deepEqual(checkMap(piano, pianoMap).piano, { A0: ['A0v8.mp3'], C4: ['C4v8.mp3'], 'F#4': ['Fs4v8.mp3'] })
+})
+
+test('a sound loads only the takes its notes use, picked as SuperDough picks them', () => {
+  assert.deepEqual(['A0', 'C4', 'c4', 'F#4', 'Ds4', 'Bb3', 'C-1', 'x', 'c10'].map(keyMidi), [21, 60, 60, 66, 63, 58, 0, undefined, undefined])
+  // A hit plays its first take whatever the note.
+  assert.deepEqual(takesFor(['a.wav', 'b.wav'], [36, 60]), ['a.wav'])
+  const bank = { A0: ['A0.mp3'], C4: ['C4.mp3', 'C4b.mp3'], 'D#4': ['Ds4.mp3'], 'F#4': ['Fs4.mp3'], A4: ['A4.mp3'] }
+  assert.deepEqual(takesFor(bank, []), {})
+  assert.deepEqual(takesFor(bank, [60, 61]), { C4: ['C4.mp3'] })
+  assert.deepEqual(takesFor(bank, [64]), { 'D#4': ['Ds4.mp3'] })
+  // C#4 is as close to C4 as to D4. The key listed first wins, as in SuperDough.
+  assert.deepEqual(takesFor({ C4: ['c.mp3'], D4: ['d.mp3'] }, [61]), { C4: ['c.mp3'] })
+  assert.deepEqual(takesFor({ D4: ['d.mp3'], C4: ['c.mp3'] }, [61]), { D4: ['d.mp3'] })
+  assert.deepEqual(Object.keys(takesFor(bank, [80, 20, 66])), ['A0', 'F#4', 'A4'])
+  assert.deepEqual(pathsOf({ C4: ['x.mp3'], D4: ['x.mp3'] }), ['x.mp3'])
 })
 
 test('a sample map that points elsewhere or looks wrong is refused', () => {
@@ -95,6 +108,12 @@ test('an unloaded sample stays out of the live mix, and Pump prefers a pitched t
   const drums = createSession(source.replace('.s("sine")', '.s("snare_modern")'))
   assert.equal(drums.project.tracks[1].synth, 'snare_modern')
   assert.equal(defaultTarget(drums.project.tracks, 0), 2)
+})
+
+test('a saved Nova preset keeps a sampled sound', () => {
+  const [saved] = readPresets([{ device: 'nova', name: 'Felt', values: { sound: 'piano', lpenv: 2, lpattack: 0.01, lpdecay: 0.3 } }])
+  assert.equal(saved.values.sound, 'piano')
+  assert.throws(() => readPresets([{ device: 'nova', name: 'Felt', values: { sound: 'bd' } }]), /Check the sound of Felt/)
 })
 
 test('Nova shapes a sample with its filter and pitch envelopes, not with unison or FM', () => {
