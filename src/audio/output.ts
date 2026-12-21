@@ -7,6 +7,7 @@ import {
 import { openDuckTarget } from './duck.ts'
 import { polyphony } from './live.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
+import { alongRoute } from './score.ts'
 import type { Engine } from './transport.ts'
 
 const interval = 0.04
@@ -29,6 +30,8 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   // Notes before this cycle stay silent while a count-in plays the bar before it.
   let begin = -Infinity
   let clicks: Clicks = 'off'
+  // Which bar plays in each cycle while the transport loops over part of the project.
+  let route: ((cycle: number) => number) | undefined
   // The last note scheduled and the time it sounds, which ties the audio clock to the transport's cycles.
   let anchor: { cycle: number, time: number } | undefined
   let volume = 0.72
@@ -101,7 +104,9 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   function refresh() {
-    if (clock) void clock.setPattern((clicks === 'off' ? mix() : stack(mix(), clickPattern())).early(origin)).catch(report)
+    if (!clock) return
+    const music = route ? alongRoute(mix(), route) : mix()
+    void clock.setPattern((clicks === 'off' ? music : stack(music, clickPattern())).early(origin)).catch(report)
   }
 
   function setClicks(next: Clicks) {
@@ -154,6 +159,11 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
       return origin + Math.max(0, (clock?.now() ?? 0) + (interval - latency) * cps)
     },
     setEnd(cycle) { end = cycle },
+    setRoute(at) {
+      if (at === route) return
+      route = at
+      refresh()
+    },
   }
 
   /**

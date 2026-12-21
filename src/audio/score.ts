@@ -1,4 +1,4 @@
-import { note, stack } from '@strudel/core'
+import { note, Pattern, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { readGrid, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
@@ -127,6 +127,17 @@ export function monitorMix(project: Score) {
     return stack(...tracks.flatMap((track, i) => !playable(track) ? [] : [audible(i) ? track.pattern : track.pattern.gain(0)]))
   }
   return { channels, audible, pattern, reset, update }
+}
+
+/**
+ * The mix as the transport plays it when it loops over some of the bars. The route gives the project's position at
+ * each cycle, always whole bars away, so a note keeps its place in the bar and its time on the transport's own count.
+ */
+export function alongRoute(pattern: Pattern, route: (cycle: number) => number) {
+  return new Pattern(state => {
+    const cycle = Number(state.span.begin)
+    return pattern.late(Math.round(cycle - route(cycle))).query(state)
+  }).splitQueries()
 }
 
 /**

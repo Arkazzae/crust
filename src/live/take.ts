@@ -13,10 +13,12 @@ export type TakeOptions = {
   /** Where recording began and ended, in cycles on the same count as the notes. */
   from: number
   to: number
-  /** Bars in one pass of the loop, and steps in each bar of the track. */
+  /** Bars in the project, and steps in each bar of the track. */
   length: number
   count: number
   mode: TakeMode
+  /** The project's position at a cycle, when the loop goes over some of its bars. */
+  route?: (cycle: number) => number
 }
 
 const wrap = (value: number, size: number) => ((value % size) + size) % size
@@ -26,14 +28,16 @@ const wrap = (value: number, size: number) => ((value % size) + size) % size
  * began lands on its first step. Returns every bar, with those the take did not touch exactly as they were.
  */
 export function placeTake(notes: readonly TakeNote[], bars: readonly TakeBar[], options: TakeOptions) {
-  const { from, to, length, count, mode } = options
+  const { from, to, length, count, mode, route = (cycle: number) => cycle } = options
   const size = length * count
   const per = 32 / count
+  // The step of the project that plays at a step of the take. Both sit on the same place in their bars.
+  const place = (step: number) => wrap(Math.round(route(step / count) * count), size)
   const first = Math.ceil(from * count - 1e-9)
   const end = Math.ceil(to * count - 1e-9)
-  // The pass that last played each step, by step in the loop.
+  // When the take last played each step of the project.
   const last = new Map<number, number>()
-  for (let step = first; step < end; step++) last.set(wrap(step, size), Math.floor(step / size))
+  for (let step = first; step < end; step++) last.set(place(step), step)
 
   const touched = new Set<number>()
   const started = new Set<number>()
@@ -44,8 +48,8 @@ export function placeTake(notes: readonly TakeNote[], bars: readonly TakeBar[], 
     if (note.start < from - 0.5 / count || note.start >= to) continue
     const at = Math.max(first, Math.round(note.start * count))
     if (at >= end) continue
-    const step = wrap(at, size)
-    if (mode === 'replace' && last.get(step) !== Math.floor(at / size)) continue
+    const step = place(at)
+    if (mode === 'replace' && last.get(step) !== at) continue
     const steps = Math.max(1, Math.round(Math.min(note.end, to) * count) - at)
     timed.push({ pitch: note.pitch, velocity: note.velocity, start: step * per, end: (step + steps) * per })
     touched.add(Math.floor(step / count))

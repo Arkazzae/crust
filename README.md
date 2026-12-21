@@ -38,6 +38,7 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 | --- | --- |
 | Play or pause / stop and rewind | Space / Shift + Space |
 | Seek | Drag the ruler, click a clip or focus the ruler and press ← / → |
+| Loop over a few bars | Hold Shift and drag across them on the ruler. [More ways](#loop-over-a-few-bars) |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
 | Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
 | Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
@@ -80,6 +81,20 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | Open a bar in the piano roll | Double-click its clip. A rule opens in Code |
 | Bar tools for one clip | Right-click it, or press Shift + F10 on a focused clip |
 | Resize the track headers, the rows or the lower panel | Drag the edge, or focus it and press the arrows. Double-click an edge to fit the window again |
+
+### Loop over a few bars
+
+**Loop** goes round the whole project at first. The bracket along the top of the ruler shows which bars it covers. Hold Shift and drag across the bar numbers to choose others, or drag either end of the bracket, also with a finger. A press on an end that does not move it still cues playback. Drag the ends back out to loop the whole project again.
+
+Choosing bars turns **Loop** on and moves the cue into them. While they loop, **Stop** returns to the first of them. You can still cue any other bar: playback runs from there until it gets to the end of the range, and then keeps to it. Switch **Loop** off to play on to the end of the project. The bracket stays, greyed out, for next time.
+
+| Action | Pointer | Keyboard |
+| --- | --- | --- |
+| Choose the bars to loop over | Shift and drag on the ruler, or drag an end of the bracket | Shift + F10 on the ruler → **Loop bar 3** |
+| Stretch the loop to another bar | Drag an end, or right-click the bar on the ruler | Cue that bar, Shift + F10 → **Loop bars 3 to 5** |
+| Loop the whole project | Right-click the ruler | Shift + F10 → **Loop the whole project** |
+
+The range belongs to this tab, like mute and solo. It is not in the Strudel source or an export, and another project opens without one. A track that plays as a rule repeats what it plays the first time round.
 
 On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
 
@@ -195,7 +210,7 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 
 Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
 
-With **Loop** on, a take goes round the project until you stop it. **Live** chooses what happens to notes already there:
+With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so it never touches the others. Notes appear on the grid when the take ends. **Live** chooses what happens to notes already there:
 
 - **Replace what the playhead passes** clears the steps the playhead went over and keeps the take's notes there. Going round again, the last pass over a step wins.
 - **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts.

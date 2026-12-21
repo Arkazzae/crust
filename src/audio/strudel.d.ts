@@ -7,13 +7,19 @@ declare module '@strudel/core' {
     value: { note: string, s: string, cutoff?: number, orbit: number } &
       Partial<Record<import('../project/read.ts').Parameter | 'resonance' | 'hcutoff' | 'velocity', number>>
   }
+  export interface State { span: { begin: number, end: number } }
   export type Pattern = {
+    query(state: State): Hap[]
     queryArc(start: number, end: number): Hap[]
     early(offset: number): Pattern
+    late(offset: number): Pattern
+    /** Query each cycle on its own. */
+    splitQueries(): Pattern
     s(synth: string): Pattern
     velocity(levels: Pattern | number): Pattern
     withValue(change: (value: Hap['value']) => Hap['value']): Pattern
   } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
+  export const Pattern: new (query: (state: State) => Hap[]) => Pattern
   export function note(pattern: Pattern | number): Pattern
   export function stack(...patterns: Pattern[]): Pattern
   export class Cyclist {

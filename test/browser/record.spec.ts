@@ -124,6 +124,41 @@ test('replace clears only the steps the playhead passed, and overdub keeps every
   await check()
 })
 
+test('a take goes round the chosen bars, starts in them and writes only there, in one undo step', async ({ page }) => {
+  const check = await open(page)
+  await computerKeys(page, 'Overdub: keep them and add the take')
+  const ruler = (await page.locator('#seek').boundingBox())!
+  await page.mouse.click(ruler.x + ruler.width * 2.5 / 8, ruler.y + ruler.height * 0.7, { button: 'right' })
+  await page.getByRole('menuitem', { name: 'Loop bar 3', exact: true }).click()
+  // Looking at another clip moves the cue there. The take still starts in the range.
+  await page.getByRole('button', { name: 'Cue Glass Keys, bar 1' }).click()
+  await expect(page.locator('#position')).toHaveText('01.1.1')
+  await page.keyboard.press('r')
+  expect((await countIn(page)).after).toMatch(/^03\.1\./)
+  await page.keyboard.press('s')
+  await expect(page.locator('#position')).toHaveText(/^03\.4\./)
+  // The second pass over the same bar.
+  await expect(page.locator('#position')).toHaveText(/^03\.2\./)
+  await page.keyboard.press('f')
+  await page.waitForTimeout(200)
+  await page.keyboard.press('r')
+  await expect(page.locator('#live-hint-text')).toContainText('Recorded 2 notes on Glass Keys.')
+  const text = await download(page)
+  const steps = bar(text, 'Glass Keys', 2)
+  const original = bar(demo, 'Glass Keys', 2)
+  // The keys play in the octave the Live panel shows, so a chord names the added d and f.
+  original.forEach((token, i) => expect(steps[i]).toContain(token))
+  const added = steps.flatMap((step, i) => step === original[i] ? [] : [[Math.floor(i / 4), step]])
+  expect(added).toHaveLength(2)
+  expect(added[0]).toEqual([0, expect.stringContaining('d4')])
+  expect(added[1]).toEqual([1, expect.stringContaining('f4')])
+  for (const i of [0, 1, 3, 4, 5, 6, 7]) expect(bar(text, 'Glass Keys', i)).toEqual(bar(demo, 'Glass Keys', i))
+  await page.locator('#undo').click()
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
 test('a take stopped before playback starts changes nothing, however long the audio takes to start', async ({ page }) => {
   // Starting audio can take a while, as after an export. Playback has run before, so an old timing exists.
   await page.addInitScript(() => {

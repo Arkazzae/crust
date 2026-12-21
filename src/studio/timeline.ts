@@ -2,6 +2,7 @@ import { ticks, type Parameter, type Span } from '../project/read.ts'
 import { isHit } from '../project/sounds.ts'
 import { rest } from '../project/grid.ts'
 import type { Restored, Session, Slot } from '../session/session.ts'
+import type { LoopRange } from '../audio/route.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { scale } from './scale.ts'
@@ -73,8 +74,26 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
   }
 }
 
-function mountRuler(seek: (at: number) => void, invalidate: () => void) {
+/** The bars playback loops over. */
+export interface Loop {
+  /** Nothing while the loop is the whole project. */
+  readonly range: LoopRange | undefined
+  readonly on: boolean
+  set(range: LoopRange | undefined): void
+}
+
+/** The loop in words, for its button and the announcement. */
+export const loopLabel = (range: LoopRange | undefined) => !range ? 'Loop the whole project'
+  : range.to - range.from === 1 ? `Loop bar ${range.from + 1}` : `Loop bars ${range.from + 1} to ${range.to}`
+
+// A drag on the ruler cues playback. Shift and drag chooses the bars to loop over, and so does dragging an end of the
+// bracket above the bar numbers, which starts out around the whole project.
+function mountRuler(seek: (at: number) => void, invalidate: () => void, loop: Loop) {
   const range = get<HTMLInputElement>('seek')
+  const bracket = get('loop-range')
+  // Dragging keeps one end still. A bar is an end of its own when Shift chooses whole bars.
+  let picking: { still: number, bar: boolean, side: number, range?: LoopRange } | undefined
+  let drawn = ''
   let bars = 0
   let total = 0
   let labels: HTMLElement[] = []
@@ -89,10 +108,39 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
     range.max = String(total - 1)
     last = -1
   }
-  function move(event: PointerEvent) {
+  const ends = () => loop.range ?? { from: 0, to: bars }
+  const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value))
+  function point(event: PointerEvent) {
     const rect = range.getBoundingClientRect()
-    const step = Math.floor((event.clientX - rect.left) / rect.width * total)
-    preview = Math.max(0, Math.min(total - 1, step)) / ticks
+    return (event.clientX - rect.left) / rect.width * bars
+  }
+  /** The end of the bracket under the pointer, on the upper part of the ruler where it is drawn. */
+  function end(event: PointerEvent) {
+    const rect = range.getBoundingClientRect()
+    // A finger covers more than the mark it aims at.
+    const touch = event.pointerType === 'touch'
+    if (event.clientY - rect.top > rect.height * (touch ? 0.5 : 0.32)) return
+    // At bar 1 the headers' divider covers the nearest few pixels, so the reach goes past it.
+    const reach = rect.height * (touch ? 0.6 : 0.35)
+    const { from, to } = ends()
+    const [near, still] = [[from, to], [to, from]].map(([edge, other]) =>
+      ({ away: Math.abs(event.clientX - rect.left - edge / bars * rect.width), still: other, side: Math.sign(edge - other) }))
+      .sort((a, b) => a.away - b.away)
+    return near.away <= reach && near.away < still.away ? { still: near.still, bar: false, side: near.side } : undefined
+  }
+  function pick(event: PointerEvent) {
+    const { still, bar, side } = picking!
+    const at = bar ? clamp(Math.floor(point(event)), bars - 1) : clamp(Math.round(point(event)), bars)
+    const other = bar || at !== still ? at : still + side
+    picking!.range = { from: Math.min(still, other), to: Math.max(still, other) + (bar ? 1 : 0) }
+  }
+  function move(event: PointerEvent) {
+    if (picking) pick(event)
+    else preview = clamp(Math.floor(point(event) * ticks), total - 1) / ticks
+    invalidate()
+  }
+  function release() {
+    preview = picking = undefined
     invalidate()
   }
   range.onpointerdown = event => {
@@ -100,27 +148,33 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
     event.preventDefault()
     range.focus({ preventScroll: true })
     range.setPointerCapture(event.pointerId)
+    picking = event.shiftKey ? { still: clamp(Math.floor(point(event)), bars - 1), bar: true, side: 1 } : end(event)
     move(event)
   }
   range.onpointermove = event => {
-    if (preview !== undefined && range.hasPointerCapture(event.pointerId)) move(event)
+    if (range.hasPointerCapture(event.pointerId)) {
+      if (picking || preview !== undefined) move(event)
+    } else range.classList.toggle('end', !!end(event))
   }
   range.onpointerup = event => {
-    if (preview === undefined || !range.hasPointerCapture(event.pointerId)) return
+    if (!picking && preview === undefined || !range.hasPointerCapture(event.pointerId)) return
     move(event)
-    const target = preview
-    preview = undefined
-    seek(target)
-  }
-  range.onlostpointercapture = () => {
-    preview = undefined
-    invalidate()
-  }
-  range.onkeydown = event => {
-    if (event.key === 'Escape' && preview !== undefined) {
-      preview = undefined
-      invalidate()
+    const chosen = picking
+    const before = ends()
+    // A press on an end that did not move it cues playback, like any other place on the ruler.
+    const same = chosen && !chosen.bar && chosen.range!.from === before.from && chosen.range!.to === before.to
+    if (same) {
+      picking = undefined
+      move(event)
     }
+    const target = preview
+    release()
+    if (chosen && !same) loop.set(chosen.range)
+    else if (target !== undefined) seek(target)
+  }
+  range.onlostpointercapture = release
+  range.onkeydown = event => {
+    if (event.key === 'Escape' && (picking || preview !== undefined)) release()
   }
   range.oninput = () => {
     if (preview === undefined) seek(range.valueAsNumber / ticks)
@@ -130,6 +184,17 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
     const time = preview ?? position
     const step = Math.floor(time * ticks)
     cursor.style.left = `${time * 100 / bars}%`
+    const shown = picking?.range ?? ends()
+    const part = shown.to - shown.from < bars
+    const on = !!picking || loop.on
+    const next = [shown.from, shown.to, bars, on].join()
+    if (drawn !== next) {
+      drawn = next
+      bracket.style.left = `${shown.from * 100 / bars}%`
+      bracket.style.width = `${(shown.to - shown.from) * 100 / bars}%`
+      bracket.classList.toggle('part', part)
+      bracket.classList.toggle('off', !on)
+    }
     if (last !== step) {
       last = step
       range.valueAsNumber = step
@@ -143,6 +208,7 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
 
 interface Actions {
   seek(at: number): void
+  loop: Loop
   refresh(): void
   selectDevice(index: number, control?: Parameter): void
   invalidate(): void
@@ -203,7 +269,11 @@ function row(track: Voice, i: number) {
 
 export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMix>, actions: Actions) {
   const root = get('arrangement')
-  const ruler = mountRuler(actions.seek, actions.invalidate)
+  const ruler = mountRuler(actions.seek, actions.invalidate, {
+    get range() { return actions.loop.range },
+    get on() { return actions.loop.on },
+    set: setLoop,
+  })
   const copyButton = get<HTMLButtonElement>('copy-bar')
   const pasteButton = get<HTMLButtonElement>('paste-bar')
   const clearButton = get<HTMLButtonElement>('clear-bar')
@@ -262,6 +332,11 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   function say(text: string) {
     announce.textContent = ''
     requestAnimationFrame(() => { announce.textContent = text })
+  }
+
+  function setLoop(range: LoopRange | undefined) {
+    actions.loop.set(range)
+    say(loopLabel(actions.loop.range))
   }
 
   function fill(item: Row) {
@@ -583,6 +658,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     },
     resetVolume: (index: number) => rows[index]?.fader?.reset(),
     openRoll: () => roll.open(),
+    setLoop,
     // Undo and redo show the changed track. A note edit also holds its bar while playing.
     restored(index: number, kind: Restored['kind'], control?: Parameter) {
       select(index, control)

@@ -7,7 +7,7 @@ import { createSession, type Change } from './session/session.ts'
 import { createOutput } from './audio/output.ts'
 import { flatMaster } from './audio/master.ts'
 import { createTransport } from './audio/transport.ts'
-import { mountTimeline, timeLabel } from './studio/timeline.ts'
+import { loopLabel, mountTimeline, timeLabel, type Loop } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
 import { mountDrop } from './studio/drop.ts'
 import { mountSamples } from './studio/samples.ts'
@@ -112,8 +112,20 @@ async function openStudio() {
   // The timeline reports mute and solo before the mixer below exists.
   let mixer: ReturnType<typeof mountMixer> | undefined
   let barShown = () => {}
+  const loop: Loop = {
+    get range() { return transport.range },
+    get on() { return transport.loop },
+    set(range) {
+      transport.setRange(range)
+      labelLoop()
+      // Choosing bars plays them next. A take that is running gets there on its own.
+      const chosen = transport.range
+      const at = transport.position()
+      if (chosen && !recorder.active && (at < chosen.from || at >= chosen.to)) seek(chosen.from)
+    },
+  }
   const timeline = mountTimeline(session, mix, {
-    seek, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
+    seek, loop, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
     playing: () => transport.state === 'playing',
     code: range => code.edit(range),
     mixed: () => mixer?.render(),
@@ -241,15 +253,17 @@ async function openStudio() {
 
   function rewind() {
     recorder.finish()
-    cue = 0
-    session.setCue(0)
     transport.stop()
+    cue = transport.position()
+    session.setCue(cue)
   }
 
   function rebuild(device?: string) {
     labelProject()
     mix.update(session.project)
     audio.setTempo(session.project.cps)
+    transport.fit()
+    labelLoop()
     devices.resetSelection(device)
     timeline.rebuild()
     mixer?.rebuild()
@@ -349,9 +363,14 @@ async function openStudio() {
   const stop = get<HTMLButtonElement>('stop')
   stop.disabled = false
   stop.onclick = rewind
+  function labelLoop() {
+    pressed(get('loop'), transport.loop)
+    get('loop').title = loopLabel(transport.range)
+  }
   get('loop').onclick = () => {
     transport.setLoop(!transport.loop)
-    pressed(get('loop'), transport.loop)
+    labelLoop()
+    invalidate()
   }
   const step = (delta: number) => {
     const bars = session.project.length
@@ -513,6 +532,7 @@ async function openStudio() {
       audio.setMaster(saved)
       cue = session.cue
       transport.stop(cue)
+      transport.setRange(undefined)
       get('error').hidden = true
       rebuild(device)
       undo.disabled = redo.disabled = true
@@ -604,7 +624,7 @@ async function openStudio() {
     }
   })
   mountDirect({
-    session, mix, prefs, save: saveView, timeline, inspector, seek,
+    session, mix, prefs, save: saveView, timeline, inspector, seek, loop,
     playing: () => transport.state === 'playing',
     code: range => code.edit(range),
   })

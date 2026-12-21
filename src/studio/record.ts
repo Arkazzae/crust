@@ -76,14 +76,13 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     const refused = problem()
     if (refused) return actions.say(refused)
     const track = session.project.tracks[session.selected]
-    const from = transport.position()
-    take = {
-      track: track.id, name: track.name, from, length: session.project.length, count: track.grid![0].steps.length,
-      cps: session.project.cps, mode: prefs.recordMode, notes: [], open: new Map(),
-    }
     audio.setClicks(prefs.recordClick ? 'all' : 'count')
-    // Starting playback marks the transport busy at once, before audio is ready.
+    // Starting playback marks the transport busy at once, before audio is ready, and puts the cue in the loop.
     const started = transport.record()
+    take = {
+      track: track.id, name: track.name, from: transport.position(), length: session.project.length,
+      count: track.grid![0].steps.length, cps: session.project.cps, mode: prefs.recordMode, notes: [], open: new Map(),
+    }
     render()
     if (!await started) {
       take = undefined
@@ -99,9 +98,8 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     take = undefined
     audio.setClicks('off')
     render()
-    let to = audio.cycleAt(audioTimeOf(stamp)) ?? current.from
-    // Without the loop, playback stops at the end of the pass it started in.
-    if (!transport.loop) to = Math.min(to, (Math.floor(current.from / current.length) + 1) * current.length)
+    // Without the loop, playback stops at the end of the project.
+    const to = Math.min(audio.cycleAt(audioTimeOf(stamp)) ?? current.from, transport.end)
     for (const [pitch, note] of current.open) current.notes.push({ pitch, velocity: note.velocity, start: note.start, end: to })
     if (to <= current.from) return actions.say('Recording stopped during the count-in, so nothing changed.')
     const index = session.project.tracks.findIndex(track => track.id === current.track)
@@ -113,7 +111,9 @@ export function mountRecorder(session: Session, actions: RecordActions) {
       : session.dirty ? 'a Code draft is open' : undefined
     if (changed) return actions.say(`The take was not written, because ${changed} while recording.`)
     const bars = track.grid!.map(bar => ({ tokens: bar.steps.map(step => step.note), values: velocitiesOf(bar) }))
-    const result = placeTake(current.notes, bars, { from: current.from, to, length: current.length, count: current.count, mode: current.mode })
+    const result = placeTake(current.notes, bars, {
+      from: current.from, to, length: current.length, count: current.count, mode: current.mode, route: transport.barAt,
+    })
     if (!result.changed) return actions.say(`Nothing new was recorded on ${track.name}.`)
     try {
       session.replaceNotes(index, result.bars)
