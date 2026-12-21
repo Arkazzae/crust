@@ -135,7 +135,9 @@ Add a device that chooses the oscillator and sets unison, detune, pulse width, F
 
 ### 9. Presets
 
-Keep instrument and device presets in one table, keyed by control name so a preset survives a device gaining a control. Save your own presets in this browser, export and import them, and find them in the Browser.
+[Save a preset](../README.md#shape-the-sound), [inspect the preset store](../src/devices/presets.ts) or [read the preset tests](../test/browser/presets.spec.ts).
+
+Keep instrument and device presets in one table, keyed by control name so a preset survives a device gaining a control. Save your own presets in this browser, export and import them, and find them in the Browser. Add instruments that start with Nova's modules on: Hyper Saw, FM Bell, Pulse Bass and Noise Hat.
 
 ### 10. A richer note model
 
