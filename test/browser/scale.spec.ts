@@ -25,10 +25,14 @@ function measure(page: Page, selectors: string[]) {
 }
 
 type Key = 'width' | 'height' | 'font'
+// These are as wide as their text. Linux rounds glyph advances to whole pixels, so text width
+// does not grow exactly with the font, and only their height and font size are compared.
+const textWide = new Set(['#settings summary', '.scope h3', '#preset', '.dials dt'])
 
 function expectScaled(small: Awaited<ReturnType<typeof measure>>, large: typeof small, factor: number, keys: Key[] = ['width', 'height', 'font']) {
   for (const [selector, size] of Object.entries(small)) {
     for (const key of keys) {
+      if (key === 'width' && textWide.has(selector)) continue
       // Borders and hairlines stay 1px, so allow a pixel or two either way.
       expect.soft(Math.abs(large[selector][key] - size[key] * factor), `${selector} ${key}`)
         .toBeLessThanOrEqual(2 + size[key] * 0.01)
