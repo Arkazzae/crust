@@ -40,12 +40,15 @@ function decode(page: Page, bytes: Buffer) {
   return page.evaluate(async data => {
     const raw = Uint8Array.from(atob(data), c => c.charCodeAt(0))
     const buffer = await new OfflineAudioContext(2, 1, 48000).decodeAudioData(raw.buffer)
-    const left = buffer.getChannelData(0)
     let peak = 0
     let opening = 0
-    for (let i = 0; i < left.length; i++) {
-      peak = Math.max(peak, Math.abs(left[i]))
-      if (i < 48000) opening = Math.max(opening, Math.abs(left[i]))
+    // Normalizing looks at both channels, and the reverb can put the loudest sample on either side.
+    for (let channel = 0; channel < buffer.numberOfChannels; channel++) {
+      const samples = buffer.getChannelData(channel)
+      for (let i = 0; i < samples.length; i++) {
+        peak = Math.max(peak, Math.abs(samples[i]))
+        if (i < 48000) opening = Math.max(opening, Math.abs(samples[i]))
+      }
     }
     return { seconds: buffer.duration, channels: buffer.numberOfChannels, peak, opening }
   }, bytes.toString('base64'))
