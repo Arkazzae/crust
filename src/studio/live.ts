@@ -1,5 +1,5 @@
 import { note as notePattern } from '@strudel/core'
-import { allNotesOff, audioTime, forgetVoices, noteOff, noteOn, sounding } from '../audio/live.ts'
+import { allNotesOff, audioTimeOf, forgetVoices, noteOff, noteOn, sounding } from '../audio/live.ts'
 import type { Voice } from '../audio/score.ts'
 import { control } from '../devices/controls.ts'
 import { deviceOf, isOn, sectionOn } from '../devices/devices.ts'
@@ -18,7 +18,10 @@ import type { Session } from '../session/session.ts'
 import { create, get } from './dom.ts'
 import { onLearn, type LearnTarget } from './learn.ts'
 
-/** A note someone played live. The time is on the audio clock, when the note starts or its release begins. */
+/**
+ * A note someone played live. The time is on the audio clock: the moment of the sound heard when the key went down or
+ * came up, so a recording places the note where the player meant it.
+ */
 export type Played = { kind: 'on' | 'off', note: number, velocity: number, time: number, track: string }
 
 export interface LivePreferences {
@@ -125,7 +128,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     return false
   }
 
-  async function press(key: string, note: number, level: number, channel: number) {
+  async function press(key: string, note: number, level: number, channel: number, stamp: number) {
     if (!inRange(note)) return
     const index = session.selected
     const track = session.project.tracks[index]
@@ -146,24 +149,24 @@ export function mountLive(session: Session, actions: LiveActions) {
     const started = noteOn(liveValue(now, entry.note, entry.velocity / 127), session.project.cps, oneShot(now, synth))
     entry.id = started.id
     entry.release = releaseOf(now, synth)
-    emit({ kind: 'on', note: entry.note, velocity: entry.velocity, time: started.time, track: entry.track })
+    emit({ kind: 'on', note: entry.note, velocity: entry.velocity, time: audioTimeOf(stamp), track: entry.track })
     actions.sounding()
   }
 
-  function lift(key: string) {
+  function lift(key: string, stamp = performance.now()) {
     const entry = held.get(key)
     if (!entry) return
     held.delete(key)
     if (entry.id < 0) return
     noteOff(entry.id, entry.release)
-    emit({ kind: 'off', note: entry.note, velocity: entry.velocity, time: audioTime(), track: entry.track })
+    emit({ kind: 'off', note: entry.note, velocity: entry.velocity, time: audioTimeOf(stamp), track: entry.track })
   }
 
-  function release(key: string, channel: number) {
+  function release(key: string, channel: number, stamp: number) {
     const entry = held.get(key)
     if (!entry) return
     if (pedal.has(channel)) entry.sustained = true
-    else lift(key)
+    else lift(key, stamp)
   }
 
   function silence() {
@@ -263,9 +266,10 @@ export function mountLive(session: Session, actions: LiveActions) {
     return false
   }
 
-  function receive(message: Message) {
-    if (message.kind === 'on') void press(`m${message.channel}:${message.note}`, message.note, message.velocity, message.channel)
-    else if (message.kind === 'off') release(`m${message.channel}:${message.note}`, message.channel)
+  function receive(message: Message, stamp: number) {
+    const key = 'm' + message.channel + ':' + ('note' in message ? message.note : '')
+    if (message.kind === 'on') void press(key, message.note, message.velocity, message.channel, stamp)
+    else if (message.kind === 'off') release(key, message.channel, stamp)
     else if (message.kind === 'program') {
       if (!prefs.programs || !editable()) return
       quiet = false
@@ -275,7 +279,7 @@ export function mountLive(session: Session, actions: LiveActions) {
       if (message.value >= 64) pedal.add(message.channel)
       else {
         pedal.delete(message.channel)
-        for (const [key, entry] of [...held]) if (entry.sustained && entry.channel === message.channel) lift(key)
+        for (const [key, entry] of [...held]) if (entry.sustained && entry.channel === message.channel) lift(key, stamp)
       }
     } else if (allOff.includes(message.control)) silence()
     else if (!learn(message)) {
@@ -404,7 +408,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     const note = keyNote(code, octave())
     if (isNoteKey(code)) {
       event.preventDefault()
-      if (!event.repeat && note !== undefined) void press('k' + code, note, keyVelocities[velocity], 0)
+      if (!event.repeat && note !== undefined) void press('k' + code, note, keyVelocities[velocity], 0, event.timeStamp)
       return
     }
     const steps: Record<string, () => void> = {
@@ -421,7 +425,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     render()
   }, true)
   document.addEventListener('keyup', event => {
-    if (isNoteKey(event.code)) lift('k' + event.code)
+    if (isNoteKey(event.code)) lift('k' + event.code, event.timeStamp)
   })
   // A key let go in another window never reports it, so its note ends now.
   window.addEventListener('blur', () => {
@@ -526,6 +530,10 @@ export function mountLive(session: Session, actions: LiveActions) {
       silence()
       forgetVoices()
     },
+    /** Show a short message where the live hints appear. */
+    say,
+    /** Whether anything can play: the computer keys, or a MIDI input that is plugged in. */
+    get armed() { return prefs.keyboard || (connection?.heard().length ?? 0) > 0 },
     /** Hear about each note played, for recording. Returns a function that stops listening. */
     listen(listener: (played: Played) => void) {
       listeners.add(listener)

@@ -62,6 +62,7 @@
         </button>
         <button id="stop" aria-label="Stop" title="Stop and rewind" disabled><i data-icon="stop"></i></button>
         <button id="loop" aria-label="Loop" title="Loop eight bars" aria-pressed="true"><i data-icon="repeat"></i></button>
+        <button id="record" aria-label="Record" aria-pressed="false" title="Record notes (R)"><i data-icon="rec"></i></button>
       </div>
       <div class="lcd">
         <button id="position" title="Show elapsed time" aria-label="Show elapsed time">01.1.1</button>
@@ -473,6 +474,7 @@
       <dt>Move a focused divider / by a quarter step</dt><dd>Arrows, Shift + arrows</dd>
       <dt>Play notes, once the computer keys are on in Live</dt><dd>A to ’, W to P</dd>
       <dt>Octave down / up, velocity down / up</dt><dd>Z / X, C / V</dd>
+      <dt>Record notes / stop recording</dt><dd>R</dd>
     </dl>
   </dialog>
   <dialog id="sounds-dialog" aria-labelledby="sounds-title">
@@ -501,6 +503,14 @@
     <label class="check"><input id="computer-keys" type="checkbox">Play notes from the computer keys</label>
     <p class="hint">A S D F G H J K L ; ' play the white keys and W E T Y U O P the black ones, by position on any layout. Z and X change the octave, C and V the velocity.</p>
     <p id="keys-state" role="status" hidden></p>
+    <h3>Recording</h3>
+    <p class="hint">Rec, or R, records the selected track from the cue after a bar of clicks, and Stop writes the take as one undo step.</p>
+    <fieldset id="record-modes">
+      <legend>When notes are already there</legend>
+      <label class="check"><input type="radio" name="record-mode" value="replace">Replace what the playhead passes</label>
+      <label class="check"><input type="radio" name="record-mode" value="overdub">Overdub: keep them and add the take</label>
+    </fieldset>
+    <label class="check"><input id="record-click" type="checkbox">Click on every beat while recording</label>
     <h3>Linked controls</h3>
     <p class="hint">Right-click a dial or fader, or focus it and press Shift F10, choose Link to MIDI control, then move a knob or fader on your device. Each project keeps its own links.</p>
     <ul id="midi-links"></ul>

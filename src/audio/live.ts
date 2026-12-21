@@ -144,8 +144,17 @@ export function allNotesOff() {
   for (const voice of voices.values()) if (voice.fading === undefined || voice.fading > 0.05) fade(voice, 0.05)
 }
 
-/** The audio clock live notes run on. */
-export const audioTime = () => getAudioContext().currentTime
+/**
+ * The time on the audio clock of the sound heard at an event's timestamp, from performance.now(). Without an output
+ * timestamp it estimates the same from the output latency.
+ */
+export function audioTimeOf(stamp: number) {
+  const context = getAudioContext()
+  const output = typeof context.getOutputTimestamp === 'function' ? context.getOutputTimestamp() : undefined
+  if (output?.contextTime !== undefined && output.performanceTime) return output.contextTime + (stamp - output.performanceTime) / 1000
+  const delay = context.outputLatency || context.baseLatency || 0
+  return context.currentTime - delay - (performance.now() - stamp) / 1000
+}
 
 /** Whether a live note still sounds, so the meters keep moving while the transport is stopped. */
 export function sounding() {

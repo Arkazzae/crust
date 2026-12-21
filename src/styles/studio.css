@@ -151,6 +151,12 @@ summary [data-icon=down] svg { width: 0.75rem; color: var(--soft) }
 #mute[aria-pressed=true] [data-icon=sound] { display: none }
 #loop[aria-pressed=true], #mute[aria-pressed=true] { color: var(--orange); background: #252528; box-shadow: inset 0 0.125rem 0.1875rem #0009 }
 #loop svg { width: 1.25rem; height: 1.25rem }
+#record { color: #d77a72 }
+#record svg { width: 0.875rem; height: 0.875rem }
+#record[aria-pressed=true] { color: #ff4f43; background: #2a1d1d; box-shadow: inset 0 0.125rem 0.1875rem #0009 }
+#record.counting svg { animation: count-in 0.5s steps(2, jump-none) infinite }
+@keyframes count-in { to { opacity: 0.25 } }
+@media (prefers-reduced-motion: reduce) { #record.counting svg { animation: none } }
 .lcd { font: 1.0625rem var(--mono); white-space: nowrap }
 .lcd > span { padding: 0 1.125rem; border-left: 1px solid #ffffff22 }
 .lcd small { font-size: 0.6875rem; color: var(--soft); vertical-align: 0.125rem }
@@ -239,10 +245,11 @@ dialog a { color: #ffa36d }
   :root { --rail: 7.375rem }
   header { grid-template-columns: minmax(0, 1fr) auto; padding: 0 0.5rem }
   .transport { width: max-content }
-  .switches button { width: 2.25rem }
-  #play { width: 2.75rem }
+  /* Four switches and the display fit beside the volume. */
+  .switches button { width: 2rem }
+  #play { width: 2.5rem }
   #position { width: 4.5625rem }
-  .lcd > span { padding: 0 0.5rem }
+  .lcd > span { padding: 0 0.375rem }
   .lcd small { display: none }
   .master { width: 13vw }
   #mute { width: 1.75rem }

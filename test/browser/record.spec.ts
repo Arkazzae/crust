@@ -1,0 +1,143 @@
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+
+const demo = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+
+async function open(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('./')
+  await expect(page.locator('#play')).toBeEnabled()
+  return async () => {
+    expect(errors).toEqual([])
+    await expect(page.locator('#error')).toBeHidden()
+  }
+}
+
+async function download(page: Page) {
+  const pending = page.waitForEvent('download')
+  await page.keyboard.press('ControlOrMeta+s')
+  return readFileSync(await (await pending).path(), 'utf8')
+}
+
+/** The steps of one bar of a track, from a saved file. */
+function bar(text: string, track: string, index = 0) {
+  const notes = text.split(`// ${track}\n`)[1].match(/note\("<(.*?)>"\)/)![1]
+  return notes.match(/\[[^[\]]*(?:\[[^\]]*\][^[\]]*)*\]/g)![index].slice(1, -1).trim().split(/\s+(?![^[]*\])/)
+}
+
+async function computerKeys(page: Page, mode: 'Replace what the playhead passes' | 'Overdub: keep them and add the take') {
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await dialog.getByRole('radio', { name: mode }).check()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+}
+
+// The take starts after a bar of clicks, which the position shows as a count. Only the clicks sound in that bar, so
+// the meter, read on every frame, moves with them alone. Returns the loudest reading and the position after it.
+async function countIn(page: Page) {
+  await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
+  await expect(page.getByRole('button', { name: 'Record' })).toHaveAttribute('aria-pressed', 'true')
+  return page.evaluate(() => new Promise<{ peak: number, after: string }>(resolve => {
+    let peak = 0
+    const meter = document.querySelector('.meter i')!
+    const position = document.getElementById('position')!
+    const frame = () => {
+      const text = position.textContent ?? ''
+      if (!text.startsWith('Count')) return resolve({ peak, after: text })
+      peak = Math.max(peak, new DOMMatrix(getComputedStyle(meter).transform).a)
+      requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }))
+}
+
+test('a take records played notes on the grid after a count-in, and one undo removes it', async ({ page }) => {
+  const check = await open(page)
+  await computerKeys(page, 'Replace what the playhead passes')
+  await page.getByRole('button', { name: 'Cue Sub Bass, bar 1' }).click()
+  await page.keyboard.press('r')
+  const counted = await countIn(page)
+  expect(counted.peak).toBeGreaterThan(0.05)
+  expect(counted.after).toMatch(/^01\.1\./)
+  await page.keyboard.down('a')
+  await page.waitForTimeout(400)
+  await page.keyboard.up('a')
+  await page.waitForTimeout(300)
+  await page.keyboard.press('r')
+  await expect(page.getByRole('button', { name: 'Record' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#play')).toHaveAccessibleName('Play')
+  await expect(page.locator('#live-hint-text')).toHaveText('Recorded 1 note on Sub Bass.')
+
+  const text = await download(page)
+  const steps = bar(text, 'Sub Bass')
+  const start = steps.indexOf('c4')
+  // The key went down early in the bar and lasted about three steps at 104 BPM.
+  expect(start).toBeGreaterThanOrEqual(0)
+  expect(start).toBeLessThan(6)
+  expect(steps.slice(start + 1).filter(step => step === '_').length).toBeGreaterThanOrEqual(1)
+  expect(steps.filter(step => step !== '~' && step !== '_')).toEqual(['c4'])
+  // Only that bar changed.
+  for (let i = 1; i < 8; i++) expect(bar(text, 'Sub Bass', i)).toEqual(bar(demo, 'Sub Bass', i))
+  expect(text.replace(/\/\/ Sub Bass[\s\S]*?\.orbit\(1\)/, '')).toBe(demo.replace(/\/\/ Sub Bass[\s\S]*?\.orbit\(1\)/, ''))
+
+  await page.locator('#undo').click()
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('replace clears only the steps the playhead passed, and overdub keeps every note', async ({ page }) => {
+  const check = await open(page)
+  await computerKeys(page, 'Replace what the playhead passes')
+  await page.getByRole('button', { name: 'Cue Glass Keys, bar 1' }).click()
+  await page.keyboard.press('r')
+  await countIn(page)
+  await page.keyboard.press('k')
+  await page.waitForTimeout(200)
+  // Space stops a take as well as playback.
+  await page.keyboard.press('Space')
+  await expect(page.locator('#live-hint-text')).toHaveText('Recorded 1 note on Glass Keys.')
+  let steps = bar(await download(page), 'Glass Keys')
+  const original = bar(demo, 'Glass Keys')
+  expect(steps.filter(step => step !== '~' && step !== '_')).toContain('c5')
+  // The playhead stopped early in the bar, so its second half is as it was.
+  expect(steps.slice(10)).toEqual(original.slice(10))
+  expect(steps.slice(0, 2)).not.toEqual(original.slice(0, 2))
+  await page.locator('#undo').click()
+  await expect(page.locator('#undo')).toBeDisabled()
+
+  await computerKeys(page, 'Overdub: keep them and add the take')
+  await page.keyboard.press('r')
+  await countIn(page)
+  await page.keyboard.press('s')
+  await page.waitForTimeout(200)
+  await page.keyboard.press('r')
+  await expect(page.locator('#live-hint-text')).toContainText('Recorded 1 note on Glass Keys.')
+  steps = bar(await download(page), 'Glass Keys')
+  // Every note of the bar still plays, and the d4 joined one of them as a chord.
+  original.forEach((token, i) => expect(steps[i]).toContain(token))
+  expect(steps.some(step => step.startsWith('[') && step.includes('d4'))).toBe(true)
+  await page.locator('#undo').click()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('Escape in the count-in stops without a take, and recording needs something to play', async ({ page }) => {
+  const check = await open(page)
+  await page.keyboard.press('r')
+  await expect(page.locator('#live-hint-text')).toHaveText('Turn on the computer keys or connect a MIDI device under Live, in the footer, to record.')
+  await expect(page.locator('#play')).toHaveAccessibleName('Play')
+
+  await computerKeys(page, 'Replace what the playhead passes')
+  await page.getByRole('button', { name: 'Record' }).click()
+  await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#live-hint-text')).toHaveText('Recording stopped during the count-in, so nothing changed.')
+  await expect(page.locator('#play')).toHaveAccessibleName('Play')
+  await expect(page.locator('#position')).toHaveText('01.1.1')
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})

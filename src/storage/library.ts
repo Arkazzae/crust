@@ -2,6 +2,7 @@ import type { Master } from '../audio/master.ts'
 import { newId } from '../project/identity.ts'
 import type { OwnSample } from '../project/samples.ts'
 import type { Link } from '../live/links.ts'
+import type { TakeMode } from '../live/take.ts'
 import type { SessionData } from '../session/session.ts'
 
 export interface LocalProject extends SessionData {
@@ -38,6 +39,9 @@ export interface Preferences {
   midi: boolean
   /** The MIDI input to play from. Without one, every input plays. */
   midiInput?: { id: string, name: string }
+  /** Recording replaces what the playhead passes or overdubs it, with a click on every beat or only to count in. */
+  recordMode: TakeMode
+  recordClick: boolean
 }
 
 export type Sized = 'rail' | 'row' | 'devices' | 'roll' | 'mixer' | 'inspector' | 'browser'
@@ -172,7 +176,7 @@ export function library(report: (state: State) => void, write?: Write, records: 
   // Records from earlier versions lack newer fields. Default each one on its own.
   const preferences: Preferences = {
     active: '', elapsed: false, devices: true, roll: false, mixer: false, keys: true, inspector: false, browser: false,
-    network: false, keyboard: false, programs: true, midi: false, ...prefs,
+    network: false, keyboard: false, programs: true, midi: false, recordMode: 'replace', recordClick: true, ...prefs,
   }
   let tail = Promise.resolve()
   let latest = 0

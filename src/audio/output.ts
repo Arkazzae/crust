@@ -1,4 +1,5 @@
-import { Cyclist, type Pattern } from '@strudel/core'
+import { Cyclist, note, stack, type Pattern } from '@strudel/core'
+import { mini } from '@strudel/mini'
 import {
   getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds,
   resetGlobalEffects, webaudioOutput,
@@ -11,6 +12,13 @@ import type { Engine } from './transport.ts'
 const interval = 0.04
 const latency = 0.05
 
+/** Clicks: none, only during a count-in, or on every beat while recording. */
+export type Clicks = 'off' | 'count' | 'all'
+// A click on each beat, the first one higher. It is stacked with the mix only while recording, so it never reaches
+// the source or an export.
+const clickPattern = () => note(mini('c6 g5 g5 g5')).s('sine').decay(0.05).sustain(0).release(0.01).gain(0.5).orbit(15)
+  .withValue(value => ({ ...value, click: true }))
+
 /** Before runs after the audio unlocks and before the first beat, for example to load sampled instruments. */
 export function createOutput(cps: number, mix: () => Pattern, report: (error: unknown) => void, before: () => Promise<unknown> = async () => {}) {
   let context: AudioContext
@@ -18,6 +26,11 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   let ready: Promise<void> | undefined
   let origin = 0
   let end = Infinity
+  // Notes before this cycle stay silent while a count-in plays the bar before it.
+  let begin = -Infinity
+  let clicks: Clicks = 'off'
+  // The last note scheduled and the time it sounds, which ties the audio clock to the transport's cycles.
+  let anchor: { cycle: number, time: number } | undefined
   let volume = 0.72
   let master = flatMaster
   let chain: MasterChain | undefined
@@ -68,7 +81,10 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
       interval, latency,
       getTime: () => context.currentTime,
       onSchedule(event, time, speed) {
-        if (origin + Number(event.whole.begin) < end) {
+        const cycle = origin + Number(event.whole.begin)
+        anchor = { cycle, time }
+        const click = (event.value as { click?: boolean }).click
+        if (cycle < end && (click ? clicks === 'all' || cycle < begin : cycle >= begin)) {
           openDuckTarget(event.value)
           void webaudioOutput(event, time, speed).catch(report)
         }
@@ -85,7 +101,18 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   function refresh() {
-    if (clock) void clock.setPattern(mix().early(origin)).catch(report)
+    if (clock) void clock.setPattern((clicks === 'off' ? mix() : stack(mix(), clickPattern())).early(origin)).catch(report)
+  }
+
+  function setClicks(next: Clicks) {
+    if (next === clicks) return
+    clicks = next
+    refresh()
+  }
+
+  /** The transport's cycle at a time on the audio clock, while it plays or just after it stopped. */
+  function cycleAt(time: number) {
+    return anchor && anchor.cycle + (time - anchor.time) * cps
   }
 
   // Called directly from a gesture. A rejected unlock can be retried.
@@ -104,9 +131,12 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
       await unlock()
       await before()
     },
-    start(at) {
+    start(at, countIn = false) {
       if (!clock) throw new Error('Audio is unavailable')
-      origin = at
+      // A count-in starts a bar early and keeps that bar silent, apart from the clicks.
+      origin = countIn ? at - 1 : at
+      begin = countIn ? at : -Infinity
+      anchor = undefined
       refresh()
       void clock.start().catch(report)
     },
@@ -144,7 +174,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   return {
-    engine, refresh, setTempo, setVolume, setMaster, level, detach,
+    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, cycleAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */
