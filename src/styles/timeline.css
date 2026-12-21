@@ -96,11 +96,11 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .track input[type=range]::-webkit-slider-thumb { height: 0.8125rem; width: 0.625rem; background: linear-gradient(#eee, #aaa 45%, #666 48%, #ddd 60%, #777) }
 .track input[type=range]::-moz-range-thumb { height: 0.8125rem; width: 0.625rem }
 .track output { grid-column: span 2; font: 0.6875rem var(--mono); white-space: nowrap; text-align: right; color: var(--soft) }
-/* Six to eight tracks share the same height with tighter headers. */
-.crowded .track { row-gap: 0 }
-.crowded .track-name { height: 1.1875rem }
-.crowded .track input { height: 0.875rem }
-.crowded .track button:not(.track-name) { height: 1.125rem }
+/* Six to eight tracks share the same height with tighter headers, and so do rows dragged short. */
+.crowded .track, .short .track { row-gap: 0 }
+.crowded .track-name, .short .track-name { height: 1.1875rem }
+.crowded .track input, .short .track input { height: 0.875rem }
+.crowded .track button:not(.track-name), .short .track button:not(.track-name) { height: 1.125rem }
 .lane {
   min-height: 0; position: relative; isolation: isolate;
   background: repeating-linear-gradient(90deg,#ffffff0e 0 1px,transparent 1px 3.125%), #18191c;

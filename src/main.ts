@@ -19,6 +19,7 @@ import { mountLength } from './studio/length.ts'
 import { mountPresets } from './studio/presets.ts'
 import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
+import { mountDirect } from './studio/direct.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
@@ -508,6 +509,11 @@ async function openStudio() {
       event.preventDefault()
       seek(0)
     }
+  })
+  mountDirect({
+    session, mix, prefs, save: saveView, timeline, inspector, seek,
+    playing: () => transport.state === 'playing',
+    code: range => code.edit(range),
   })
   function syncFrame() {
     cancelAnimationFrame(frame)

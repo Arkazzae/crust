@@ -5,6 +5,7 @@
 @import './roll.css';
 @import './mixer.css';
 @import './sides.css';
+@import './direct.css';
 
 @font-face {
   font-family: Archivo;

@@ -1,0 +1,64 @@
+/* A right-click menu opens at the pointer, above the panels and below dialogs. */
+.menu.context { position: fixed; z-index: 10; width: auto; min-width: 13.75rem; max-width: calc(100vw - 0.5rem); max-height: calc(100dvh - 0.5rem); padding: 0.3125rem; outline: none }
+.menu.context button { height: 2rem; padding: 0 0.625rem; gap: 0.5rem; border-radius: 0.25rem; font-size: 0.8125rem; white-space: nowrap }
+.menu.context button:focus { background-color: #ffffff14; color: white }
+.menu.context button:focus:not(:focus-visible) { outline: none }
+.menu.context button:disabled { opacity: 0.4 }
+.menu.context [data-icon] svg { width: 0.875rem; height: 0.875rem }
+.menu.context [aria-checked=false] [data-icon] { visibility: hidden }
+.menu.context:has([role=menuitemcheckbox]) [role=menuitem] { padding-left: 2rem }
+.menu.context [aria-checked=true] [data-icon] { color: var(--orange) }
+.menu.context .danger { color: #f3a98b }
+.menu.context kbd { margin-left: auto; padding-left: 1.5rem; font: 0.6875rem var(--mono); color: var(--soft) }
+.menu.context hr { margin: 0.25rem 0.375rem; border: 0; border-top: 1px solid #ffffff18 }
+
+/* Dividers show an orange line while they are hovered, focused or dragged. */
+.splitter, .row-grip { touch-action: none; z-index: 6 }
+.splitter::after, .row-grip::after { content: ''; position: absolute; background: var(--orange); visibility: hidden }
+.splitter:hover::after, .splitter:focus-visible::after, .splitter.dragging::after,
+.row-grip:hover::after, .row-grip.dragging::after { visibility: visible }
+.splitter:focus-visible { outline: none }
+.splitter.horizontal, .row-grip { cursor: row-resize }
+.splitter.vertical { cursor: col-resize }
+.splitter.horizontal::after, .row-grip::after { left: 0; right: 0; top: calc(50% - 1px); height: 0.125rem }
+.splitter.vertical::after { top: 0; bottom: 0; left: calc(50% - 1px); width: 0.125rem }
+body.sizing-rows, body.sizing-rows * { cursor: row-resize !important }
+body.sizing-columns, body.sizing-columns * { cursor: col-resize !important }
+
+/* The lower panel's divider takes no room of its own. */
+#lower-grip { flex: none; position: relative; height: 0.5rem; margin: -0.25rem 0 }
+#studio:not(:has(> #devices:not([hidden]), > #roll:not([hidden]), > #mixer:not([hidden]))) > #lower-grip { display: none }
+/* The headers' divider runs down the arrangement from the caption, above the sticky headers. */
+#arrangement .caption { z-index: 5 }
+#rail-grip { position: absolute; top: 0; right: -0.25rem; width: 0.5rem; height: 200vh }
+.row-grip { position: absolute; left: 0; right: 0; bottom: 0; height: 0.375rem }
+.row-grip::after { top: auto; bottom: 0 }
+aside > .splitter { position: absolute; top: 0; bottom: 0; width: 0.5rem }
+#inspector > .splitter { right: -0.3125rem }
+#browser > .splitter { left: -0.3125rem }
+
+/* Rows of a set height scroll under the ruler, which stays in view. */
+#arrangement.sized {
+  flex: 1 1 0; min-height: 8rem; overflow-y: auto; overscroll-behavior-y: contain; align-content: start;
+  grid-template-rows: 2rem repeat(var(--tracks, 5), var(--row)); scroll-padding: 2rem 0 0 var(--rail);
+}
+#arrangement.sized .caption, #arrangement.sized #ruler { position: sticky; top: 0 }
+#arrangement.sized #ruler { z-index: 3 }
+#arrangement.sized #cursor { height: calc(var(--tracks, 5) * var(--row) + 1.8125rem) }
+#arrangement.sized #rail-grip { height: calc(var(--tracks, 5) * var(--row) + 2rem) }
+
+/* A dragged size applies where the area has an edge to drag. Smaller screens stack the panels and keep their own sizes. */
+@media (min-width: 901px) {
+  :root.rail-sized { --rail: var(--rail-size) }
+  #devices.resized, #roll.resized, #mixer.resized { height: var(--size) }
+}
+@media (min-width: 1180px) {
+  aside { position: relative }
+  aside.resized { --side: var(--size) }
+}
+@media (max-width: 1179px) {
+  aside > .splitter { display: none }
+}
+@media (max-width: 900px) {
+  #lower-grip, #rail-grip, .row-grip { display: none }
+}
