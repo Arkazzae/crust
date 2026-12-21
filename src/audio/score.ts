@@ -72,10 +72,11 @@ function voice(track: Track & Identity, length: number, previous?: Voice, same =
 
 // The bar count most step-grid tracks share sets the project's length, the longer one on a tie.
 // A track with another count plays as a rule until it is given the same length in Code.
+// Velocity has no vote, so a typing slip in it cannot change the length of the project.
 function lengthOf(tracks: Track[]) {
   const counts = new Map<number, number>()
   for (const track of tracks) {
-    const bars = readGrid(track)?.length
+    const bars = readGrid({ ...track, velocity: undefined })?.length
     if (bars && bars <= maxBars) counts.set(bars, (counts.get(bars) ?? 0) + 1)
   }
   return [...counts].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? defaultBars

@@ -503,8 +503,9 @@ export function createSession(source: string, changed: (change: Change) => void 
     if (values.length !== tokens.length || values.some(value => !(value >= 0 && value <= 1))) {
       throw new RangeError('Use velocities from 0 to 1.')
     }
-    const levels = values.map(roundLevel)
     const before = velocitiesAt(index, at)
+    // Only changed values are rounded, so a number typed in Code keeps its digits.
+    const levels = values.map((value, i) => value === before[i] ? value : roundLevel(value))
     if (tokens.every((token, i) => !isOnset(token) || before[i] === levels[i])) return cancel()
     const voice = project.tracks[index]
     const ids = project.tracks.map(identity)

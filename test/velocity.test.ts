@@ -48,8 +48,9 @@ test('a note needs a number where it starts, or the track plays as a rule', () =
   // A rest where a note starts drops that note, so Studio cannot show the bar as steps.
   const dropped = track(bars(lead), bars('0.5 ~ ~ ~ 1 ' + rests(11)))
   assert.equal(readGrid(readProject(dropped).tracks[0], 2), undefined)
-  // With no step-grid track left, the project has eight bars and the two-bar rule plays four times.
-  assert.deepEqual(events(dropped), Array(4).fill(['c4@0.5', 'g4@1']).flat())
+  // The notes still set the project's length, so the rule plays once.
+  assert.deepEqual(events(dropped), ['c4@0.5', 'g4@1'])
+  assert.equal(score(dropped).length, 2)
   assert.equal(score(dropped).tracks[0].grid, undefined)
   for (const velocity of [bars('1 ' + rests(15), 16, 1), '0.8', bars('1 ~ 1 ~ 1 ' + rests(10)), bars('[1 1] ~ 1 ~ 1 ' + rests(11))]) {
     assert.equal(score(track(bars(lead), velocity)).tracks[0].grid, undefined, velocity)
@@ -100,11 +101,24 @@ test('velocity edits write the call, keep it in step with the notes and remove i
   assert.equal(other.project.source, `note("${bars(lead)}")\n  .s("sine")`)
 })
 
-test('numbers equal in value stay as typed', () => {
-  const text = track(bars(lead), bars('.5 ~ 1.0 ~ 1 ' + rests(11)))
+test('numbers equal in value stay as typed, with all their digits', () => {
+  const text = track(bars(lead), bars('.5 ~ 1.0 ~ 0.333 ' + rests(11)))
+  const precise = createSession(track(bars(lead), bars('0.123456 ~ 1 ~ 1 ' + rests(11))))
+  precise.setNotes(0, 0, ['c4', '_', 'e4', '~', 'a4', ...Array(11).fill('~')])
+  assert.ok(precise.project.source.includes(bars('0.123456 ~ 1 ~ 1 ' + rests(11))))
   const session = createSession(text)
   session.setNotes(0, 0, ['c4', '_', 'e4', '~', 'a4', ...Array(11).fill('~')])
-  assert.equal(session.project.source, track(bars('c4 _ e4 ~ a4 ~ ~ ~ ' + rests(8)), bars('.5 ~ 1.0 ~ 1 ' + rests(11))))
+  assert.equal(session.project.source, track(bars('c4 _ e4 ~ a4 ~ ~ ~ ' + rests(8)), bars('.5 ~ 1.0 ~ 0.333 ' + rests(11))))
+  // A velocity edit rounds only the value it changes, and a move keeps the digits it carries.
+  const values = session.velocitiesAt(0, 0)
+  values[0] = 0.6666
+  session.setVelocity(0, 0, values)
+  assert.ok(session.project.source.includes(bars('0.67 ~ 1.0 ~ 0.333 ' + rests(11))))
+  session.moveBar({ track: 0, bar: 0 }, { track: 0, bar: 1 }, true)
+  assert.ok(session.project.source.includes(`[0.67 ~ 1 ~ 0.333 ${rests(11)}]>`))
+  // Bar 1 still has softer notes, so the call stays when bar 0 is back at 1. Its 1.0 stays as typed.
+  session.setVelocity(0, 0, Array(16).fill(1))
+  assert.ok(session.project.source.includes(`.velocity("<[1 ~ 1.0 ~ 1 ${rests(11)}] [0.67 ~ 1 ~ 0.333`))
 })
 
 test('bars carry velocity between tracks, lengths and grids', () => {
@@ -145,5 +159,6 @@ test('MIDI velocity follows gain and velocity, and silent notes stay out', () =>
   const text = track(bars('c4 e4 g4 ' + rests(13)), bars('0.5 0 1 ' + rests(13)), '.s("sine").gain(0.5)')
   const [part] = midiTracks(score(text), 2)
   assert.deepEqual(part.notes.map(item => [item.pitch, item.velocity]), [[60, 32], [67, 64]])
-  assert.equal(velocityCall([{ tokens: ['c4', '_', '~'], values: [0.456, 1, 0.2] }], "'"), `.velocity('<[0.46 ~ ~]>')`)
+  // A number keeps its digits. A computed one is written with two decimals.
+  assert.equal(velocityCall([{ tokens: ['c4', '_', 'e4'], values: [0.456, 1, 0.1 + 0.2] }], "'"), `.velocity('<[0.456 ~ 0.3]>')`)
 })
