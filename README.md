@@ -98,6 +98,8 @@ Every track starts with **Nova**, its synth, followed by eight effects: **Aura**
 
 **Nova** chooses the oscillator: sine, triangle, sawtooth, square, a detuned supersaw, a pulse with a moving width, three noise colours or the kick drum. Its modules each have a power button: **Unison** for the supersaw, **Pulse** for the pulse, **FM**, a **Filter envelope**, a **Pitch envelope** and a **Filter LFO**. The filter modules move Prism’s cutoff, so they switch Prism on when the track has no cutoff. A Nova preset sets the oscillator and every module at once, for example `.s("supersaw").unison(7).detune(0.32).spread(0.85)`. **Hyper Saw**, **FM Bell**, **Pulse Bass** and **Noise Hat** under **Instruments** start with their Nova modules on.
 
+Every device has at least eight presets, and Nova's sit under headings such as **Bass**, **Pads** and **Drums and effects**. The arrows beside a preset menu, or <kbd>[</kbd> and <kbd>]</kbd>, step to the previous or next preset while the music plays. A run of preset changes on one device is one undo step, so <kbd>Ctrl</kbd> + <kbd>Z</kbd> returns to the sound you started from. Stepping onto a sampled instrument loads it only if you already allowed it.
+
 The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. A switched-off device saves the values its power button would restore. **Manage presets…** in the gear menu deletes them or exports and imports them as a JSON file.
 
 Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
@@ -108,6 +110,7 @@ Each change is one undo step. **Remove track** in the Inspector asks first, and 
 | Restore a dial’s starting value | Double-click it |
 | Switch a device off or on | Its power button |
 | Apply a preset | The menu on the device or **Browser** |
+| Step to the previous or next preset | The arrows beside the menu, or <kbd>[</kbd> / <kbd>]</kbd> |
 | Save your own preset | **+** next to the preset menu |
 | Search the Browser | <kbd>/</kbd> |
 | Close a side panel | × in its header, or Esc when it covers the Studio |
