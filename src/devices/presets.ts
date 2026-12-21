@@ -21,14 +21,37 @@ export function checkName(item: Device, text: string) {
   return name
 }
 
+const tidy = (name: string) => name.trim().replace(/\s+/g, ' ')
+
+// A newer Crust can add a built-in preset with the name of one someone saved. Theirs keeps its values under a new
+// name that no other preset in the same list uses.
+function freeName(item: Device, name: string, taken: Set<string>) {
+  if (!Object.hasOwn(item.presets, tidy(name))) return name
+  for (let n = 1; ; n++) {
+    const suffix = n === 1 ? ' (saved)' : ` (saved ${n})`
+    const candidate = tidy(name).slice(0, nameLimit - suffix.length).trimEnd() + suffix
+    if (!Object.hasOwn(item.presets, candidate) && !taken.has(item.id + '\n' + candidate)) return candidate
+  }
+}
+
+// The names a list from storage or a file already uses, so a renamed preset never replaces another one.
+function namesIn(list: unknown[]) {
+  return new Set(list.flatMap(entry => {
+    const { device, name } = (entry ?? {}) as Record<string, unknown>
+    return typeof name === 'string' ? [device + '\n' + tidy(name)] : []
+  }))
+}
+
 // A preset is data from storage or a file. Check every value before it reaches a track.
-function checkPreset(entry: unknown): UserPreset {
+// A name the user types must be free. One from storage or a file moves aside for a built-in preset.
+function checkPreset(entry: unknown, taken?: Set<string>): UserPreset {
   if (!entry || typeof entry !== 'object') throw new RangeError('Each preset needs a device, a name and values.')
   const { device, name, values } = entry as Record<string, unknown>
   const item = devices.find(candidate => candidate.id === device)
   if (!item) throw new RangeError(`Crust has no device called ${String(device)}.`)
   if (typeof name !== 'string') throw new RangeError('Each preset needs a name.')
-  const checked = checkName(item, name)
+  const checked = checkName(item, taken ? freeName(item, name, taken) : name)
+  taken?.add(item.id + '\n' + checked)
   if (!values || typeof values !== 'object' || Array.isArray(values)) throw new RangeError(`Check the values of ${checked}.`)
   const preset: Preset = {}
   for (const [key, value] of Object.entries(values)) {
@@ -59,8 +82,9 @@ export function readPresets(data: unknown): UserPreset[] {
   if (!Array.isArray(list)) throw new RangeError('Choose a Crust presets file.')
   if (list.length > presetLimit) throw new RangeError(`A file holds up to ${presetLimit} presets.`)
   const merged = new Map<string, UserPreset>()
+  const taken = namesIn(list)
   for (const entry of list) {
-    const preset = checkPreset(entry)
+    const preset = checkPreset(entry, taken)
     merged.set(preset.device + '\n' + preset.name, preset)
   }
   return [...merged.values()]
@@ -101,9 +125,11 @@ export function importPresets(data: unknown) {
 /** Restore saved presets. An invalid entry is skipped rather than blocking the Studio. */
 export function loadPresets(data: unknown) {
   const kept: UserPreset[] = []
-  for (const entry of Array.isArray(data) ? data.slice(0, presetLimit) : []) {
+  const list = Array.isArray(data) ? data.slice(0, presetLimit) : []
+  const taken = namesIn(list)
+  for (const entry of list) {
     try {
-      kept.push(checkPreset(entry))
+      kept.push(checkPreset(entry, taken))
     } catch {
       // A preset from an older version may no longer fit a dial. Skip it.
     }

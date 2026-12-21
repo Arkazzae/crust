@@ -182,7 +182,9 @@
       <div class="scope">
         <h3 id="device"></h3>
         <div class="presets">
+          <button class="step-preset" id="preset-prev" title="Previous preset ([)"><i data-icon="left"></i></button>
           <label class="preset"><select id="preset"></select><i data-icon="down"></i></label>
+          <button class="step-preset" id="preset-next" title="Next preset (])"><i data-icon="right"></i></button>
           <button class="save-preset" id="save-preset" title="Save as a preset"><i data-icon="add"></i></button>
         </div>
         <canvas aria-hidden="true"></canvas>
@@ -194,13 +196,16 @@
           <h3 id="nova-title"></h3>
           <label class="oscillator"><span>Oscillator</span><span class="preset"><select id="oscillator"></select><i data-icon="down"></i></span></label>
           <div class="presets">
+            <button class="step-preset" id="nova-prev" aria-label="Previous Nova preset" title="Previous preset ([)"><i data-icon="left"></i></button>
             <label class="preset"><select id="nova-preset" aria-label="Nova preset"></select><i data-icon="down"></i></label>
+            <button class="step-preset" id="nova-next" aria-label="Next Nova preset" title="Next preset (])"><i data-icon="right"></i></button>
             <button class="save-preset" id="nova-save" aria-label="Save Nova preset" title="Save as a preset"><i data-icon="add"></i></button>
           </div>
           <button id="nova-code" title="Show in Code"><i data-icon="code"></i><code id="nova-expression"></code></button>
         </div>
         <div id="modules"></div>
       </div>
+      <span id="preset-status" class="announce" role="status"></span>
     </section>
 
     <section id="roll" aria-label="Piano roll" hidden>
@@ -425,6 +430,7 @@
       <dt>Export .strudel</dt><dd id="export-keys"></dd>
       <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>
       <dt>Turn a focused dial / by its smallest step</dt><dd>↑ / ↓, Shift + ↑ / ↓</dd>
+      <dt>Previous / next preset of the shown device</dt><dd>[ / ]</dd>
       <dt>Leave editor focus</dt><dd>Esc</dd>
       <dt>Search the Browser</dt><dd>/</dd>
       <dt>Close menu, panel or drag</dt><dd>Esc</dd>

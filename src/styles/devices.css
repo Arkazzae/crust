@@ -157,6 +157,14 @@
   .scope { margin: 0.4375rem 0.625rem 0; padding: 0.3125rem 0 }
   .scope h3 { font-size: 0.875rem; margin-left: 0.5625rem }
   .scope code { font-size: clamp(0.625rem, 3vw, 0.8125rem) }
+  /* The arrows join the preset menu, so the menus give up width rather than the page. */
+  .presets { gap: 0.125rem; margin-right: 0.5rem }
+  .step-preset { width: 1.25rem }
+  .synth-bar { gap: 0.5rem }
+  .oscillator > span:first-child { display: none }
+  .synth-bar .presets { flex: 0 1 auto; margin-left: auto }
+  .synth-bar .preset select { max-width: 6.75rem }
+  .oscillator .preset select { max-width: 6.25rem }
 }
 @media (max-width: 900px) and (min-width: 661px) and (max-height: 716px) {
   #devices { --low: 10.625rem }
@@ -203,10 +211,13 @@
 .presets { display: flex; align-items: center; gap: 0.375rem; margin-right: 0.875rem; min-width: 0 }
 .presets .preset { margin: 0 }
 .synth-bar .presets { margin: 0 0 0 auto }
-.save-preset {
+.save-preset, .step-preset {
   flex: none; width: 1.6875rem; height: 1.6875rem; display: grid; place-items: center; border-radius: 0.375rem;
   color: #cfcdc9; background: #1d1e21; border: 1px solid #ffffff1f;
 }
-.save-preset:hover { filter: brightness(1.25) }
-.save-preset i, .save-preset svg { width: 0.875rem; height: 0.875rem }
+.step-preset { width: 1.375rem; background: none; border-color: transparent }
+.save-preset:hover, .step-preset:hover { filter: brightness(1.25) }
+.step-preset:hover { border-color: #ffffff1f }
+.save-preset:focus-visible, .step-preset:focus-visible { outline: 0.125rem solid var(--accent); outline-offset: 1px }
+.save-preset i, .save-preset svg, .step-preset i, .step-preset svg { width: 0.875rem; height: 0.875rem }
 .preset optgroup { color: var(--soft) }

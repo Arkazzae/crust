@@ -33,6 +33,8 @@ export function mountSynth(session: Session, actions: SynthActions) {
   let bindings: ReturnType<typeof bindDial>[] = []
   // Values of a switched-off module, by track ID, so switching it on again restores them.
   const memory = new Map<string, Map<string, number[]>>()
+  // The preset applied last, by track ID, so twins with equal values keep their place when stepping.
+  const applied = new Map<string, string>()
 
   get('nova-title').innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${nova.mark}</svg>`
   get('nova-title').append(nova.name)
@@ -42,6 +44,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   const track = () => session.project.tracks[selected]
   const values = (): Partial<Record<Parameter, number>> =>
     Object.fromEntries(nova.controls.map(c => [c.key, session.controlAt(selected, c.key)]))
+  const shownPreset = () => presetOf(nova, values(), track().synth, applied.get(track().id))
 
   function attempt(change: () => void) {
     try {
@@ -79,14 +82,18 @@ export function mountSynth(session: Session, actions: SynthActions) {
     }
   }
 
-  function usePreset(name: string) {
+  function usePreset(name: string, stepping = false) {
     const chosen = presetsOf(nova)[name]
     if (!chosen) return
     const changes = presetChanges(nova, name)
     const used = nova.sections!.filter(part => part.controls.some(c => chosen[c.key] !== undefined))
-    memory.delete(track().id)
-    attempt(() => session.setControls(selected, needs(used, changes), undefined, chosen.sound))
-    if (chosen.sound && sampleOf(chosen.sound)) actions.sounds()
+    const id = track().id
+    memory.delete(id)
+    attempt(() => {
+      session.setControls(selected, needs(used, changes), undefined, chosen.sound, 'preset:' + id + ':nova')
+      applied.set(id, name)
+    })
+    if (chosen.sound && sampleOf(chosen.sound) && !stepping) actions.sounds()
   }
 
   oscillator.onchange = () => {
@@ -161,7 +168,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
     root.hidden = false
     oscillator.value = voice.synth
     presetOptions(preset, nova)
-    preset.value = presetOf(nova, values(), voice.synth) ?? 'Custom'
+    preset.value = shownPreset() ?? 'Custom'
     const { sound } = voice
     expression.replaceChildren('.s(', create('b', '', session.project.source.slice(sound.start, sound.end)), ')')
     const next = [voice.id, voice.synth, ...nova.sections!.map(part => `${visible(part)}${sectionOn(part, voice.controls)}`)].join()
@@ -181,6 +188,6 @@ export function mountSynth(session: Session, actions: SynthActions) {
     cancel() { bindings.forEach(binding => binding.cancel()) },
     usePreset,
     /** The preset the track's sound matches. */
-    get preset() { return track() ? presetOf(nova, values(), track().synth) : undefined },
+    get preset() { return track() ? shownPreset() : undefined },
   }
 }
