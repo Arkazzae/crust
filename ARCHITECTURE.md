@@ -18,7 +18,7 @@ If the REPL needs a spoonful of our own runtime to play the file, the feature fa
 
 ## Session
 
-A project opens locally without an account. The [identity matcher](src/project/identity.ts) uses track content, unique orbit numbers and names to follow edits in Code. It matches the eight explicit bar groups by content, preferring the same position for indistinguishable repeats. For more complex patterns the IDs stay with the timeline slots. Revisions carry these IDs through undo and redo. Exported `.strudel` files contain only the source.
+A project opens locally without an account. The [identity matcher](src/project/identity.ts) uses track content, unique orbit numbers and names to follow edits in Code. It matches the explicit bar groups by content, preferring the same position for indistinguishable repeats. For more complex patterns the IDs stay with the timeline slots. Revisions carry these IDs through undo and redo. Exported `.strudel` files contain only the source.
 
 The session owns one applied source revision. It derives the track list, source ranges and playable patterns from that revision. Studio and Code submit changes to the same session. A successful edit updates the source, selection and undo history together. A delayed result can only update the revision it was prepared for.
 
@@ -28,7 +28,7 @@ The [library](src/storage/library.ts) queues snapshots in order. One IndexedDB t
 
 A transaction checks the prior content revision before writing. Only the most recent successful commit displays **Saved locally**. A stale tab, blocked database or write failure leaves the session in memory with **Session only** and both export paths available. Clearing site data removes local copies.
 
-[File actions](src/storage/projects.ts) read up to 128 KB of UTF-8 text and validate the source and patterns before stopping playback or replacing the session. A successful import gets fresh IDs. A rejected file can be inspected and downloaded. The user can explicitly open a text file within the editor limit as a draft if no draft is pending. Reopening also validates the applied source before loading the draft in Monaco.
+[File actions](src/storage/projects.ts) read up to 1 MB of UTF-8 text and 240,000 characters and validate the source and patterns before stopping playback or replacing the session. A successful import gets fresh IDs. A rejected file can be inspected and downloaded. The user can explicitly open a text file within the editor limit as a draft if no draft is pending. Reopening also validates the applied source before loading the draft in Monaco.
 
 **Try it.** Cue a clip, change Cutoff, then leave a broken draft in Code. Wait for **Saved locally**, reload and export both versions. Revert to check the selected clip and dial. [Browser tests](test/browser/projects.spec.ts) cover recovery and failure cases.
 
@@ -36,7 +36,7 @@ A transaction checks the prior content revision before writing. Only the most re
 
 Studio selects a track and device. [Code](src/code/view.ts) loads [Monaco](src/code/monaco.ts) on the first visit and selects the corresponding source range. The editor, JavaScript tokenizer and worker load from the same origin. The shared header owns the transport and output controls. Switching views leaves the scheduler running.
 
-The [reader](src/project/read.ts) accepts up to 32,000 characters, one to eight local synth tracks and an optional tempo from 45 to 200 BPM. Acorn provides source offsets. The reader checks the call structure, controls, note tokens, grouping depth and repeat bounds before Strudel builds any patterns. The playhead and the eight-cycle arrangement use the same event positions.
+The [reader](src/project/read.ts) accepts up to 240,000 characters, one to eight local synth tracks and an optional tempo from 45 to 200 BPM. That is enough for eight tracks of 32 bars at 32 steps with a chord on every step. Acorn provides source offsets. The reader checks the call structure, controls, note and velocity tokens, grouping depth and repeat bounds before Strudel builds any patterns. A velocity pattern takes only numbers from 0 to 1, rests and groups, because a chord or a repeat in it would add or drop notes. Each track is queried for at most 4096 notes over the project's bars. The playhead and the arrangement use the same event positions.
 
 The [session](src/session/session.ts) previews a dial or fader on a temporary version of the selected Strudel pattern. Each movement starts from the same applied pattern. Release replaces only the numeric argument at its parsed offsets, then validates the new text. Re-reading the ranges keeps later edits accurate when the number of digits changes. Only the affected pattern needs rebuilding. The existing note data and transport position stay valid.
 
@@ -50,7 +50,11 @@ A blocked editor download leaves Studio and applied export available. If just th
 
 ## Bars and repeats
 
-The [grid reader](src/project/grid.ts) accepts a track whose notes form one alternation of eight groups, each with sixteen notes or rests, and no `.fast` or `.slow`. Every step maps to the offsets of one token. A step edit, a move or a copy replaces only the tokens that differ and is validated like a Cutoff change. Each bar is written out, so changing one occurrence of a repeat leaves the others alone.
+The [grid reader](src/project/grid.ts) accepts a track whose notes form one alternation of bracketed bars with 16 or 32 steps each, the same count in every bar, and no `.fast` or `.slow`. A step is a pitch, a chord of two to four pitches, a hold or a rest. Mini ends a note at `]`, so a hold must follow a note or another hold in its own bar. Every step maps to the offsets of one token. A step edit, a move or a copy replaces only the tokens that differ and is validated like a Cutoff change. Each bar is written out, so changing one occurrence of a repeat leaves the others alone.
+
+The project's length is the bar count most step-grid tracks share, the longer one on a tie, or eight when there is none. A track with another count plays as a rule. Changing the length adds empty bars to every step-grid track or removes their last bars in one revision, and rules keep their text. Moving a track between 16 and 32 steps rewrites each bar and refuses notes that start or end between sixteenths. The ruler, cues and saved positions keep sixteen positions per bar on either grid.
+
+A `.velocity()` call right after `note()` is read with the same splitter. Its bars and steps must match the notes, with a number where each note starts. Mini drops a note whose velocity is a rest, so a track with a rest there plays as a rule, and the piano roll says the velocity is the cause. Every note edit patches the call in the same revision: a note keeps the number at the step where it starts, a new note gets 1, and moves, copies, shifts, the length and the grid carry the values along. A number equal in value keeps its spelling. The first softer note writes the call, quoted like the notes, and a velocity edit that brings every note back to 1 removes it.
 
 A move swaps two bars and their clip IDs, so the selection stays with the music. A copy keeps the target's ID. Tuning a key by dragging previews a temporary pattern and commits one revision on release, like the dial. Escape or a cancelled pointer restores the applied sound.
 
@@ -72,7 +76,7 @@ An [instrument](src/project/instruments.ts) is a Nova sound with its envelope, l
 
 The track faders and the mixer write `.gain()` and `.pan()`. Mute, solo, the master level and loop change only what this tab plays. Mute and solo follow track IDs, so they stay with a track when another one moves or leaves.
 
-The Inspector edits the selected track. Its sound menu replaces only the name between the quotes of `.s()`. Its bar tools write the focused bar through the same step edits as the keys. Adding a track appends it to `stack()` with eight empty bars, a unique name and the lowest free orbit. A track without `.orbit()` counts as orbit 1, as in SuperDough. A single track is wrapped in `stack()` first. Removing a track takes its name comment and the comma that separates it from its neighbour. Both structural edits carry explicit IDs, keep every other track byte for byte and record one revision.
+The Inspector edits the selected track. Its sound menu replaces only the name between the quotes of `.s()`. Its bar tools write the focused bar through the same step edits as the keys. Adding a track appends it to `stack()` with an empty bar for each bar of the project, a unique name and the lowest free orbit. A track without `.orbit()` counts as orbit 1, as in SuperDough. A single track is wrapped in `stack()` first. Removing a track takes its name comment and the comma that separates it from its neighbour. Both structural edits carry explicit IDs, keep every other track byte for byte and record one revision.
 
 The Inspector and the Browser sit beside the Studio from 1180 px and side by side from 1440 px. Narrower screens open one at a time as a drawer between the header and the footer, so the transport stays in reach.
 
@@ -82,7 +86,7 @@ The Inspector and the Browser sit beside the Studio from 1180 px and side by sid
 
 The transport belongs to the session. Opening an editor or resizing the timeline should leave its clock running. Schedule sound against the audio clock. Draw playheads and meters separately, and pause visual updates when the page is hidden.
 
-Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels. Clips, keys and piano roll cells are buttons with a roving focus.
+Studio reads the transport position to draw each frame. On returning to the tab, read the current position again. Canvas handles dense graphics. Keep focusable controls and the selected step in HTML so keyboard navigation works without pointing at pixels. Clips, keys and piano roll cells are buttons with a roving focus. The velocity lane under the piano roll has one slider per note start with its own roving focus. A drag fills the notes it passes on a line between pointer events and writes one revision on release.
 
 With **Follow** on, the keys and the piano roll show the bar under the playhead, and a zoomed arrangement turns a page at a time. Clicking a clip during playback, moving the focus to another bar or editing a step turns Follow off, so the keys stay on the chosen bar. Dragging a clip or tuning a key holds the current bar until release.
 

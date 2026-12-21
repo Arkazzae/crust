@@ -141,7 +141,9 @@ Keep instrument and device presets in one table, keyed by control name so a pres
 
 ### 10. A richer note model
 
-Add note lengths, chords, velocity, more than eight bars and a finer grid. This touches the reader, the step grid, the piano roll, identities and undo, so it comes before any MIDI import.
+[Hold, stack and soften notes](../README.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the note tests](../test/notes.test.ts) and [velocity tests](../test/velocity.test.ts).
+
+Add note lengths with holds, chords of up to four notes, a velocity for each note, projects from one to 32 bars and a grid of 32 steps. This touches the reader, the step grid, the piano roll, identities and undo, so it comes before any MIDI import.
 
 ### 11. MIDI import
 

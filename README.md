@@ -51,11 +51,11 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 
 While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
 
-Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, an optional `.velocity("…")` right after `note(…)`, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth`, `square`, `supersaw`, `pulse` and the `white`, `pink` and `brown` noises. Studio can play note groups, chords, holds, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
 
 ## Arrange and edit bars
 
-Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on the keys below the arrangement.
+Each track shows the bars of the project, eight in the demo. Click a clip to cue it. Its steps appear on the keys below the arrangement: sixteen per bar, or thirty-two when you set the track's **Grid** in the Inspector.
 
 1. Press **Play** and click **Glass Keys** in bar 4. This bar repeats bar 1 note for note. **Follow** turns off, so the keys stay on bar 4 while the loop plays on.
 2. Drag the first key up slightly, or give it focus and press ↑. The step rises from c4 to c#4 on the next pass. Open **Piano roll** to see the same bar as notes.
@@ -70,17 +70,21 @@ Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on
 | Copy, paste or clear a bar | Arranger buttons, Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
 | Switch a step on or off | Click a key or a piano roll cell, or press Enter |
 | Tune a step | Drag a key up or down, or press ↑ / ↓. Shift or Page Up / Page Down moves an octave |
+| Hold a note longer | Drag right from a piano roll cell, or press Shift + ← / → on a key or cell |
+| Stack a chord | Click more pitches on the first step of a note in the piano roll, up to four |
+| Set how hard a note plays | Drag across the **VEL** lane under the piano roll, or press ↑ / ↓ on a handle. Page Up / Page Down moves 25%, Home and End go to 0% and 100% |
+| Change the project length | Choose 1 to 32 bars in the menu next to the time. Removing bars with notes asks first |
 | Keep the playhead in view / zoom | **Follow** and the zoom buttons in the Arranger |
 
 On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
 
-Studio edits steps only in tracks written like the demo: eight groups of sixteen notes or rests. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
+Studio edits steps only in tracks written like the demo: bracketed bars inside `<…>`, one for each bar of the project, each with 16 or 32 steps. A step is a pitch, a chord of up to four pitches such as `[c4,e4,g4]`, a hold (`_`) that continues the note before it in the same bar, or a rest (`~`). A `.velocity("<…>")` call right after `note(…)` has the same bars and steps, with a number from 0 to 1 where each note starts. Studio writes it with the first softer note and takes it out when every note is back at 1. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
 
 ## Shape the sound
 
 Every track starts with **Nova**, its synth, followed by seven effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Tide** for tremolo and **Press** for compression. The **Inspector** and the **Browser** open from the footer. Both start closed.
 
-1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with eight empty bars. Click a few keys to give bar 1 some notes.
+1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with an empty bar for each bar of the project. Click a few keys to give bar 1 some notes.
 2. Under **Devices**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
 3. Open **Inspector**. Set **Sound** to **Square**, drag **Release** to the right and press **Transpose +** to raise the bar a semitone.
 4. Open **Mixer**. Volume and pan write `.gain()` and `.pan()` into the source. **M** and **S** change only what this tab plays.
@@ -127,10 +131,10 @@ Open the gear menu and choose **Export audio or MIDI…**.
 
 1. Pick a **Format**: WAV, FLAC, MP3, Ogg Opus or MIDI. Opus appears when the browser can encode it.
 2. Choose the **Tracks**: the full mix, the selected track, or stems, one file per track in a .zip.
-3. Set the number of **Loops** of the eight bars and a **Tail** for releases, echoes and reverb. **Normalize** raises or lowers the loudest peak to −1 dBFS.
+3. Set the number of **Loops** of the project's bars and a **Tail** for releases, echoes and reverb. **Normalize** raises or lowers the loudest peak to −1 dBFS.
 4. Press **Export**. Playback stops while Crust renders, and **Cancel** stops the render.
 
-The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the master level stay out. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
+The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the master level stay out. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Each note's MIDI velocity comes from its gain times its velocity, as SuperDough plays it. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
 
 ## Crust 03 · Interactive mockup
 
