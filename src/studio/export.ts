@@ -18,8 +18,8 @@ export type Format = 'wav' | 'flac' | 'mp3' | 'opus' | 'midi'
 export type Content = 'mix' | 'stems' | 'track'
 
 export interface ExportActions {
-  /** Stop playback and release the live audio context before rendering. */
-  release(): void
+  /** Stop playback and close the live audio context before rendering. */
+  release(): Promise<void>
   /** The master set in the mixer. */
   master(): Master
   /** Load the sampled instruments of these tracks, asking first if needed. False when they are not ready. */
@@ -155,7 +155,7 @@ export function mountExport(session: Session, actions: ExportActions) {
         pattern: stemPattern(project.tracks, project.tracks.indexOf(track)),
       }))
     const signal = running!.signal
-    actions.release()
+    await actions.release()
     const files: { name: string, data: Uint8Array<ArrayBuffer> }[] = []
     let clipped = false
     for (const [index, job] of jobs.entries()) {
