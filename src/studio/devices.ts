@@ -1,7 +1,7 @@
 import type { Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
 import {
-  deviceOf, devices, isOn, presetChanges, presetOf, presetsOf, type Device, type DeviceId, type Preset,
+  deviceOf, devices, isOn, presetChanges, presetOf, presetsOf, stepPreset, type Device, type DeviceId, type Preset,
 } from '../devices/devices.ts'
 import { defaultTarget, targetText } from '../project/orbits.ts'
 import type { Parameter, Span } from '../project/read.ts'
@@ -111,6 +111,9 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   let bindings: ReturnType<typeof bindDial>[] = []
   // Values of a switched-off device, by track ID, so switching it on again restores the sound.
   const memory = new Map<string, Map<DeviceId, number[]>>()
+  // The preset applied last, by track and device, so twins with equal values keep their place when stepping.
+  const applied = new Map<string, string>()
+  const appliedKey = () => track().id + ':' + current.id
   const root = get('devices')
   const choices = get('choices')
   const readings = get('readings')
@@ -132,6 +135,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
   const named = (item: Device) => Object.fromEntries(item.controls.map((c, i) => [c.key, values(item)[i]]))
+  const shownPreset = () => presetOf(current, named(current), undefined, applied.get(appliedKey()))
   const synth = mountSynth(session, {
     code: range => actions.code(range),
     report: error => actions.report(error),
@@ -201,10 +205,26 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   })
 
   preset.onchange = () => usePreset(preset.value)
-  function usePreset(name: string) {
+  get('preset-prev').onclick = () => step(-1)
+  get('preset-next').onclick = () => step(1)
+  get('nova-prev').onclick = () => step(-1)
+  get('nova-next').onclick = () => step(1)
+
+  /** Apply the previous or next preset of the shown device. A switched-off device starts from its first preset. */
+  function step(direction: 1 | -1) {
+    if (selected < 0 || !track()) return
+    const from = current.id === 'nova' ? synth.preset : active(current) ? shownPreset() : undefined
+    const name = stepPreset(current, from, direction)
+    usePreset(name, true)
+    get('preset-status').textContent = `${current.name} preset ${name}`
+  }
+
+  // Consecutive presets on one device and track are one undo step, so undo returns to the sound before browsing.
+  // Stepping onto a sampled instrument leaves loading to the note bar rather than opening a question mid-browse.
+  function usePreset(name: string, stepping = false) {
     if (!presetsOf(current)[name]) return
     if (current.id === 'nova') {
-      synth.usePreset(name)
+      synth.usePreset(name, stepping)
       return render()
     }
     focus = current.owns[0]
@@ -214,7 +234,11 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       if (current.keeps?.includes(c.key) && track().controls[c.key] === undefined) changes[c.key] = fallback(current, i)
     })
     memory.get(track().id)?.delete(current.id)
-    attempt(() => session.setControls(selected, changes, focus))
+    const key = appliedKey()
+    attempt(() => {
+      session.setControls(selected, changes, focus, undefined, 'preset:' + key)
+      applied.set(key, name)
+    })
     render()
   }
 
@@ -252,7 +276,9 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     presetOptions(preset, current)
     preset.ariaLabel = current.name + ' preset'
     get('save-preset').ariaLabel = `Save ${current.name} preset`
-    preset.value = presetOf(current, named(current)) ?? 'Custom'
+    get('preset-prev').ariaLabel = `Previous ${current.name} preset`
+    get('preset-next').ariaLabel = `Next ${current.name} preset`
+    preset.value = shownPreset() ?? 'Custom'
   }
 
   function buildKnobs() {
@@ -327,7 +353,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     /** The preset the shown device matches, if it is on. */
     get preset() {
       if (!track() || !active(current)) return undefined
-      return current.id === 'nova' ? synth.preset : presetOf(current, named(current))
+      return current.id === 'nova' ? synth.preset : shownPreset()
     },
     show(name: string) {
       const item = devices.find(device => device.name === name)
@@ -337,6 +363,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       actions.pick()
     },
     usePreset,
+    step,
     /** The control Code should reveal for this track. */
     get parameter() { return current.id === 'nova' ? undefined : parameter() },
     resetSelection(device?: string) {

@@ -20,7 +20,8 @@ export interface SessionData {
 }
 
 type Revision = { source: string, index: number, bar: number, ids: Identity[] }
-type Edit = { kind: 'control' | 'code' | 'notes', control?: Parameter, before: Revision, after: Revision }
+// A run of edits with the same group, such as stepping through one device's presets, is one undo step.
+type Edit = { kind: 'control' | 'code' | 'notes', control?: Parameter, group?: string, before: Revision, after: Revision }
 // A gesture auditions temporary voices. Only its release changes the applied source.
 type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[] }
 export type Slot = { track: number, bar: number }
@@ -115,15 +116,25 @@ export function createSession(source: string, changed: (change: Change) => void 
     selected = index
   }
 
-  type Details = { from?: Slot, at?: number, control?: Parameter }
-  function commit(next: Score, index: number, kind: Edit['kind'], { from, at, control }: Details = {}) {
+  type Details = { from?: Slot, at?: number, control?: Parameter, group?: string }
+  function commit(next: Score, index: number, kind: Edit['kind'], { from, at, control, group }: Details = {}) {
     const before = {
       source: project.source, index: from?.track ?? (kind === 'code' ? selected : index),
       bar: from?.bar ?? bar, ids: project.tracks.map(identity),
     }
+    // The run continues only while nothing else changed the source in between.
+    const last = past.at(-1)
+    const joins = group !== undefined && last?.group === group && !future.length && last.after.source === before.source
     publish(next, index, kind, at)
-    past.push({ kind, control, before, after: { source: project.source, index, bar, ids: project.tracks.map(identity) } })
-    if (past.length > historyLimit) past.shift()
+    const after = { source: project.source, index, bar, ids: project.tracks.map(identity) }
+    if (joins) {
+      last.after = after
+      // A run that ends where it started leaves nothing to undo.
+      if (last.before.source === after.source) past.pop()
+    } else {
+      past.push({ kind, control, group, before, after })
+      if (past.length > historyLimit) past.shift()
+    }
     future.length = 0
     changed(kind)
   }
@@ -345,8 +356,11 @@ export function createSession(source: string, changed: (change: Change) => void 
         === project.source.slice(project.tracks[i].start, project.tracks[i].end))
   }
 
-  /** Replace, add or remove calls in one track as one revision. A sound changes `.s()` in the same revision. */
-  function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string) {
+  /**
+   * Replace, add or remove calls in one track as one revision. A sound changes `.s()` in the same revision.
+   * Consecutive changes with the same group join one undo step.
+   */
+  function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string, group?: string) {
     requireClean()
     if (sound !== undefined && !(synths as readonly string[]).includes(sound) && !sampleOf(sound)) {
       throw new RangeError(`Choose one of ${synths.join(', ')}, or a sampled instrument.`)
@@ -368,7 +382,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       }
     }
     if (!next) unsafe()
-    commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter })
+    commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter, group })
   }
 
   function setSound(index: number, synth: string) {

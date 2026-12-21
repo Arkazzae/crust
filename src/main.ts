@@ -495,6 +495,12 @@ async function openStudio() {
       return
     }
     if (event.key === 'Escape' && closeDrawer()) return
+    // [ and ] step through the presets of the device on show, also while a menu has focus.
+    if ((event.key === '[' || event.key === ']') && !event.shiftKey && !get('studio').hidden && !get('devices').hidden) {
+      event.preventDefault()
+      devices.step(event.key === ']' ? 1 : -1)
+      return
+    }
     if (choosing) return
     if (event.key === '/' && !get('studio').hidden) {
       event.preventDefault()
