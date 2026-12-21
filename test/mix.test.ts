@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { stemPattern } from '../src/audio/score.ts'
 import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
 import { readPresets } from '../src/devices/presets.ts'
-import { defaultTarget, targetText } from '../src/project/orbits.ts'
+import { defaultTarget, delayClashes, targetText } from '../src/project/orbits.ts'
 import { createSession } from '../src/session/session.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
@@ -33,10 +33,10 @@ test('Pump writes a sidechain duck that Strudel plays, and its presets keep the 
 
 test('the Pump target names the tracks it lowers, and says when an orbit is empty', () => {
   const tracks = createSession(source).project.tracks
-  assert.deepEqual(targetText(tracks, 1), { text: 'Sub Bass', full: 'Sub Bass, orbit 1', empty: false })
-  assert.deepEqual(targetText(tracks, 9), { text: 'Empty orbit 9', full: 'Orbit 9, no track plays on it', empty: true })
+  assert.deepEqual(targetText(tracks, 1), { text: 'Sub Bass', full: 'Sub Bass, bus 1', empty: false })
+  assert.deepEqual(targetText(tracks, 9), { text: 'Empty bus 9', full: 'Bus 9, no track plays on it', empty: true })
   const shared = tracks.map((track, i) => i === 3 ? { ...track, controls: { ...track.controls, orbit: tracks[1].controls.orbit } } : track)
-  assert.deepEqual(targetText(shared, 1), { text: 'Sub Bass +1', full: 'Sub Bass and Cloud Pad, orbit 1', empty: false })
+  assert.deepEqual(targetText(shared, 1), { text: 'Sub Bass +1', full: 'Sub Bass and Cloud Pad, bus 1', empty: false })
   // A track without .orbit() plays on orbit 1.
   const bare = createSession('stack(note("c2").s("sbd"), note("c4").s("sine"))').project.tracks
   assert.equal(targetText(bare, 1).text, 'Track 1 +1')
@@ -68,4 +68,25 @@ test('a stem keeps the dips from other tracks, silently, and drops its own dips 
   assert.equal(kick.every(hap => hap.value.duckorbit === undefined && hap.value.duckdepth === 0.8), true)
   // Tracks nothing lowers play as they are.
   assert.equal(stemPattern(tracks, 2), tracks[2].pattern)
+})
+
+test('the bus writes .orbit(), and tracks sharing a bus with different echo times are flagged', () => {
+  const session = createSession(source)
+  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+  // Glass Keys joins Cloud Pad on bus 3. Both send to the echo, at 0.37 and 0.51 seconds.
+  session.setControl(2, 'orbit', 3)
+  assert.ok(session.project.source.includes('.gain(0.54).pan(0.5).orbit(3)'))
+  assert.deepEqual(delayClashes(session.project.tracks), new Set([3]))
+  session.setControl(3, 'delaytime', 0.37)
+  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+  // A track that sends nothing to the echo cannot clash.
+  session.setControl(3, 'delaytime', 0.51)
+  session.setControl(3, 'delay', 0)
+  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+
+  const bare = createSession('stack(note("c4").s("sine").delay(0.3), note("e4").s("sine").delay(0.2).delaytime(0.25))')
+  assert.deepEqual(delayClashes(bare.project.tracks), new Set([1]))
+  bare.setControl(0, 'orbit', 2)
+  assert.equal(bare.project.source, 'stack(note("c4").s("sine").delay(0.3).orbit(2), note("e4").s("sine").delay(0.2).delaytime(0.25))')
+  assert.deepEqual(delayClashes(bare.project.tracks), new Set())
 })

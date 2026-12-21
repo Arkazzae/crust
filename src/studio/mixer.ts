@@ -1,4 +1,5 @@
 import type { monitorMix } from '../audio/score.ts'
+import { delayClashes, onOrbit, orbitOf } from '../project/orbits.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { bindFader } from './fader.ts'
@@ -11,16 +12,18 @@ export interface MixerActions {
   report(error: unknown): void
 }
 
-// One strip per track. Pan and volume are Strudel calls. Mute and solo only change what this tab plays.
+const buses = Array.from({ length: 16 }, (_, i) => i)
+
+// One strip per track. Bus, pan, volume and sends are Strudel calls. Mute and solo only change what this tab plays.
 export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>, actions: MixerActions) {
   const root = get('strips')
   let shape = ''
   let strips: {
     strip: HTMLElement, name: HTMLButtonElement, mute: HTMLButtonElement, solo: HTMLButtonElement,
-    faders: ReturnType<typeof bindFader>[],
+    bus: HTMLSelectElement, clash: HTMLElement, faders: ReturnType<typeof bindFader>[],
   }[] = []
 
-  function fader(index: number, key: 'pan' | 'gain', label: string, fallback: number) {
+  function fader(index: number, key: 'pan' | 'gain' | 'room' | 'delay', label: string, fallback: number) {
     const row = create('label', 'prop')
     const input = create('input')
     const output = create('output')
@@ -38,8 +41,31 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
       strip.style.setProperty('--tint', palette[i % palette.length])
       const name = button('', `Select ${track.name}`, () => actions.select(i))
       name.append(create('span', '', pad(i + 1)), create('strong', '', track.name))
+      // The bus is the Strudel orbit. Tracks on one bus share its echo and space, and Pump lowers them together.
+      const bus = create('select', 'bus')
+      bus.ariaLabel = track.name + ' bus'
+      bus.title = 'Bus (.orbit). Tracks on one bus share echo and space, and Pump lowers them together.'
+      bus.append(...buses.map(n => Object.assign(create('option'), { value: String(n) })))
+      bus.onchange = () => {
+        try {
+          session.setControl(i, 'orbit', Number(bus.value))
+        } catch (error) {
+          actions.report(error)
+        }
+        render()
+      }
+      const head = create('div', 'head')
+      head.append(name, bus)
       const pan = fader(i, 'pan', 'Pan', 0.5)
       const gain = fader(i, 'gain', 'Volume', 1)
+      const sends = create('div', 'sends')
+      const space = fader(i, 'room', 'Space', 0)
+      const echo = fader(i, 'delay', 'Echo', 0)
+      space.row.title = 'Reverb send (.room)'
+      echo.row.title = 'Delay send (.delay)'
+      sends.append(space.row, echo.row)
+      const clash = create('p', 'clash')
+      clash.hidden = true
       const ms = create('div', 'ms')
       const mute = button('M', 'Mute ' + track.name, () => {
         mix.channels[i].muted = !mix.channels[i].muted
@@ -50,9 +76,9 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
         actions.changed()
       })
       ms.append(mute, solo)
-      strip.append(name, pan.row, gain.row, ms)
+      strip.append(head, pan.row, gain.row, sends, ms, clash)
       root.append(strip)
-      return { strip, name, mute, solo, faders: [pan.binding, gain.binding] }
+      return { strip, name, mute, solo, bus, clash, faders: [pan.binding, gain.binding, space.binding, echo.binding] }
     })
   }
 
@@ -63,8 +89,21 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
       shape = next
       build()
     }
+    const tracks = session.project.tracks
+    const clashes = delayClashes(tracks)
     strips.forEach((item, i) => {
       item.faders.forEach(f => f.paint())
+      // The other buses list their tracks, so sharing one is a deliberate choice. The menu shows only the number.
+      const orbit = orbitOf(tracks[i])
+      buses.forEach(n => {
+        const others = n === orbit ? [] : onOrbit(tracks, n).map(track => track.name)
+        item.bus.options[n].textContent = `Bus ${n}` + (others.length ? ` · ${others.join(', ')}` : '')
+      })
+      item.bus.value = String(orbit)
+      item.clash.hidden = !clashes.has(orbit)
+      item.clash.textContent = `Echo times differ on bus ${orbit}`
+      item.clash.title = 'Tracks on one bus share its echo, and the latest note sets the time for all of them.'
+      item.strip.classList.toggle('clashing', clashes.has(orbit))
       pressed(item.mute, mix.channels[i].muted)
       pressed(item.solo, mix.channels[i].solo)
       pressed(item.name, i === session.selected)
