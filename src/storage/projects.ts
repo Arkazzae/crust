@@ -1,3 +1,4 @@
+import { readMaster, type Master } from '../audio/master.ts'
 import { score, type Score } from '../audio/score.ts'
 import { identity, newId } from '../project/identity.ts'
 import { limits, ticks } from '../project/read.ts'
@@ -11,8 +12,8 @@ import type { Library, LocalProject, State } from './library.ts'
 
 interface Actions {
   closeMenu(): void
-  activate(device: string, code: boolean): void
-  view(): { device: string, code: boolean }
+  activate(device: string, code: boolean, master: Master): void
+  view(): { device: string, code: boolean, master: Master }
   refreshCode(): void
   openDraft(): void
 }
@@ -63,7 +64,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     try {
       active = saved?.id ?? newId()
       session.open(next, saved, name)
-      actions.activate(saved?.device ?? 'Prism', saved?.code ?? false)
+      actions.activate(saved?.device ?? 'Prism', saved?.code ?? false, readMaster(saved?.master))
     } finally {
       switching = false
     }

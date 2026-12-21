@@ -3,6 +3,7 @@ import {
   getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds,
   resetGlobalEffects, webaudioOutput,
 } from '@strudel/webaudio'
+import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import type { Engine } from './transport.ts'
 
 const interval = 0.04
@@ -15,20 +16,31 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   let origin = 0
   let end = Infinity
   let volume = 0.72
-  let output: GainNode | undefined
+  let master = flatMaster
+  let chain: MasterChain | undefined
+  let monitor: GainNode | undefined
   let analysers: AnalyserNode[] = []
   const samples = new Float32Array(512)
 
   function setVolume(value: number) {
     volume = value
-    output?.gain.setTargetAtTime(value, context.currentTime, 0.01)
+    monitor?.gain.setTargetAtTime(value, context.currentTime, 0.01)
   }
 
+  function setMaster(next: Master) {
+    master = next
+    chain?.set(next)
+  }
+
+  // SuperDough's output runs through the master, as an export does. The monitor volume and meters come last.
   function connect() {
-    output = getSuperdoughAudioController().output.destinationGain
-    output.gain.value = volume
+    chain?.release()
+    monitor?.disconnect()
+    monitor = new GainNode(context, { gain: volume })
+    chain = masterChain(context, getSuperdoughAudioController().output.destinationGain, monitor, master)
+    monitor.connect(context.destination)
     const splitter = context.createChannelSplitter(2)
-    output.connect(splitter)
+    monitor.connect(splitter)
     analysers = [0, 1].map(channel => {
       const meter = context.createAnalyser()
       meter.fftSize = samples.length
@@ -108,9 +120,10 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
     clock?.stop()
     clock = undefined
     ready = undefined
-    output = undefined
+    chain = undefined
+    monitor = undefined
     analysers = []
   }
 
-  return { engine, refresh, setTempo, setVolume, level, detach }
+  return { engine, refresh, setTempo, setVolume, setMaster, level, detach }
 }

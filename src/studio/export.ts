@@ -1,5 +1,6 @@
 import { stack } from '@strudel/core'
 import { renderPattern } from '../audio/render.ts'
+import { describeMaster, isFlat, type Master } from '../audio/master.ts'
 import { stemPattern, type Score } from '../audio/score.ts'
 import { encodeFlac } from '../export/flac.ts'
 import { encodeMidi } from '../export/midi.ts'
@@ -17,6 +18,8 @@ export type Content = 'mix' | 'stems' | 'track'
 export interface ExportActions {
   /** Stop playback and release the live audio context before rendering. */
   release(): void
+  /** The master set in the mixer. */
+  master(): Master
 }
 
 const qualities: Record<Format, [string, string][]> = {
@@ -54,6 +57,7 @@ export function mountExport(session: Session, actions: ExportActions) {
   const loops = get<HTMLInputElement>('export-loops')
   const tail = get<HTMLInputElement>('export-tail')
   const normal = get<HTMLInputElement>('export-normalize')
+  const mastered = get<HTMLInputElement>('export-master')
   const summary = get('export-summary')
   const progress = get<HTMLProgressElement>('export-progress')
   const status = get('export-status')
@@ -94,6 +98,13 @@ export function mountExport(session: Session, actions: ExportActions) {
     option('stems').hidden = midi
     if (midi && content.value === 'stems') content.value = 'mix'
     normal.disabled = content.value === 'stems'
+    // Stems skip the master, so they add up to the mix as Strudel plays it.
+    const master = actions.master()
+    mastered.disabled = content.value === 'stems'
+    get('export-master-state').textContent = describeMaster(master)
+    get('export-master-note').textContent = content.value === 'stems' ? 'Stems skip the master.'
+      : !mastered.checked || isFlat(master) ? 'The file sounds exactly as Strudel plays the source.'
+        : 'The master from the mixer shapes the file. The .strudel source does not carry it.'
     loops.max = String(mostLoops())
     const count = loopCount()
     const bars = count * session.project.length
@@ -141,6 +152,7 @@ export function mountExport(session: Session, actions: ExportActions) {
       let audio = await renderPattern(job.pattern, {
         cps: project.cps, cycles, tail: Math.max(0, Math.min(10, Number(tail.value) || 0)),
         sampleRate: Number(rate.value), signal,
+        master: mastered.checked && scope !== 'stems' ? actions.master() : undefined,
         progress: done => { progress.value = (index + done * 0.8) / jobs.length },
       })
       signal.throwIfAborted()

@@ -1,3 +1,4 @@
+import { decibels, masterLevels, masterRange, type Master, type MasterLevel } from '../audio/master.ts'
 import type { monitorMix } from '../audio/score.ts'
 import { delayClashes, onOrbit, orbitOf } from '../project/orbits.ts'
 import type { Session } from '../session/session.ts'
@@ -10,6 +11,9 @@ export interface MixerActions {
   /** Mute or solo changed. The timeline repaints and the sound follows. */
   changed(): void
   report(error: unknown): void
+  master(): Master
+  /** The master changed. Save it once a drag ends. */
+  setMaster(master: Master, save: boolean): void
 }
 
 const buses = Array.from({ length: 16 }, (_, i) => i)
@@ -31,6 +35,54 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
     input.setAttribute('aria-label', `${name} ${label.toLowerCase()}`)
     row.append(create('span', '', label), input, output)
     return { row, binding: bindFader(input, { session, index, key, fallback, output, report: actions.report }) }
+  }
+
+  // The master strip shapes playback and, by default, exports. It is not part of the Strudel source.
+  const names: Record<MasterLevel, string> = { gain: 'Gain', low: 'Low', mid: 'Mid', high: 'High' }
+  const master = create('section', 'strip bus-master')
+  master.setAttribute('aria-label', 'Master')
+  const limiter = button('Limiter', 'Master limiter', () => {
+    actions.setMaster({ ...actions.master(), limit: !actions.master().limit }, true)
+    paintMaster()
+  })
+  limiter.title = 'Holds peaks under -0.3 dBFS'
+  const masterHead = create('div', 'head')
+  masterHead.append(create('strong', '', 'Master'), limiter)
+  const levels = masterLevels.map(key => {
+    const row = create('label', 'prop')
+    const input = create('input')
+    const output = create('output')
+    Object.assign(input, { type: 'range', min: String(-masterRange), max: String(masterRange), step: '0.5' })
+    input.setAttribute('aria-label', 'Master ' + names[key].toLowerCase())
+    row.append(create('span', '', names[key]), input, output)
+    const change = (save: boolean) => {
+      actions.setMaster({ ...actions.master(), [key]: input.valueAsNumber }, save)
+      paintMaster()
+    }
+    input.oninput = () => change(false)
+    input.onchange = () => change(true)
+    // A double-click returns a level to 0 dB.
+    input.ondblclick = () => {
+      input.valueAsNumber = 0
+      change(true)
+    }
+    return { key, row, input, output }
+  })
+  const eq = create('div', 'eq')
+  eq.append(...levels.slice(1).map(level => level.row))
+  const note = create('p', 'note', 'Saved with this project in this browser. The .strudel file plays without it.')
+  master.append(masterHead, levels[0].row, eq, note)
+
+  function paintMaster() {
+    const now = actions.master()
+    pressed(limiter, now.limit)
+    for (const { key, input, output } of levels) {
+      if (document.activeElement !== input) input.valueAsNumber = now[key]
+      input.ariaValueText = decibels(now[key])
+      input.style.setProperty('--fill', (now[key] + masterRange) / (2 * masterRange) * 100 + '%')
+      // The three EQ columns are narrow, so their readings leave out the unit.
+      output.textContent = key === 'gain' ? decibels(now[key]) : decibels(now[key]).replace(' dB', '')
+    }
   }
 
   function build() {
@@ -80,6 +132,7 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
       root.append(strip)
       return { strip, name, mute, solo, bus, clash, faders: [pan.binding, gain.binding, space.binding, echo.binding] }
     })
+    root.append(master)
   }
 
   function render() {
@@ -89,6 +142,7 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
       shape = next
       build()
     }
+    paintMaster()
     const tracks = session.project.tracks
     const clashes = delayClashes(tracks)
     strips.forEach((item, i) => {
