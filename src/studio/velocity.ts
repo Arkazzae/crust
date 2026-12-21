@@ -9,7 +9,6 @@ const percent = (value: number) => Math.round(value * 100)
 // The velocity lane under the piano roll. Each note's first step has a handle from 0 to 100%.
 // A drag sets the notes it passes and writes them on release. Arrow keys change one note at a time.
 export function mountVelocity(editor: BarEditor) {
-  const { session } = editor
   const lane = get('velocity')
   let track: Voice | undefined
   let bar = -1
@@ -18,9 +17,8 @@ export function mountVelocity(editor: BarEditor) {
   let cursor = 0
   let drag: { id: number, values: number[], changed: boolean, last?: { step: number, value: number } } | undefined
 
-  const index = () => session.selected
-  const tokens = () => session.notesAt(index(), bar)
-  const values = () => drag?.values ?? session.velocitiesAt(index(), bar)
+  const tokens = () => editor.notes(bar)
+  const values = () => drag?.values ?? editor.levels(bar)
 
   function render(next: Voice, at: number) {
     track = next
@@ -78,10 +76,11 @@ export function mountVelocity(editor: BarEditor) {
       handleAt(cursor)!.focus()
       return
     }
+    if (nudges[event.key] === undefined && event.key !== 'Home' && event.key !== 'End') return
+    editor.begin(bar)
     const current = values()[step]
     const target = event.key === 'Home' ? 0 : event.key === 'End' ? 1
-      : nudges[event.key] === undefined ? undefined : roundLevel(current + nudges[event.key])
-    if (target === undefined) return
+      : roundLevel(current + nudges[event.key])
     event.preventDefault()
     cursor = step
     if (target === current) return
@@ -137,7 +136,8 @@ export function mountVelocity(editor: BarEditor) {
     if (!track?.grid || drag || !event.isPrimary || event.button !== 0 || !slots.length) return
     event.preventDefault()
     editor.engage()
-    drag = { id: event.pointerId, values: [...session.velocitiesAt(index(), bar)], changed: false }
+    editor.begin(bar)
+    drag = { id: event.pointerId, values: [...editor.levels(bar)], changed: false }
     lane.setPointerCapture(event.pointerId)
     set(event)
   }

@@ -236,7 +236,7 @@ export function mountDirect(studio: Studio) {
       run()
     }
     if (!track.grid) return [{ label: 'Edit in Code', run: at(() => studio.code(track.literal)) }]
-    const filled = session.notesAt(slot.track, slot.bar).some(note => note !== rest)
+    const filled = timeline.notesAt(slot.track, slot.bar).some(note => note !== rest)
     return [
       { label: 'Edit in piano roll', run: at(showRoll), disabled: !get('roll').hidden },
       'line',

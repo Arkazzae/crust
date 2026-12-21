@@ -113,7 +113,7 @@ test('an overdub plays each pass in the next one, and never again in the pass th
   const bars = [bar({ 0: 'a3' }), bar({ 0: 'c3', 1: '_', 2: '_' })]
   // Bar 2 alone repeats, from halfway through it.
   const route = (cycle: number) => cycle < 2 ? cycle : 1 + (cycle - 2) % 1
-  const options = { from: 1.5, length: 2, count: 16, route }
+  const options = { from: 1.5, length: 2, count: 16, route, mode: 'overdub' as const }
   const notes = [
     { pitch: 60, velocity: 0.5, start: 1.76, end: 1.8 },
     // Played a little before the bar line, so it belongs to the first step of the next pass.
@@ -128,9 +128,24 @@ test('an overdub plays each pass in the next one, and never again in the pass th
   assert.deepEqual(steps(3), { ...c, 12: 'c4' }, 'the early note sounds only from the player here')
   assert.deepEqual(steps(4), { 0: '[c3,e4]', 1: '_', 2: 'd4', 12: 'c4' })
   // What the last pass played is what the end of the take writes.
-  assert.deepEqual(takeBar(notes, bars, 4, options), placeTake(notes, bars, { ...options, to: 4, mode: 'overdub' }).bars[1])
+  assert.deepEqual(takeBar(notes, bars, 4, options), placeTake(notes, bars, { ...options, to: 4 }).bars[1])
   // Over the whole project a bar comes round after all the others.
-  const whole = { from: 0, length: 2, count: 16 }
+  const whole = { from: 0, length: 2, count: 16, mode: 'overdub' as const }
   const once = [{ pitch: 60, velocity: 1, start: 0.25, end: 0.3 }]
   assert.deepEqual([0, 1, 2].map(cycle => at(takeBar(once, bars, cycle, whole).tokens)), [{ 0: 'a3' }, c, { 0: 'a3', 4: 'c4' }])
+})
+
+test('a take that replaces plays nothing of the track, because every step it reaches is cleared', () => {
+  const bars = [bar({ 0: 'a3', 8: 'b3' }, { 8: 0.5 })]
+  const notes = [{ pitch: 60, velocity: 1, start: 0.25, end: 0.3 }]
+  const options = { from: 0, length: 1, count: 16, mode: 'replace' as const }
+  for (const cycle of [0, 1, 2]) assert.deepEqual(at(takeBar(notes, bars, cycle, options).tokens), {})
+  // The step a second pass has reached is empty again, and the one after it still holds the first pass.
+  const first = placeTake(notes, bars, { ...options, to: 1 })
+  assert.deepEqual(at(first.bars[0].tokens), { 4: 'c4' })
+  assert.deepEqual([...first.started], [4])
+  assert.deepEqual(at(placeTake(notes, bars, { ...options, to: 1.25 }).bars[0].tokens), { 4: 'c4' })
+  const second = placeTake(notes, bars, { ...options, to: 1.3125 })
+  assert.deepEqual(at(second.bars[0].tokens), {})
+  assert.deepEqual([...second.started], [])
 })

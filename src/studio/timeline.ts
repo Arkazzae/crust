@@ -1,6 +1,6 @@
 import { ticks, type Parameter, type Span } from '../project/read.ts'
 import { isHit } from '../project/sounds.ts'
-import { rest } from '../project/grid.ts'
+import { rest, velocitiesOf } from '../project/grid.ts'
 import type { Restored, Session, Slot } from '../session/session.ts'
 import type { LoopRange } from '../audio/route.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
@@ -11,6 +11,8 @@ import { mountRoll } from './roll.ts'
 import { bindFader } from './fader.ts'
 
 export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb', '#e88faf', '#b9ce7a', '#71ccd7']
+/** The colour of notes from a take that is still recording, as in the styles. */
+const taken = '#ff6d61'
 // A longer project zooms further, so a bar keeps a usable width.
 const zooms = (bars: number) => [1, 2, 4, 8, 16].filter(zoom => zoom <= Math.max(4, bars / 2))
 
@@ -39,7 +41,6 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
   c.scale(density, density)
   // Marks keep their weight on a magnified interface.
   const u = scale()
-  c.fillStyle = color
   const pitches = track.events.map(e => pitch(e.note))
   const low = Math.min(...pitches)
   const span = Math.max(...pitches) - low
@@ -48,6 +49,7 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
     const x = event.start * unit
     const y = h * (span ? 0.77 - (pitches[i] - low) / span * 0.54 : 0.5)
     const length = event.duration * unit
+    c.fillStyle = event.taken ? taken : color
     if (isHit(track.synth, track.controls)) {
       const tail = Math.min(unit / 2, length * 3)
       for (let k = u; k < tail; k += 2 * u) {
@@ -219,6 +221,8 @@ interface Actions {
   mixed?(): void
   /** The keys and the piano roll moved to another track or bar. */
   shown?(): void
+  /** Write the take that is recording, before an edit of the track it shows on. */
+  settle(): void
 }
 
 type Row = ReturnType<typeof row>
@@ -291,6 +295,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   let swallow = false
   let drag: { id: number, from: Slot, clip: HTMLElement, x: number, y: number, moved: boolean, target?: HTMLElement } | undefined
   let rows: Row[] = []
+  // A track as a take that is still recording would leave it. It is only on show: the project changes when it ends.
+  let take: Voice | undefined
   const resize = new ResizeObserver(entries => {
     for (const entry of entries) {
       const item = rows.find(r => r.canvas === entry.target)
@@ -298,14 +304,40 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     }
   })
 
-  const current = () => session.project.tracks[selected]
+  const shown = (track: Voice) => take?.id === track.id ? take : track
+  const current = () => shown(session.project.tracks[selected])
+  const takes = (index: number) => !!take && take.id === session.project.tracks[index]?.id
+
+  /** A bar of the take, if it shows on this track. */
+  const takenBar = (index: number, bar: number) => takes(index) ? take!.grid?.[bar] : undefined
+
+  /** A bar's steps as the views show them. */
+  function notesAt(index: number, bar: number) {
+    return takenBar(index, bar)?.steps.map(step => step.note) ?? session.notesAt(index, bar)
+  }
+
+  /** Read the notes for an edit after this. */
+  function settle(index: number) {
+    if (takes(index)) actions.settle()
+  }
   const editor: BarEditor = {
     session,
     track: current,
+    notes: bar => notesAt(selected, bar),
+    levels(bar) {
+      const taken = takenBar(selected, bar)
+      return taken ? velocitiesOf(taken) : session.velocitiesAt(selected, bar)
+    },
+    begin(bar) {
+      settle(selected)
+      return session.notesAt(selected, bar)
+    },
     edit(notes) {
+      settle(selected)
       attempt(() => session.setNotes(selected, session.bar, notes))
     },
     velocity(values) {
+      settle(selected)
       attempt(() => session.setVelocity(selected, session.bar, values))
     },
     focus: bar => navigate({ track: selected, bar }),
@@ -367,15 +399,33 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     }))
   }
 
-  function showBar() {
-    get('roll').style.setProperty('--tint', palette[selected % palette.length])
-    highlight()
+  function showNotes() {
     keys.show(current(), session.bar)
     roll.show(current(), session.bar)
     tools()
+  }
+
+  function showBar() {
+    get('roll').style.setProperty('--tint', palette[selected % palette.length])
+    highlight()
+    showNotes()
     lastStep = -1
     actions.invalidate()
     actions.shown?.()
+  }
+
+  /** Show a take on its track while it records, or the written notes again once it has ended. */
+  function showTake(next: Voice | undefined) {
+    const id = next?.id ?? take?.id
+    take = next
+    const index = rows.findIndex(item => item.id === id)
+    const track = session.project.tracks[index]
+    if (!track || track.id !== id) return
+    const item = rows[index]
+    item.voice = shown(track)
+    paint(item.canvas, item.voice, item.color, session.project.length)
+    fill(item)
+    if (index === selected) showNotes()
   }
 
   // A right-click chooses a clip like a click does, without moving the cue.
@@ -420,6 +470,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   }
 
   function move(from: Slot, to: Slot, copy: boolean) {
+    settle(from.track)
+    settle(to.track)
     const tracks = session.project.tracks
     if (!tracks[from.track]?.grid || !tracks[to.track]?.grid) return false
     attempt(() => session.moveBar(from, to, copy))
@@ -527,6 +579,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   function rebuild() {
     endDrag()
     keys.cancel()
+    // A take that still fits these tracks shows itself again on the next frame.
+    take = undefined
     resize.disconnect()
     for (const item of rows) {
       item.header.remove()
@@ -558,8 +612,9 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     if (tracks.length !== rows.length || tracks.some((track, i) => track.id !== rows[i].id)
       || rows.some(item => item.clips.length !== length)) return rebuild()
     rows.forEach((item, i) => {
-      const changed = item.voice.events !== tracks[i].events || item.voice.synth !== tracks[i].synth
-      item.voice = tracks[i]
+      const next = shown(tracks[i])
+      const changed = item.voice.events !== next.events || item.voice.synth !== next.synth
+      item.voice = next
       if (changed) paint(item.canvas, item.voice, item.color, length)
       fill(item)
     })
@@ -588,7 +643,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     const track = current()
     if (!track.grid) return
     const label = `${track.name} bar ${session.bar + 1}`
-    clipboard = { notes: [...session.notesAt(selected, session.bar)], label }
+    clipboard = { notes: [...notesAt(selected, session.bar)], label }
     tools()
     say('Copied ' + label)
   }
@@ -650,7 +705,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   rebuild()
 
   return {
-    select, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick,
+    select, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick, notesAt, settle, showTake,
     canPaste: () => !!clipboard,
     channel(index: number, key: 'muted' | 'solo') {
       mix.channels[index][key] = !mix.channels[index][key]

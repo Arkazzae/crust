@@ -133,6 +133,7 @@ async function openStudio() {
     code: range => code.edit(range),
     mixed: () => mixer?.render(),
     shown: () => barShown(),
+    settle: () => recorder.finish(),
   })
   mixer = mountMixer(session, mix, {
     select: index => timeline.select(index),
@@ -156,6 +157,7 @@ async function openStudio() {
     sounds: () => void sounds?.ensure(),
     midi: index => projects?.chooseMidi({ kind: 'track', index }),
     samples,
+    notes: { at: timeline.notesAt, settle: timeline.settle },
   })
   // The Inspector's bar tools follow the bar on the keys.
   barShown = () => inspector.render()
@@ -228,6 +230,10 @@ async function openStudio() {
     say: live.say,
     report: warn,
     studio: () => !get('studio').hidden,
+    show(track) {
+      timeline.showTake(track)
+      inspector.render()
+    },
   })
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
@@ -438,6 +444,8 @@ async function openStudio() {
   }
   get('export-audio').onclick = () => {
     settings.open = false
+    // The file holds the notes on show, so a take of notes is written first.
+    if (!voice.active) recorder.finish()
     exporter.open()
   }
   get('reset-mix').onclick = () => {

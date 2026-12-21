@@ -8,6 +8,11 @@ import { create, get, pad, pressed } from './dom.ts'
 export interface BarEditor {
   session: Session
   track(): Voice
+  /** A bar's steps and velocities to show, with a take that is still recording or an edit that is still a gesture. */
+  notes(bar: number): readonly string[]
+  levels(bar: number): readonly number[]
+  /** A bar's steps to edit. A take that shows on the track is written first, so an edit starts from what is on show. */
+  begin(bar: number): readonly string[]
   edit(notes: readonly string[]): void
   /** Write the velocity of each step in the focused bar. */
   velocity(values: readonly number[]): void
@@ -56,20 +61,20 @@ export function mountKeys(editor: BarEditor) {
   }
 
   function toggle(step: number) {
-    const tokens = session.notesAt(index(), bar)
+    const tokens = editor.begin(bar)
     const own = noteAt(tokens, step)
     if (own) held.set(memory(own.step), own)
     editor.edit(own ? withoutNote(tokens, own.step) : withNote(tokens, sounding(tokens, step)))
   }
 
   function tune(step: number, delta: number) {
-    const tokens = session.notesAt(index(), bar)
+    const tokens = editor.begin(bar)
     const note = sounding(tokens, step)
     editor.edit(withNote(tokens, { ...note, pitches: shifted(note.pitches, delta) }))
   }
 
   function resize(step: number, delta: number) {
-    const tokens = session.notesAt(index(), bar)
+    const tokens = editor.begin(bar)
     const note = noteAt(tokens, step)
     const next = note && resized(tokens, note, delta)
     if (next) editor.edit(next)
@@ -115,7 +120,7 @@ export function mountKeys(editor: BarEditor) {
       if (gesture || !event.isPrimary || event.button !== 0 || !track?.grid) return
       swallow = false
       editor.engage()
-      gesture = { id: event.pointerId, y: event.clientY, step, note: sounding(session.notesAt(index(), bar), step) }
+      gesture = { id: event.pointerId, y: event.clientY, step, note: sounding(editor.begin(bar), step) }
       key.setPointerCapture(event.pointerId)
       key.classList.add('pushed')
     }
@@ -161,7 +166,7 @@ export function mountKeys(editor: BarEditor) {
         tune(step, event.shiftKey && Math.abs(delta) === 1 ? delta * 12 : delta)
       } else if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
-        if (noteAt(session.notesAt(index(), bar), step)) toggle(step)
+        if (noteAt(editor.begin(bar), step)) toggle(step)
       }
     }
     return key
@@ -183,7 +188,7 @@ export function mountKeys(editor: BarEditor) {
       rule.querySelector('code')!.textContent = source.slice(track.literal.start, track.literal.end)
       return
     }
-    const tokens = session.notesAt(index(), bar)
+    const tokens = editor.notes(bar)
     layout(tokens.length)
     keys.forEach((key, step) => {
       const token = tokens[step]
@@ -195,6 +200,7 @@ export function mountKeys(editor: BarEditor) {
       key.classList.toggle('rest', !on)
       key.classList.toggle('hold', token === hold)
       key.classList.toggle('chord', pitches.length > 1)
+      key.classList.toggle('taken', !!track!.grid![bar].steps[step].taken)
       pressed(key, on)
       key.setAttribute('aria-label', `Step ${step + 1}, ${describe(tokens, step)}`)
       key.title = `Step ${step + 1} · Click to switch ${on ? 'off' : 'on'} · Drag or use ↑ ↓ to tune · Shift ← → to change length`

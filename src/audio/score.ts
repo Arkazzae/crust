@@ -1,6 +1,6 @@
 import { note, Pattern, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
-import { full, readGrid, velocityBar, type Bar } from '../project/grid.ts'
+import { full, notesIn, readGrid, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { orbitOf } from '../project/orbits.ts'
 import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
@@ -27,9 +27,12 @@ function toPattern(track: Sound) {
   return pattern
 }
 
+/** A note of a track, in bars from the project's start. Taken marks one from a take that is still recording. */
+export type NoteEvent = { start: number, duration: number, note: string, velocity: number, taken?: boolean }
+
 function query(pattern: ReturnType<typeof toPattern>, length: number) {
   // A speed change can expand a short literal. Stop querying as soon as the track is over budget.
-  const events = []
+  const events: NoteEvent[] = []
   for (let bar = 0; bar < length; bar++) {
     for (const hap of pattern.queryArc(bar, bar + 1)) {
       if (!hap.hasOnset()) continue
@@ -47,7 +50,7 @@ function query(pattern: ReturnType<typeof toPattern>, length: number) {
 
 export type Voice = Track & Identity & {
   pattern: ReturnType<typeof toPattern>
-  events: ReturnType<typeof query>
+  events: NoteEvent[]
   /** Present when Studio can edit each step. Other rules play and display read-only. */
   grid?: Bar[]
 }
@@ -156,6 +159,34 @@ export function barPattern(track: Voice, bar: { tokens: readonly string[], value
     velocity: full([bar]) ? undefined : { text: velocityBar(bar), literal: track.literal },
   })
   return dial ? pattern[dial.control](dial.value) : pattern
+}
+
+/**
+ * A step-grid track as it looks with other notes, for the views while a take records. Fresh holds the steps, counted
+ * from the first bar, where the take starts a note. The places in the source stay those of the written notes, and the
+ * pattern too, so this is never played or edited.
+ */
+export function withTake(track: Voice, bars: readonly { tokens: readonly string[], values: readonly number[] }[], fresh: ReadonlySet<number>): Voice {
+  const events: NoteEvent[] = []
+  const grid = track.grid!.map((written, index): Bar => {
+    const { tokens, values } = bars[index]
+    const count = tokens.length
+    const taken = new Set<number>()
+    for (const { step, length, pitches } of notesIn(tokens)) {
+      const mark = fresh.has(index * count + step) ? { taken: true } : {}
+      for (const note of pitches) {
+        events.push({ start: index + step / count, duration: length / count, note, velocity: values[step], ...mark })
+      }
+      if (mark.taken) for (let i = 0; i < length; i++) taken.add(step + i)
+    }
+    const levels = velocityTokens(tokens, values)
+    return {
+      start: written.start, end: written.end,
+      steps: tokens.map((note, i) => ({ ...written.steps[i], note, ...taken.has(i) ? { taken: true } : {} })),
+      velocity: { start: written.end, end: written.end, steps: levels.map(text => ({ start: written.end, end: written.end, text })) },
+    }
+  })
+  return { ...track, events, grid }
 }
 
 /**
