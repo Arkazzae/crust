@@ -433,15 +433,16 @@ async function openStudio() {
     frame = 0
     invalidate()
   }
-  window.addEventListener('blur', () => {
+  // A gesture never outlives the window's focus.
+  function cancelGestures() {
     devices.cancel()
     timeline.cancel()
-  })
+    inspector.cancel()
+    mixer?.cancel()
+  }
+  window.addEventListener('blur', cancelGestures)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      devices.cancel()
-      timeline.cancel()
-    }
+    if (document.hidden) cancelGestures()
     syncFrame()
   })
   window.addEventListener('pagehide', () => { transport.stop(); cancelAnimationFrame(frame) })
