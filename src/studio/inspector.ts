@@ -1,14 +1,17 @@
-import { soundNames } from '../devices/devices.ts'
 import { moveNotes, rest, transposeToken, type Note } from '../project/grid.ts'
-import { synths, ticks, type Parameter, type Span } from '../project/read.ts'
+import { ticks, type Parameter, type Span } from '../project/read.ts'
+import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad } from './dom.ts'
 import { bindFader } from './fader.ts'
+import { soundOptions } from './sound-menu.ts'
 import { palette } from './timeline.ts'
 
 export interface InspectorActions {
   code(range: Span): void
   report(error: unknown): void
+  /** A sampled instrument was chosen. Load it. */
+  sounds(): void
 }
 
 // What superdough's synths use when a track has no envelope calls.
@@ -26,12 +29,11 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   let shape = ''
   let faders: ReturnType<typeof bindFader>[] = []
 
-  sound.replaceChildren(...synths.map(name => {
-    const option = create('option', '', soundNames[name])
-    option.value = name
-    return option
-  }))
-  sound.onchange = () => attempt(() => session.setSound(session.selected, sound.value))
+  soundOptions(sound)
+  sound.onchange = () => {
+    attempt(() => session.setSound(session.selected, sound.value))
+    if (sampleOf(sound.value)) actions.sounds()
+  }
   const grid = get<HTMLSelectElement>('resolution')
   grid.onchange = () => attempt(() => session.setResolution(session.selected, Number(grid.value)))
 

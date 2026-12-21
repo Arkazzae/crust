@@ -10,6 +10,7 @@ import { createTransport } from './audio/transport.ts'
 import { mountTimeline, timeLabel } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
 import { mountMixer } from './studio/mixer.ts'
+import { mountSounds } from './studio/sounds.ts'
 import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
@@ -48,7 +49,10 @@ async function openStudio() {
   let cue = 0
   const session = createSession(source, syncEdit)
   const mix = monitorMix(session.project)
-  const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
+  // Sampled instruments load once this browser allows them, and Play asks first when it does not.
+  let sounds: ReturnType<typeof mountSounds> | undefined
+  const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks, sounds?.playable),
+    report, () => sounds?.ensure(undefined, true) ?? Promise.resolve())
   const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
   // The master belongs to the project in this browser and stays out of undo.
   let master = flatMaster
@@ -58,6 +62,7 @@ async function openStudio() {
       audio.detach()
     },
     master: () => master,
+    sounds: tracks => sounds?.ensure(tracks) ?? Promise.resolve(true),
   })
   // The Browser lists presets for the device shown in the rack.
   let deviceShown = () => {}
@@ -69,6 +74,7 @@ async function openStudio() {
     code: range => code.edit(range),
     report: warn,
     savePreset: (item, values) => presets.open(item, values),
+    sounds: () => void sounds?.ensure(),
   })
   // The timeline reports mute and solo before the mixer below exists.
   let mixer: ReturnType<typeof mountMixer> | undefined
@@ -99,11 +105,12 @@ async function openStudio() {
       code.edit(range)
     },
     report: warn,
+    sounds: () => void sounds?.ensure(),
   })
   // The Inspector's bar tools follow the bar on the keys.
   barShown = () => inspector.render()
   const added = (name: string) => { get('arrange-status').textContent = `Added ${name}` }
-  const trackMenu = mountTrackMenu(session, { report: warn, added })
+  const trackMenu = mountTrackMenu(session, { report: warn, added, sounds: () => void sounds?.ensure() })
   const browser = mountBrowser(session, {
     rack: devices,
     select: index => timeline.select(index),
@@ -111,10 +118,20 @@ async function openStudio() {
       if (!prefs.devices) get('devices-option').click()
     },
     added,
+    sounds: () => void sounds?.ensure(),
     done: () => closeDrawer(),
     report: warn,
   })
   deviceShown = () => browser.render()
+  sounds = mountSounds(session, {
+    allowed: () => prefs.network,
+    allow(on) {
+      prefs.network = on
+      saveView()
+    },
+    loaded: () => audio.refresh(),
+    report: warn,
+  })
   loadPresets(library.presets)
   persistPresets(list => {
     library.savePresets?.(list).catch(() => warn(new Error('Saved presets stay until you close this tab. Export them to keep them.')))
@@ -181,9 +198,11 @@ async function openStudio() {
     inspector.rebuild()
     trackMenu.render()
     browser.render()
+    sounds?.sync()
   }
 
   function syncEdit(change: Change) {
+    sounds?.sync()
     if (change === 'view') {
       mixer?.render()
       inspector.render()

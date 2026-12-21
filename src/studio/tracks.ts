@@ -1,11 +1,15 @@
 import { instruments } from '../project/instruments.ts'
+import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, icon, type Icon } from './dom.ts'
 
 export const instrumentIcons: Record<string, Icon> = {
   keys: 'keys', bass: 'sine', kick: 'record', pad: 'waveform', pluck: 'guitar', lead: 'sawtooth',
   saw: 'sawtooth', bell: 'sound', pulse: 'sine', hat: 'record',
+  piano: 'keys', marimba: 'sound', vibraphone: 'sound', kalimba: 'guitar',
+  bassdrum: 'record', snare: 'record', hihat: 'record', clap: 'record',
 }
+export const sampledNote = 'Sampled instruments load from strudel.b-cdn.net once you allow it.'
 export const trackLimit = 'A project holds up to eight tracks. Remove one to add another.'
 
 export function instrumentButton(key: string, name: string, add: () => void) {
@@ -17,7 +21,7 @@ export function instrumentButton(key: string, name: string, add: () => void) {
 }
 
 // The Arranger's add menu lists the instruments. Each one appends a track with empty bars.
-export function mountTrackMenu(session: Session, actions: { report(error: unknown): void, added(name: string): void }) {
+export function mountTrackMenu(session: Session, actions: { report(error: unknown): void, added(name: string): void, sounds(): void }) {
   const menu = get<HTMLDetailsElement>('add-track')
   const summary = menu.querySelector('summary')!
   const list = get('instruments')
@@ -29,15 +33,23 @@ export function mountTrackMenu(session: Session, actions: { report(error: unknow
     if (focus) summary.focus()
   }
 
-  list.replaceChildren(...instruments.map(item => instrumentButton(item.key, item.name, () => {
+  const button = (item: typeof instruments[number]) => instrumentButton(item.key, item.name, () => {
     close(true)
     try {
       session.addTrack(item.key)
       actions.added(session.project.tracks[session.selected].name)
+      if (sampleOf(item.synth)) actions.sounds()
     } catch (error) {
       actions.report(error)
     }
-  })))
+  })
+  const sampled = create('strong', '', 'Sampled')
+  sampled.title = sampledNote
+  list.replaceChildren(
+    ...instruments.filter(item => !sampleOf(item.synth)).map(button),
+    sampled,
+    ...instruments.filter(item => sampleOf(item.synth)).map(button),
+  )
 
   function render() {
     const full = session.project.tracks.length >= 8

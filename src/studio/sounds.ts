@@ -1,0 +1,122 @@
+import { isLoaded, loadSounds } from '../audio/sounds.ts'
+import type { Voice } from '../audio/score.ts'
+import { packsFor, sampleOf } from '../project/sounds.ts'
+import type { Session } from '../session/session.ts'
+import { create, get } from './dom.ts'
+
+export interface SoundActions {
+  /** Whether this browser may load sampled instruments. */
+  allowed(): boolean
+  allow(on: boolean): void
+  /** New sounds are ready, so playback can include them. */
+  loaded(): void
+  report(error: unknown): void
+}
+
+const list = (names: string[]) => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
+
+// Sampled instruments load only after this browser allows it. Until then their tracks stay silent and a note says so.
+export function mountSounds(session: Session, actions: SoundActions) {
+  const note = get('sounds-note')
+  const text = get('sounds-text')
+  const load = get<HTMLButtonElement>('sounds-load')
+  const dialog = get<HTMLDialogElement>('sounds-dialog')
+  const option = get<HTMLInputElement>('network-option')
+  let asked = false
+  let busy = 0
+  let progress = ''
+  // Sounds that failed load again only when asked, so each edit does not repeat the error.
+  const failed = new Set<string>()
+
+  const used = (tracks: readonly Voice[] = session.project.tracks) =>
+    [...new Set(tracks.map(track => track.synth).filter(name => sampleOf(name)))]
+  const missing = (tracks?: readonly Voice[]) => used(tracks).filter(name => !isLoaded(name))
+  const labels = (names: string[]) => names.map(name => sampleOf(name)!.label)
+
+  function render() {
+    option.checked = actions.allowed()
+    const names = missing()
+    note.hidden = !names.length && !busy
+    load.hidden = !!busy
+    const words = labels(names)
+    text.textContent = busy ? `Loading sampled instruments… ${progress}`
+      : `${list(words)} ${words.length === 1 ? 'is' : 'are'} not loaded, so ${words.length === 1 ? 'its track stays' : 'their tracks stay'} silent.`
+  }
+
+  function ask(names: string[]) {
+    get('sounds-uses').textContent = `This project uses ${list(labels(names).map(word => word.toLowerCase()))}.`
+    get('sounds-packs').replaceChildren(...packsFor(names).map(pack => {
+      const item = create('li')
+      const link = create('a', '', pack.name)
+      Object.assign(link, { href: pack.source, target: '_blank', rel: 'noopener' })
+      item.append(link, `, ${pack.credit}, ${pack.licence}`)
+      return item
+    }))
+    dialog.showModal()
+    return new Promise<boolean>(resolve => {
+      const finish = (yes: boolean) => {
+        get('sounds-allow').onclick = get('sounds-later').onclick = dialog.onclose = null
+        if (dialog.open) dialog.close()
+        resolve(yes)
+      }
+      get('sounds-allow').onclick = () => finish(true)
+      get('sounds-later').onclick = () => finish(false)
+      dialog.onclose = () => finish(false)
+    })
+  }
+
+  /**
+   * Make the sampled instruments of these tracks ready. Asks first unless this browser allows it.
+   * A quiet call does not ask again after Not now. Returns whether every one of them is ready.
+   */
+  async function ensure(tracks?: readonly Voice[], quiet = false) {
+    const names = missing(tracks)
+    if (!names.length) return true
+    if (!actions.allowed()) {
+      if (quiet && asked) return false
+      asked = true
+      if (!await ask(names)) return render(), false
+      actions.allow(true)
+    }
+    busy++
+    render()
+    try {
+      await loadSounds(names, (done, total) => {
+        progress = `${done} of ${total} files`
+        render()
+      })
+      actions.loaded()
+      names.forEach(name => failed.delete(name))
+      return true
+    } catch (error) {
+      names.forEach(name => failed.add(name))
+      actions.report(error)
+      return false
+    } finally {
+      busy--
+      progress = ''
+      render()
+    }
+  }
+
+  /** Show what is missing, and load new sounds right away once this browser allows it. */
+  function sync() {
+    render()
+    if (actions.allowed() && !busy && missing().some(name => !failed.has(name))) void ensure(undefined, true)
+  }
+
+  load.onclick = () => void ensure()
+  option.onchange = () => {
+    actions.allow(option.checked)
+    if (option.checked) void ensure()
+    render()
+  }
+  sync()
+
+  return {
+    ensure,
+    sync,
+    /** Whether a track can play now. A synth always can. */
+    playable: (track: Voice) => !sampleOf(track.synth) || isLoaded(track.synth),
+  }
+}

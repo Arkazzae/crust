@@ -1,12 +1,13 @@
 import { control, format } from '../devices/controls.ts'
-import type { Preset, Sound } from '../devices/devices.ts'
+import type { Preset } from '../devices/devices.ts'
 import type { Parameter } from './read.ts'
 
 /** A track template. Its controls have the same shape as a device preset. */
 export interface Instrument {
   key: string
   name: string
-  synth: Sound
+  /** A local synth, or a sampled instrument that loads over the network. */
+  synth: string
   /** The calls a new track starts with: the envelope, the level, then anything else in this order. */
   controls: Omit<Preset, 'sound'>
 }
@@ -32,6 +33,15 @@ export const instruments: Instrument[] = [
   { key: 'pulse', name: 'Pulse Bass', synth: 'pulse',
     controls: { ...voice(0.005, 0.2, 0.5, 0.12, 0.45), pw: 0.3, pwrate: 0.3, pwsweep: 0.2 } },
   { key: 'hat', name: 'Noise Hat', synth: 'white', controls: { ...voice(0.001, 0.04, 0, 0.03, 0.2), hpf: 7000 } },
+  // Sampled instruments hold their recording while the note lasts, then fade over the release.
+  { key: 'piano', name: 'Grand Piano', synth: 'piano', controls: voice(0.001, 0.1, 1, 0.6, 0.6) },
+  { key: 'marimba', name: 'Marimba', synth: 'marimba', controls: voice(0.001, 0.1, 1, 0.4, 0.7) },
+  { key: 'vibraphone', name: 'Vibraphone', synth: 'vibraphone', controls: voice(0.001, 0.1, 1, 0.8, 0.6) },
+  { key: 'kalimba', name: 'Kalimba', synth: 'kalimba', controls: voice(0.001, 0.1, 1, 0.5, 0.7) },
+  { key: 'bassdrum', name: 'Bass Drum', synth: 'bassdrum1', controls: voice(0.001, 0.1, 1, 0.3, 0.8) },
+  { key: 'snare', name: 'Snare Drum', synth: 'snare_modern', controls: voice(0.001, 0.1, 1, 0.3, 0.6) },
+  { key: 'hihat', name: 'Hi-hat', synth: 'hihat', controls: voice(0.001, 0.05, 1, 0.1, 0.5) },
+  { key: 'clap', name: 'Clap', synth: 'clap', controls: voice(0.001, 0.1, 1, 0.2, 0.6) },
 ]
 
 export type TrackText = {

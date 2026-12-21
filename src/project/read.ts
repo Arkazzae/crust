@@ -1,4 +1,5 @@
 import { parse, type CallExpression, type Expression } from 'acorn'
+import { sampleOf } from './sounds.ts'
 
 /** A project's length in bars when no track sets one. */
 export const defaultBars = 8
@@ -183,8 +184,8 @@ function track(source: string, expr: Expression, name: string): Track {
       `Use a single literal value in .${key}().`)
     const value = negative ? -(arg.argument as { value: number }).value : (arg as { value: unknown }).value
     if (key === 's') {
-      check(!synth && typeof value === 'string' && (synths as readonly string[]).includes(value), arg,
-        `Choose one local synth with .s(). Available sounds include ${synths.join(', ')}.`)
+      check(!synth && typeof value === 'string' && ((synths as readonly string[]).includes(value) || !!sampleOf(value)), arg,
+        `Choose one sound with .s(): a local synth such as ${synths.join(', ')}, or a sampled instrument such as piano or bassdrum1.`)
       synth = value
       sound = { start: arg.start, end: arg.end }
     } else if (key === 'velocity') {

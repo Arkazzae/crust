@@ -1,9 +1,10 @@
 import { devices, isUserPreset, presetsOf, type Device } from '../devices/devices.ts'
 import { instruments } from '../project/instruments.ts'
+import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { create, get, pad, pressed } from './dom.ts'
 import { palette } from './timeline.ts'
-import { instrumentButton, trackLimit } from './tracks.ts'
+import { instrumentButton, sampledNote, trackLimit } from './tracks.ts'
 
 export interface BrowserActions {
   rack: { device: Device, preset: string | undefined, show(name: string): void, usePreset(name: string): void }
@@ -11,6 +12,8 @@ export interface BrowserActions {
   /** Shows the device rack in the lower panel. */
   showDevices(): void
   added(name: string): void
+  /** Ask to load the sampled instruments after one is added. */
+  sounds(): void
   /** Called after a choice, so a drawer can close on a small screen. */
   done(): void
   report(error: unknown): void
@@ -70,15 +73,19 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
       return [asset('track:' + track.id, button)]
     })
 
-    const sounds = instruments.flatMap(item => {
-      if (!match(item.name, item.synth, 'instrument')) return []
+    const instrumentsOf = (sampled: boolean) => instruments.flatMap(item => {
+      if (Boolean(sampleOf(item.synth)) !== sampled) return []
+      if (!match(item.name, item.synth, 'instrument', ...sampled ? ['sampled', 'sample'] : [])) return []
       const button = instrumentButton(item.key, item.name, () => attempt(() => {
         session.addTrack(item.key)
         actions.added(session.project.tracks[session.selected].name)
+        if (sampled) actions.sounds()
       }))
       button.disabled = full
       return [asset('instrument:' + item.key, button)]
     })
+    const sounds = instrumentsOf(false)
+    const sampled = instrumentsOf(true)
 
     const { device, preset } = actions.rack
     const effects = devices.flatMap(item => {
@@ -118,6 +125,7 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
     const found = [
       ...group('Tracks', tracks),
       ...group('Instruments', sounds, full && sounds.length ? trackLimit : undefined),
+      ...group('Sampled', sampled, full && sampled.length ? trackLimit : sampledNote),
       ...group('Devices', effects),
       ...group(`${device.name} presets`, presets),
     ]

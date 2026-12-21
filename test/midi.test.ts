@@ -29,7 +29,7 @@ test('Crust tracks come back from their own MIDI file with every note in place',
   assert.deepEqual(midi.tracks.map(track => track.name), ['Glass Prelude', ...demo.tracks.map(track => track.name)])
   const plan = arrangeMidi(midi, 'Glass Prelude')
   assert.equal(plan.exact, plan.total)
-  assert.deepEqual(plan.changes, ['Drums on channel 10 play on the Pulse Drum synth until Crust has sample kits.'])
+  assert.deepEqual(plan.changes, ['Drums on channel 10 play on the Pulse Drum synth. The Browser has sampled drums to swap in.'])
   assert.match(plan.source, /^\/\/ Glass Prelude\nsetcpm\(26\)\n\nstack\(\n {2}\/\/ Pulse Drum\n/)
   assert.equal(plan.bars, demo.length)
   // Names suggest the instrument when the file has no program changes.

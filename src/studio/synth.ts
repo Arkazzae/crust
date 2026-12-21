@@ -1,16 +1,20 @@
 import {
   devices, presetChanges, presetOf, presetsOf, sectionOn, soundNames, type Device, type Preset, type Section,
 } from '../devices/devices.ts'
-import { synths, type Parameter, type Span } from '../project/read.ts'
+import type { Parameter, Span } from '../project/read.ts'
+import { sampleOf } from '../project/sounds.ts'
 import type { Controls, Session } from '../session/session.ts'
 import { bindDial } from './dial.ts'
 import { presetOptions } from './preset-menu.ts'
 import { create, get, icon, pressed } from './dom.ts'
+import { soundOptions } from './sound-menu.ts'
 
 export interface SynthActions {
   code(range: Span): void
   report(error: unknown): void
   savePreset(item: Device, values: Preset): void
+  /** A sampled instrument was chosen. Load it. */
+  sounds(): void
 }
 
 const nova = devices.find(item => item.id === 'nova')!
@@ -33,11 +37,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   get('nova-title').innerHTML = `<svg viewBox="0 0 34 24" aria-hidden="true">${nova.mark}</svg>`
   get('nova-title').append(nova.name)
   oscillator.ariaLabel = 'Nova oscillator'
-  oscillator.replaceChildren(...synths.map(name => {
-    const option = create('option', '', soundNames[name])
-    option.value = name
-    return option
-  }))
+  soundOptions(oscillator)
 
   const track = () => session.project.tracks[selected]
   const values = (): Partial<Record<Parameter, number>> =>
@@ -88,7 +88,10 @@ export function mountSynth(session: Session, actions: SynthActions) {
     attempt(() => session.setControls(selected, needs(used, changes), undefined, chosen.sound))
   }
 
-  oscillator.onchange = () => attempt(() => session.setSound(selected, oscillator.value))
+  oscillator.onchange = () => {
+    attempt(() => session.setSound(selected, oscillator.value))
+    if (sampleOf(oscillator.value)) actions.sounds()
+  }
   get('nova-save').onclick = () => {
     const present = Object.fromEntries(Object.entries(values()).filter(([key]) => track().controls[key as Parameter]))
     actions.savePreset(nova, { sound: track().synth as Preset['sound'], ...present })
@@ -101,7 +104,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
 
   function visible(part: Section) {
     const voice = track()
-    return (part.sounds as readonly string[]).includes(voice.synth) || sectionOn(part, voice.controls)
+    return part.sounds.includes(voice.synth) || sectionOn(part, voice.controls)
   }
 
   function build() {
@@ -136,8 +139,8 @@ export function mountSynth(session: Session, actions: SynthActions) {
           report: actions.report, touched() {},
         }))
       }
-      if (!(part.sounds as readonly string[]).includes(voice.synth)) {
-        dials.append(create('p', 'note', `${soundNames[voice.synth as keyof typeof soundNames] ?? voice.synth} ignores this module.`))
+      if (!part.sounds.includes(voice.synth)) {
+        dials.append(create('p', 'note', `${soundNames[voice.synth as keyof typeof soundNames] ?? sampleOf(voice.synth)?.label ?? voice.synth} ignores this module.`))
       }
       box.style.setProperty('--accent', nova.color)
       box.append(header, dials)
