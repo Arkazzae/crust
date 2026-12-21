@@ -81,6 +81,32 @@ test('a MIDI keyboard plays the selected track live, with its release, and write
   await expect(page.getByRole('button', { name: 'Play live' })).toHaveClass(/armed/)
   await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: MIDI from Test Keys')
 
+  // Audio that has just started can run ahead in larger steps. SuperDough then drops a note whose start the clock has
+  // passed once its sound is ready, and the note starts again. This comes first, before any echo could move the meters.
+  const dropped: string[] = []
+  page.on('console', message => {
+    if (/skip hap|in the past/.test(message.text())) dropped.push(message.text())
+  })
+  await page.evaluate(() => {
+    const clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime')!.get!
+    let reads = 0
+    let ahead = true
+    setTimeout(() => { ahead = false })
+    // The note reads the clock, and SuperDough reads it before and after it builds the sound.
+    Object.defineProperty(BaseAudioContext.prototype, 'currentTime', {
+      configurable: true,
+      get(this: BaseAudioContext) {
+        const now = clock.call(this) as number
+        return ahead && reads++ >= 2 ? now + 0.05 : now
+      },
+    })
+    ;(window as unknown as Fake).midi([0x90, 62, 100])
+  })
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  expect(dropped).toEqual([expect.stringContaining('skip hap: still loading')])
+  await midi(page, [0x80, 62, 0])
+  await expect.poll(() => level(page)).toBe(0)
+
   // The transport is stopped, so only the live note moves the meters.
   await midi(page, [0x90, 60, 110])
   await expect.poll(() => level(page)).toBeGreaterThan(0.2)
@@ -120,6 +146,7 @@ test('a MIDI keyboard plays the selected track live, with its release, and write
   await expect.poll(() => level(page)).toBeGreaterThan(0.2)
   await midi(page, [0x80, 60, 0])
   await expect.poll(() => level(page)).toBe(0)
+
 
   await expect(page.locator('#undo')).toBeDisabled()
   expect(await download(page)).toBe(demo)
