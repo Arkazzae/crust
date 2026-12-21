@@ -5,7 +5,17 @@ import { assignIdentities, identity, type Identity } from '../project/identity.t
 import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 function toPattern(track: Track) {
-  let pattern = note(mini(track.notes)).s(track.synth)
+  let pattern = note(mini(track.notes))
+  if (track.velocity) {
+    let levels
+    try {
+      levels = mini(track.velocity.text)
+    } catch {
+      throw new SourceError('Check the numbers and groups inside velocity().', track.velocity.literal)
+    }
+    pattern = pattern.velocity(levels)
+  }
+  pattern = pattern.s(track.synth)
   for (const key of Object.keys(track.controls) as Parameter[]) {
     pattern = pattern[key](track.controls[key]!.value)
   }
@@ -22,6 +32,7 @@ function query(pattern: ReturnType<typeof toPattern>, length: number) {
         start: Number(hap.whole.begin),
         duration: Number(hap.duration),
         note: String(hap.value.note).toLowerCase(),
+        velocity: typeof hap.value.velocity === 'number' ? hap.value.velocity : 1,
       })
       if (events.length > limits.events) return events
     }
@@ -44,7 +55,7 @@ export type Score = Omit<ReturnType<typeof readProject>, 'tracks'> & {
 function voice(track: Track & Identity, length: number, previous?: Voice, same = false): Voice {
   try {
     const pattern = toPattern(track)
-    const sameNotes = same && previous?.notes === track.notes &&
+    const sameNotes = same && previous?.notes === track.notes && previous.velocity?.text === track.velocity?.text &&
       previous.controls.fast?.value === track.controls.fast?.value &&
       previous.controls.slow?.value === track.controls.slow?.value
     const events = sameNotes ? previous.events : query(pattern, length)

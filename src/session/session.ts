@@ -1,6 +1,9 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
-import { applyPatches, barPatches, checkNotes, lengthPatches, resample, resolution, resolutions, type Patch } from '../project/grid.ts'
+import {
+  applyPatches, barPatches, checkNotes, full, isOnset, lengthPatches, resample, resampleLevels, resolution, resolutions,
+  roundLevel, velocitiesOf, velocityCall, velocityPatches, velocityTokens, type Patch,
+} from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { envelope, instrument, level } from '../project/instruments.ts'
 import { maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
@@ -173,19 +176,47 @@ export function createSession(source: string, changed: (change: Change) => void 
     return value.steps.map(step => step.note)
   }
 
-  // Every Studio note edit is a set of token replacements in the applied text.
-  function candidate(edits: (Slot & { notes: readonly string[] })[], ids: Identity[]) {
-    const patches = edits.flatMap(edit => {
-      const count = stepsAt(edit.track, edit.bar).length
-      // A bar copied between grids of 16 and 32 steps keeps its timing.
-      return barPatches(grid(edit.track)[edit.bar], edit.notes.length === count ? edit.notes : resample(edit.notes, count))
-    })
-    return patches.length ? score(applyPatches(project.source, patches), project, ids) : undefined
+  function velocitiesAt(index: number, at: number) {
+    stepsAt(index, at)
+    return velocitiesOf(grid(index)[at])
   }
 
-  function setNotes(index: number, at: number, notes: readonly string[]) {
+  // Every Studio note edit is a set of token replacements in the applied text. The .velocity() call
+  // follows the notes: a note keeps the number at the step it starts on, a new note plays at 1,
+  // and the first softer note on a track writes the call. Velocities given with an edit replace the bar's.
+  function candidate(edits: (Slot & { notes: readonly string[], velocities?: readonly number[] })[], ids: Identity[]) {
+    const patches: Patch[] = []
+    const bars = new Map<number, { bar: number, tokens: string[], values: number[] }[]>()
+    for (const edit of edits) {
+      const count = stepsAt(edit.track, edit.bar).length
+      const bar = grid(edit.track)[edit.bar]
+      // A bar copied between grids of 16 and 32 steps keeps its timing.
+      const tokens = edit.notes.length === count ? [...edit.notes] : resample(edit.notes, count)
+      const given = edit.velocities
+      const values = !given ? velocitiesOf(bar) : given.length === count ? [...given] : resampleLevels(given, count)
+      patches.push(...barPatches(bar, tokens))
+      bars.set(edit.track, [...bars.get(edit.track) ?? [], { bar: edit.bar, tokens, values }])
+    }
+    for (const [index, changed] of bars) {
+      const voice = project.tracks[index]
+      if (voice.velocity) {
+        patches.push(...changed.flatMap(item => velocityPatches(grid(index)[item.bar], item.tokens, item.values)))
+      } else if (!full(changed)) {
+        const all = grid(index).map((bar, i) => changed.find(item => item.bar === i)
+          ?? { tokens: bar.steps.map(step => step.note), values: velocitiesOf(bar) })
+        patches.push({ start: voice.head, end: voice.head, text: velocityCall(all, project.source[voice.literal.start]) })
+      }
+    }
+    if (!patches.length) return
+    const next = score(applyPatches(project.source, patches), project, ids)
+    // Notes and velocities must still line up, or the track would play differently from what Studio shows.
+    if (edits.some(edit => !next.tracks[edit.track]?.grid)) unsafe()
+    return next
+  }
+
+  function setNotes(index: number, at: number, notes: readonly string[], velocities?: readonly number[]) {
     requireClean()
-    const next = candidate([{ track: index, bar: at, notes }], project.tracks.map(identity))
+    const next = candidate([{ track: index, bar: at, notes, velocities }], project.tracks.map(identity))
     if (!next) return cancel()
     commit(next, index, 'notes', { from: { track: index, bar: at }, at })
   }
@@ -197,9 +228,10 @@ export function createSession(source: string, changed: (change: Change) => void 
     const target = stepsAt(to.track, to.bar)
     if (from.track === to.track && from.bar === to.bar) return
     const ids = project.tracks.map(track => ({ ...identity(track), clips: [...track.clips] }))
-    const edits = [{ ...to, notes: source }]
+    // Each bar takes its velocities along, to a track with or without a .velocity() call.
+    const edits = [{ ...to, notes: source, velocities: velocitiesAt(from.track, from.bar) }]
     if (!copy) {
-      edits.push({ ...from, notes: target })
+      edits.push({ ...from, notes: target, velocities: velocitiesAt(to.track, to.bar) })
       ids[to.track].clips[to.bar] = project.tracks[from.track].clips[from.bar]
       ids[from.track].clips[from.bar] = project.tracks[to.track].clips[to.bar]
     }
@@ -405,9 +437,16 @@ export function createSession(source: string, changed: (change: Change) => void 
     const bars = grid(index)
     if (!(resolutions as readonly number[]).includes(count)) throw new RangeError('Use 16 or 32 steps.')
     if (bars[0].steps.length === count) return
-    const patches = bars.map((value, i) => {
+    const patches = bars.flatMap((value, i) => {
       try {
-        return { start: value.start, end: value.end, text: `[${resample(value.steps.map(step => step.note), count).join(' ')}]` }
+        const tokens = resample(value.steps.map(step => step.note), count)
+        const patches = [{ start: value.start, end: value.end, text: `[${tokens.join(' ')}]` }]
+        const levels = value.velocity
+        if (levels) {
+          const values = resampleLevels(velocitiesOf(value), count)
+          patches.push({ start: levels.start, end: levels.end, text: `[${velocityTokens(tokens, values).join(' ')}]` })
+        }
+        return patches
       } catch (error) {
         throw new RangeError((error as Error).message.replace('Bar notes', `Notes in bar ${i + 1}`))
       }
@@ -424,7 +463,10 @@ export function createSession(source: string, changed: (change: Change) => void 
     if (!Number.isInteger(count) || count < 1 || count > maxBars) throw new RangeError(`Use 1 to ${maxBars} bars.`)
     const { tracks, source, length } = project
     if (count === length) return
-    const patches = tracks.flatMap(track => track.grid ? lengthPatches(track.grid, count) : [])
+    const patches = tracks.flatMap(track => !track.grid ? [] : [
+      ...lengthPatches(track.grid, count),
+      ...track.velocity ? lengthPatches(track.grid.map(bar => bar.velocity!), count) : [],
+    ])
     const ids = tracks.map(track => ({ ...identity(track), clips: Array.from({ length: count }, (_, i) => track.clips[i] ?? newId()) }))
     const next = attempt(applyPatches(source, patches), ids)
     if (next.length !== count || next.tracks.some((track, i) => !!track.grid !== !!tracks[i].grid)) unsafe('tracks')
@@ -451,6 +493,39 @@ export function createSession(source: string, changed: (change: Change) => void 
     const next = attempt(applyPatches(source, [{ ...span, text: '' }]), kept.map(i => identity(tracks[i])))
     if (!structural(next, kept)) unsafe('tracks')
     commit(next, Math.min(index, kept.length - 1), 'code')
+  }
+
+  // A velocity edit writes numbers into the .velocity() call. The call appears with the
+  // first softer note and leaves again when every note of the track plays at 1.
+  function setVelocity(index: number, at: number, values: readonly number[]) {
+    requireClean()
+    const tokens = stepsAt(index, at)
+    if (values.length !== tokens.length || values.some(value => !(value >= 0 && value <= 1))) {
+      throw new RangeError('Use velocities from 0 to 1.')
+    }
+    const levels = values.map(roundLevel)
+    const before = velocitiesAt(index, at)
+    if (tokens.every((token, i) => !isOnset(token) || before[i] === levels[i])) return cancel()
+    const voice = project.tracks[index]
+    const ids = project.tracks.map(identity)
+    const all = grid(index).map((bar, i) => ({ tokens: bar.steps.map(step => step.note), values: i === at ? levels : velocitiesOf(bar) }))
+    let next: Score | undefined
+    if (voice.velocity && full(all)) {
+      for (const tidy of [true, false]) {
+        try {
+          const removed = score(applyPatches(project.source, [removal(project.source, voice.velocity.call, tidy)]), project, ids)
+          if (!removed.tracks[index].velocity && removed.tracks[index].grid) {
+            next = removed
+            break
+          }
+        } catch (error) {
+          if (!tidy) throw error
+        }
+      }
+    } else next = candidate([{ track: index, bar: at, notes: tokens, velocities: levels }], ids)
+    const after = next?.tracks[index].grid?.[at]
+    if (!next || !after || tokens.some((token, i) => isOnset(token) && velocitiesOf(after)[i] !== levels[i])) unsafe()
+    commit(next!, index, 'notes', { from: { track: index, bar: at }, at })
   }
 
   function setControl(index: number, key: Parameter, value: number) {
@@ -526,6 +601,8 @@ export function createSession(source: string, changed: (change: Change) => void 
     get canRedo() { return !dirty() && future.length > 0 },
     /** A control's applied value, or the value a gesture is auditioning. */
     controlAt,
+    /** The velocity of each step in one bar, from 0 to 1. Only steps that start a note use theirs. */
+    velocitiesAt,
     /** The notes of one bar, including a pending audition. */
     notesAt(index: number, at: number) {
       return preview?.notes && preview.index === index && preview.bar === at ? preview.notes : stepsAt(index, at)
@@ -537,7 +614,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, addTrack, removeTrack, setLength, setResolution, beginControl, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, addTrack, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }

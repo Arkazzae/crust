@@ -1,7 +1,9 @@
-import { type Span, type Track } from './read.ts'
+import { level, type Span, type Track } from './read.ts'
 
 export type Step = Span & { note: string }
-export type Bar = Span & { steps: Step[] }
+export type Token = Span & { text: string }
+/** One bar of notes, and its velocity steps when the track has a .velocity() call. */
+export type Bar = Span & { steps: Step[], velocity?: Span & { steps: Token[] } }
 export type Patch = Span & { text: string }
 
 export const rest = '~'
@@ -163,10 +165,94 @@ export function barTexts(notes: string) {
   return barsOf(notes)?.map(group => group.text.slice(1, -1).trim().replace(/\s+/g, ' ')) ?? []
 }
 
+/** Whether a step token starts a note. */
+export function isOnset(token: string) {
+  return pitchesOf(token).length > 0
+}
+
+/** A velocity on the grid: two decimals from 0 to 1. */
+export function roundLevel(value: number) {
+  return Math.round(Math.max(0, Math.min(1, value)) * 100) / 100
+}
+
+/** A bar's velocity for each step. A step without a number reads 1. */
+export function velocitiesOf(bar: Bar) {
+  return bar.steps.map((_, i) => level(bar.velocity?.steps[i].text ?? '') ?? 1)
+}
+
+/** Velocity tokens for a bar: a number on each step that starts a note, a rest elsewhere. */
+export function velocityTokens(tokens: readonly string[], values: readonly number[]) {
+  return tokens.map((token, i) => isOnset(token) ? String(roundLevel(values[i] ?? 1)) : rest)
+}
+
+/** Whether every note in these bars plays at full velocity, so the track needs no .velocity() call. */
+export function full(bars: readonly { tokens: readonly string[], values: readonly number[] }[]) {
+  return bars.every(bar => bar.tokens.every((token, i) => !isOnset(token) || roundLevel(bar.values[i] ?? 1) === 1))
+}
+
+/** A .velocity() call for whole bars, quoted like the note pattern. */
+export function velocityCall(bars: readonly { tokens: readonly string[], values: readonly number[] }[], quote = '"') {
+  const text = bars.map(bar => `[${velocityTokens(bar.tokens, bar.values).join(' ')}]`).join(' ')
+  return `.velocity(${quote}<${text}>${quote})`
+}
+
+// Write the velocity of each note that starts in the bar. A number equal in value stays as typed.
+// A step that no longer starts a note becomes a rest, and other steps keep their text.
+export function velocityPatches(bar: Bar, tokens: readonly string[], values: readonly number[]): Patch[] {
+  const steps = bar.velocity?.steps
+  if (!steps || steps.length !== tokens.length) throw new RangeError('Velocity steps do not match the notes.')
+  return tokens.flatMap((token, i) => {
+    const step = steps[i]
+    if (!isOnset(token)) return isOnset(bar.steps[i].note) && step.text !== rest ? [{ start: step.start, end: step.end, text: rest }] : []
+    const value = roundLevel(values[i] ?? 1)
+    return level(step.text) === value ? [] : [{ start: step.start, end: step.end, text: String(value) }]
+  })
+}
+
+/** Velocities on a grid of 16 or 32 steps, the same way resample moves the notes. */
+export function resampleLevels(values: readonly number[], count: number) {
+  if (count === values.length) return [...values]
+  if (count === values.length * 2) return values.flatMap(value => [value, 1])
+  if (count * 2 !== values.length) throw new RangeError('Use 16 or 32 steps.')
+  return Array.from({ length: count }, (_, i) => values[i * 2])
+}
+
+/** Move whole notes in a bar. Each note takes its velocity along. */
+export function moveNotes(tokens: readonly string[], values: readonly number[], place: (note: Note) => Note) {
+  const notes = notesIn(tokens).map(note => ({ from: note.step, note: place(note) }))
+  const moved = Array<number>(tokens.length).fill(1)
+  for (const { from, note } of notes) moved[note.step] = values[from] ?? 1
+  return { tokens: tokensFor(notes.map(item => item.note), tokens.length), values: moved }
+}
+
+// The velocity bars of a track, lined up with its note bars. A note needs a number at its start,
+// because mini drops a note whose velocity is a rest. A number on another step is ignored.
+function velocityBars(velocity: NonNullable<Track['velocity']>, grid: readonly Bar[]) {
+  const groups = barsOf(velocity.text)
+  if (groups?.length !== grid.length) return
+  const base = velocity.literal.start + 1
+  const bars: Bar['velocity'][] = []
+  for (const [i, group] of groups.entries()) {
+    const start = base + group.index
+    const items = split(group.text.slice(1, -1), false)
+    const notes = grid[i].steps
+    if (items?.length !== notes.length) return
+    const steps = items.map(item => ({
+      text: item.text,
+      start: start + 1 + item.index,
+      end: start + 1 + item.index + item.text.length,
+    }))
+    if (steps.some((step, j) => level(step.text) === undefined && (step.text !== rest || isOnset(notes[j].note)))) return
+    bars.push({ start, end: start + group.text.length, steps })
+  }
+  return bars
+}
+
 // Studio edits one shape: bracketed bars inside <…>, each with 16 or 32 steps.
 // A step is a pitch, a chord, a hold (_) or a rest (~). A hold follows a note in its
 // own bar, because a note cannot continue past ]. Every other rule stays read-only.
-export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>, length?: number): Bar[] | undefined {
+// A .velocity() call has the same bars and steps, with a number where each note starts.
+export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls' | 'velocity'>, length?: number): Bar[] | undefined {
   if (track.controls.fast || track.controls.slow) return
   const groups = barsOf(track.notes)
   if (!groups?.length || (length !== undefined && groups.length !== length)) return
@@ -190,7 +276,9 @@ export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>, l
     }
     grid.push({ start, end: start + group.text.length, steps })
   }
-  return grid
+  if (!track.velocity) return grid
+  const levels = velocityBars(track.velocity, grid)
+  return levels && grid.map((bar, i) => ({ ...bar, velocity: levels[i] }))
 }
 
 export function checkNotes(notes: readonly string[], count: number) {
@@ -227,7 +315,7 @@ export function resample(tokens: readonly string[], count: number): string[] {
 }
 
 /** Patches that give a track a new number of bars: empty bars at the end, or its last bars removed. */
-export function lengthPatches(grid: readonly Bar[], count: number): Patch[] {
+export function lengthPatches(grid: readonly (Span & { steps: readonly unknown[] })[], count: number): Patch[] {
   const last = grid.at(-1)!
   if (count === grid.length) return []
   if (count > grid.length) {

@@ -35,10 +35,16 @@ export type Parameter = keyof typeof ranges
 export type Span = { start: number, end: number }
 /** A literal argument and its whole `.key(value)` call, from the dot to the closing parenthesis. */
 export type Argument = Span & { value: number, call: Span }
+/** A quoted pattern argument and its whole call. */
+export type Quoted = { text: string, literal: Span, call: Span }
 export type Track = Span & {
   name: string
   notes: string
   literal: Span
+  /** Where the note() call ends, which is where a .velocity() call goes. */
+  head: number
+  /** The .velocity() pattern right after note(), from 0 to 1 for each note. */
+  velocity?: Quoted
   synth: string
   /** The quoted argument of .s(). */
   sound: Span
@@ -111,6 +117,39 @@ function checkNotes(notes: string, literal: Span) {
   check(!stack.length && cost, literal, 'Check the notes and close all pattern brackets.')
 }
 
+/** The value of a velocity step, or undefined when the text is not a number from 0 to 1. */
+export function level(text: string) {
+  return /^(\d+(\.\d+)?|\.\d+)$/.test(text) && Number(text) <= 1 ? Number(text) : undefined
+}
+
+// Velocity reaches mini as well. It takes only numbers, rests and groups,
+// because a chord or a repeat in it would add or drop notes.
+function checkVelocity(text: string, literal: Span) {
+  check(text.length > 0 && text.length <= limits.velocity, literal, 'Use 1 to 8,000 characters in velocity().')
+  const stack: { close: string, filled: boolean }[] = []
+  let filled = false
+  const token = /\s+|\d+(?:\.\d+)?|\.\d+|~|[<>[\]]|./gy
+  for (const match of text.matchAll(token)) {
+    const value = match[0]
+    const start = literal.start + 1 + match.index
+    const here = { start, end: start + value.length }
+    if (!value.trim()) continue
+    if (value === '[' || value === '<') {
+      check(stack.length < 6, here, 'Use at most six nested groups.')
+      stack.push({ close: value === '[' ? ']' : '>', filled })
+      filled = false
+    } else if (value === ']' || value === '>') {
+      const group = stack.pop()
+      check(group && group.close === value && filled, here, 'Check the brackets and values in this group.')
+      filled = true
+    } else {
+      check(value === '~' || level(value) !== undefined, here, 'Use velocities from 0 to 1, rests (~) and groups.')
+      filled = true
+    }
+  }
+  check(!stack.length && filled, literal, 'Check the velocities and close all pattern brackets.')
+}
+
 // The next token after any whitespace or comments, such as the dot of a member call.
 export function skipTrivia(source: string, from: number) {
   let i = from
@@ -127,6 +166,7 @@ function track(source: string, expr: Expression, name: string): Track {
   const controls: Track['controls'] = {}
   let synth = ''
   let sound: Span = { start: 0, end: 0 }
+  let velocity: Quoted | undefined
   let node = expr
   while (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
     const member = node.callee
@@ -145,6 +185,15 @@ function track(source: string, expr: Expression, name: string): Track {
         `Choose one local synth with .s(). Available sounds include ${synths.join(', ')}.`)
       synth = value
       sound = { start: arg.start, end: arg.end }
+    } else if (key === 'velocity') {
+      check(isCall(member.object, 'note'), member.property, 'Put .velocity("…") right after note("…").')
+      check(arg.type === 'Literal' && typeof arg.value === 'string' && !arg.raw?.includes('\\'), arg,
+        'Use a quoted velocity pattern such as .velocity("<[1 ~ 0.5 ~]>").')
+      checkVelocity(arg.value, arg)
+      velocity = {
+        text: arg.value, literal: { start: arg.start, end: arg.end },
+        call: { start: skipTrivia(source, member.object.end), end: node.end },
+      }
     } else {
       check(parameter(key), member.property, `Studio cannot play .${key}() yet.`)
       check(!controls[key], member.property, `Use .${key}() only once per track.`)
@@ -165,7 +214,7 @@ function track(source: string, expr: Expression, name: string): Track {
   checkNotes(arg.value, literal)
   // The calls were traversed from the outside in. Replay them in source order.
   return {
-    name, notes: arg.value, literal, synth, sound, start: expr.start, end: expr.end,
+    name, notes: arg.value, literal, head: node.end, velocity, synth, sound, start: expr.start, end: expr.end,
     controls: Object.fromEntries(Object.entries(controls).reverse()),
   }
 }

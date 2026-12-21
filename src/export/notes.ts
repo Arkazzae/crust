@@ -21,13 +21,17 @@ export function midiTracks(project: Pick<Score, 'tracks'>, cycles: number): Midi
     notes: track.pattern.queryArc(0, cycles).filter(hap => hap.hasOnset()).flatMap(hap => {
       const name = String(hap.value.note)
       if (!/^[a-g][#b]?\d$/i.test(name)) return []
+      // superdough multiplies gain by velocity. A note that rounds to 0 would read as a note-off.
       const gain = typeof hap.value.gain === 'number' ? hap.value.gain : 0.8
+      const level = typeof hap.value.velocity === 'number' ? hap.value.velocity : 1
+      const velocity = Math.round(127 * Math.min(1, gain * level))
+      if (velocity < 1) return []
       return [{
         // One cycle is one 4/4 bar.
         start: Number(hap.whole.begin) * 4,
         duration: Number(hap.duration) * 4,
         pitch: midi(name),
-        velocity: Math.round(127 * Math.min(1, gain)),
+        velocity,
       }]
     }).sort((a, b) => a.start - b.start || a.pitch - b.pitch),
   }))

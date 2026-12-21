@@ -227,6 +227,9 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     edit(notes) {
       attempt(() => session.setNotes(selected, session.bar, notes))
     },
+    velocity(values) {
+      attempt(() => session.setVelocity(selected, session.bar, values))
+    },
     focus: bar => navigate({ track: selected, bar }),
     engage() {
       if (actions.playing()) setFollow(false)
