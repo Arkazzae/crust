@@ -78,6 +78,7 @@ aside {
 .asset > span:has(strong) { display: flex; align-items: baseline; gap: 8px }
 .asset small { font-size: 11px; color: var(--soft) }
 .asset i { color: #bcbdc0 }
+.asset.saved small { margin-left: auto; font: 10px var(--mono); text-transform: uppercase; letter-spacing: .04em }
 #browser .note, #browser .nothing { margin: 0; padding: 6px 14px; font-size: 12px; line-height: 1.4; color: var(--soft) }
 
 #scrim { position: fixed; inset: var(--drawer-top, 0) 0 var(--drawer-bottom, 0); z-index: 7; background: #0a0b0cb3 }

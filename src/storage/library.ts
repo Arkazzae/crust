@@ -72,14 +72,26 @@ export async function openLibrary(report: (state: State) => void) {
     const tx = db.transaction(['projects', 'workspace'])
     const projects = tx.objectStore('projects').getAll()
     const workspace = tx.objectStore('workspace').get('current')
+    const presets = tx.objectStore('workspace').get('presets')
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve()
       tx.onabort = () => reject(tx.error)
     })
-    return library(report, writer(db), projects.result, workspace.result)
+    return { ...library(report, writer(db), projects.result, workspace.result), presets: presets.result as unknown,
+      savePresets: presetWriter(db) }
   } catch {
-    return library(report)
+    return { ...library(report), presets: undefined as unknown, savePresets: undefined }
   }
+}
+
+// Saved presets belong to this browser, not to a project.
+function presetWriter(db: IDBDatabase) {
+  return (list: unknown) => new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('workspace', 'readwrite')
+    tx.oncomplete = () => resolve()
+    tx.onabort = tx.onerror = () => reject(tx.error)
+    tx.objectStore('workspace').put(list, 'presets')
+  })
 }
 
 export function library(report: (state: State) => void, write?: Write, records: LocalProject[] = [], prefs?: Preferences) {

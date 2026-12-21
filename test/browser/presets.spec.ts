@@ -1,0 +1,138 @@
+import { readFileSync } from 'node:fs'
+import { test, expect, type Page } from '@playwright/test'
+
+const demo = readFileSync('src/project/glass-prelude.strudel', 'utf8')
+
+async function download(page: Page) {
+  const pending = page.waitForEvent('download')
+  await page.keyboard.press('ControlOrMeta+s')
+  return readFileSync(await (await pending).path(), 'utf8')
+}
+
+async function open(page: Page) {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('./')
+  await expect(page.locator('#play')).toBeEnabled()
+  return async () => {
+    expect(errors).toEqual([])
+    await expect(page.locator('#error')).toBeHidden()
+  }
+}
+
+// The names of the presets this browser keeps, read straight from storage.
+function stored(page: Page) {
+  return page.evaluate(() => new Promise<string[]>((resolve, reject) => {
+    const request = indexedDB.open('crust-studio', 1)
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const get = request.result.transaction('workspace').objectStore('workspace').get('presets')
+      get.onsuccess = () => {
+        request.result.close()
+        resolve((get.result ?? []).map((entry: { name: string }) => entry.name))
+      }
+    }
+  }))
+}
+
+test('a saved preset joins the menu and the Browser, stays after a reload and travels as a file', async ({ page }) => {
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Aura', exact: true }).click()
+  const preset = page.getByRole('combobox', { name: 'Aura preset' })
+  await preset.selectOption('Wide hall')
+  await page.getByRole('slider', { name: 'Aura Space' }).press('ArrowUp')
+  await expect(preset).toHaveValue('Custom')
+  const expression = await page.locator('#expression').textContent()
+
+  // A built-in name is refused, then a new one is saved and picked.
+  await page.getByRole('button', { name: 'Save Aura preset' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Save Aura preset' })
+  await expect(dialog.locator('#preset-values')).toHaveText(expression!)
+  await dialog.getByLabel('Preset name').fill('Wide hall')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog.getByRole('alert')).toHaveText('Aura already has a preset called Wide hall.')
+  await dialog.getByLabel('Preset name').fill('Big room')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(preset).toHaveValue('Big room')
+  await expect(preset.locator('optgroup[label="Saved"] option')).toHaveText(['Big room'])
+  await expect.poll(() => stored(page)).toEqual(['Big room'])
+
+  await page.keyboard.press('/')
+  await page.keyboard.type('big')
+  const listed = page.getByRole('button', { name: 'Aura preset Big room' })
+  await expect(listed).toContainText('Saved')
+  await page.keyboard.press('Escape')
+
+  await page.reload()
+  await expect(page.locator('#play')).toBeEnabled()
+  await page.getByRole('button', { name: 'Aura', exact: true }).click()
+  await expect(preset).toHaveValue('Big room')
+  await preset.selectOption('Tape echo')
+  await preset.selectOption('Big room')
+  await expect(page.locator('#expression')).toHaveText(expression!)
+  const withPreset = await download(page)
+  expect(withPreset).not.toBe(demo)
+
+  // Export, delete and import again.
+  await page.locator('#settings summary').click()
+  await page.getByRole('button', { name: 'Manage presets…' }).click()
+  const manage = page.getByRole('dialog', { name: 'Your presets' })
+  const pending = page.waitForEvent('download')
+  await manage.getByRole('button', { name: 'Export' }).click()
+  const exported = await pending
+  expect(exported.suggestedFilename()).toBe('Crust presets.json')
+  const file = JSON.parse(readFileSync(await exported.path(), 'utf8'))
+  expect(file.format).toBe('crust-presets')
+  expect(file.presets.map((entry: { name: string }) => entry.name)).toEqual(['Big room'])
+
+  await manage.getByRole('button', { name: 'Delete Aura preset Big room' }).click()
+  await expect(manage.getByRole('status')).toHaveText('Deleted Big room.')
+  await expect(manage.getByRole('button', { name: 'Export' })).toBeDisabled()
+  await expect(preset).toHaveValue('Custom')
+  await expect.poll(() => stored(page)).toEqual([])
+
+  await manage.locator('#preset-file').setInputFiles({
+    name: 'not presets.json', mimeType: 'application/json', buffer: Buffer.from('{"presets": []}'),
+  })
+  await expect(manage.getByRole('status')).toHaveText('Choose a Crust presets file.')
+  await manage.locator('#preset-file').setInputFiles(await exported.path())
+  await expect(manage.getByRole('status')).toHaveText('Imported 1 preset.')
+  await expect(manage.getByRole('button', { name: 'Delete Aura preset Big room' })).toBeVisible()
+  await expect(preset).toHaveValue('Big room')
+  await manage.getByRole('button', { name: 'Close' }).click()
+  expect(await download(page)).toBe(withPreset)
+  await check()
+})
+
+test('a Nova preset keeps the oscillator, and new instruments bring their modules', async ({ page }) => {
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Nova', exact: true }).click()
+  const preset = page.getByRole('combobox', { name: 'Nova preset' })
+  const oscillator = page.getByRole('combobox', { name: 'Nova oscillator' })
+  await preset.selectOption('Hyper saw')
+  await page.getByRole('slider', { name: 'Nova Unison Voices' }).press('ArrowUp')
+  await expect(preset).toHaveValue('Custom')
+  const sound = await page.locator('#nova-expression').textContent()
+
+  await page.getByRole('button', { name: 'Save Nova preset' }).click()
+  await page.getByLabel('Preset name').fill('Wider saw')
+  await page.getByLabel('Preset name').press('Enter')
+  await expect(preset).toHaveValue('Wider saw')
+
+  await preset.selectOption('Init')
+  await expect(oscillator).toHaveValue('sawtooth')
+  await preset.selectOption('Wider saw')
+  await expect(oscillator).toHaveValue('supersaw')
+  await expect(page.locator('#nova-expression')).toHaveText(sound!)
+
+  // New instruments start with their Nova modules switched on.
+  await page.keyboard.press('/')
+  await page.getByRole('button', { name: 'Add FM Bell track' }).click()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Nova', exact: true }).click()
+  await expect(oscillator).toHaveValue('sine')
+  await expect(page.getByRole('button', { name: 'Nova FM power' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await download(page)).toMatch(/\.orbit\(5\)\n {4}\.fm\([\d.]+\)\.fmh\([\d.]+\)\.fmdecay\([\d.]+\)\n\)/)
+  await check()
+})

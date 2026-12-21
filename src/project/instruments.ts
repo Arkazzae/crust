@@ -1,12 +1,17 @@
+import type { Preset, Sound } from '../devices/devices.ts'
 import type { Parameter } from './read.ts'
 
+/** A track template. Its controls have the same shape as a device preset. */
 export interface Instrument {
   key: string
   name: string
-  synth: 'sbd' | 'sine' | 'triangle' | 'sawtooth' | 'square'
-  /** The calls a new track starts with, in source order. */
-  controls: Partial<Record<Parameter, number>>
+  synth: Sound
+  /** The calls a new track starts with: the envelope, the level, then anything else in this order. */
+  controls: Omit<Preset, 'sound'>
 }
+
+export const envelope: Parameter[] = ['attack', 'decay', 'sustain', 'release']
+export const level: Parameter[] = ['gain', 'pan']
 
 const voice = (attack: number, decay: number, sustain: number, release: number, gain: number) =>
   ({ attack, decay, sustain, release, gain, pan: 0.5 })
@@ -19,6 +24,13 @@ export const instruments: Instrument[] = [
   { key: 'pad', name: 'Cloud Pad', synth: 'sawtooth', controls: voice(0.16, 0.22, 0.42, 0.49, 0.21) },
   { key: 'pluck', name: 'Soft Pluck', synth: 'square', controls: voice(0.003, 0.07, 0.07, 0.09, 0.17) },
   { key: 'lead', name: 'Mono Lead', synth: 'sawtooth', controls: voice(0.022, 0.15, 0.25, 0.24, 0.29) },
+  { key: 'saw', name: 'Hyper Saw', synth: 'supersaw',
+    controls: { ...voice(0.01, 0.3, 0.6, 0.35, 0.3), unison: 7, detune: 0.3, spread: 0.85 } },
+  { key: 'bell', name: 'FM Bell', synth: 'sine',
+    controls: { ...voice(0.002, 0.6, 0.1, 0.8, 0.36), fm: 3.5, fmh: 3.5, fmdecay: 0.6 } },
+  { key: 'pulse', name: 'Pulse Bass', synth: 'pulse',
+    controls: { ...voice(0.005, 0.2, 0.5, 0.12, 0.45), pw: 0.3, pwrate: 0.3, pwsweep: 0.2 } },
+  { key: 'hat', name: 'Noise Hat', synth: 'white', controls: { ...voice(0.001, 0.04, 0, 0.03, 0.2), hpf: 7000 } },
 ]
 
 export function instrument(key: string) {

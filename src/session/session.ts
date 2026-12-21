@@ -2,7 +2,7 @@ import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
 import { applyPatches, barPatches, checkNotes, type Patch } from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
-import { instrument } from '../project/instruments.ts'
+import { envelope, instrument, level } from '../project/instruments.ts'
 import { bars, skipTrivia, steps, synths, type Parameter, type Span } from '../project/read.ts'
 
 export interface SessionData {
@@ -382,9 +382,11 @@ export function createSession(source: string, changed: (change: Change) => void 
     const rest = Array.from({ length: steps }, () => '~').join(' ')
     const notes = '<' + Array.from({ length: bars }, () => `[${rest}]`).join(' ') + '>'
     const calls = (keys: Parameter[]) => keys.map(k => `.${k}(${format(control(k), kind.controls[k]!)})`).join('')
+    const extra = (Object.keys(kind.controls) as Parameter[]).filter(key => !envelope.includes(key) && !level.includes(key))
     const text = `// ${name}${eol}${indent}note("${notes}").s("${kind.synth}")`
-      + `${eol}${indent}  ${calls(['attack', 'decay', 'sustain', 'release'])}`
-      + `${eol}${indent}  ${calls(['gain', 'pan'])}.orbit(${orbit})`
+      + `${eol}${indent}  ${calls(envelope)}`
+      + `${eol}${indent}  ${calls(level)}.orbit(${orbit})`
+      + (extra.length ? `${eol}${indent}  ${calls(extra)}` : '')
     // A single track becomes the first of a stack.
     const patch = root.open === undefined
       ? { start: root.start, end: root.end, text: `stack(${eol}${indent}${source.slice(root.start, root.end)},${eol}${eol}${indent}${text}${eol})` }
