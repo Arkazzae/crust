@@ -22,11 +22,12 @@
    Up to 1440 × 900 it is 16px and the layout reflows at the breakpoints.
    A larger screen shows the 1440 × 900 layout magnified by the smaller of its two ratios,
    so the layout keeps its proportions and nothing stretches.
-   A phone shows the 375px layout magnified to its width, so 375 to 450px wide phones look alike.
-   Rules for narrower phones start below 375px. Small viewport units stay still while a mobile toolbar slides. */
-:root { font-size: clamp(1rem, min(100vw / 90, 100svh / 56.25), 2.5rem) }
+   A phone shows the 375px layout magnified to its width, up to 1.2 times, so 375 to 450px wide phones look alike.
+   Rules for narrower phones start below 375px. Small viewport units stay still while a mobile toolbar slides.
+   The bounds are in px because rem on the root would follow the browser's default font size, and the breakpoints do not. */
+:root { font-size: clamp(16px, min(100vw / 90, 100svh / 56.25), 40px) }
 @media (max-width: 540px) {
-  :root { font-size: clamp(1rem, 100vw * 16 / 375, 1.2rem) }
+  :root { font-size: clamp(16px, 100vw * 16 / 375, 19.2px) }
 }
 
 :root {
@@ -81,6 +82,8 @@ button, summary {
   border-radius: 0.25rem;
   white-space: nowrap;
 }
+/* A native checkbox keeps its 13px size unless told, so it would stay small on a magnified screen. */
+input[type=checkbox] { width: 0.8125rem; height: 0.8125rem }
 button:disabled { opacity: 0.35; cursor: default }
 button:enabled:hover, summary:hover { background-color: #ffffff0f; color: white }
 button:active { filter: brightness(0.9) }
