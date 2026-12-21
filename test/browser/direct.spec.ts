@@ -246,6 +246,36 @@ test('dragged sizes scale with the screen and step aside on a phone', async ({ p
   check()
 })
 
+test('the gear menu stays above the arrangement, its dividers and an open drawer', async ({ page }) => {
+  const check = await open(page)
+  // Every point of the open menu belongs to it, not to what lies beneath.
+  const covered = () => page.evaluate(() => {
+    const menu = document.querySelector('#settings .menu')!
+    const { left, top, right, bottom } = menu.getBoundingClientRect()
+    const misses: string[] = []
+    // Off the rounded corners, every six pixels.
+    for (let y = top + 6; y < bottom - 6; y += 6)
+      for (let x = left + 6; x < right - 6; x += 6) {
+        const hit = document.elementFromPoint(x, y)
+        if (hit && !menu.contains(hit)) misses.push(`${Math.round(x)},${Math.round(y)} ${hit.id || hit.className}`)
+      }
+    return misses
+  })
+  const settings = page.locator('#settings summary')
+  await settings.click()
+  await expect(page.locator('#settings .menu')).toBeVisible()
+  expect(await covered()).toEqual([])
+
+  await settings.click()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.locator('#inspector-toggle').click()
+  await expect(page.locator('#inspector')).toBeVisible()
+  await settings.click()
+  await expect(page.locator('#settings .menu')).toBeVisible()
+  expect(await covered()).toEqual([])
+  check()
+})
+
 test('the side panels resize from their inner edge', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Inspector', exact: true }).click()
