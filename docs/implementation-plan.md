@@ -109,6 +109,8 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 6. Complete the studio and publish a preview
 
+[Try shaping the sound](../README.md#shape-the-sound), [inspect the device controls](../src/devices/controls.ts) or [read the track tests](../test/tracks.test.ts).
+
 - Add the remaining devices, presets, mixer, Inspector and Browser. Start both side panels closed. Keep mute, solo, master level and loop local to monitoring.
 - Exercise the [desktop](mockup/images/studio.png) and [mobile](mockup/images/mobile.png) layouts with keyboard, pointer and touch. Check uninterrupted playback while switching views, hiding the tab and resizing.
 - Build the static site in CI. Check the deployed asset paths, Monaco worker and source download. Include the corresponding source and notices with the integrated build as in [Crust 03](mockup/#credits).

@@ -53,8 +53,6 @@ While you type, playback follows the applied source. The status bar shows errors
 
 Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth` and `square`. Studio can play simple note groups, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
 
-Only **Prism Cutoff** is editable by dial so far. Use Code for the other supported parameters. [More devices and the mixer](docs/implementation-plan.md#6-complete-the-studio-and-publish-a-preview) come next.
-
 ## Arrange and edit bars
 
 Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on the keys below the arrangement.
@@ -77,6 +75,30 @@ Each track shows eight bars. Click a clip to cue it. Its sixteen steps appear on
 On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
 
 Studio edits steps only in tracks written like the demo: eight groups of sixteen notes or rests. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
+
+## Shape the sound
+
+Every track has four devices: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation and **Orbit** for vibrato. The **Inspector** and the **Browser** open from the footer. Both start closed.
+
+1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with eight empty bars. Click a few keys to give bar 1 some notes.
+2. Under **Effects**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
+3. Open **Inspector**. Set **Sound** to **Square**, drag **Release** to the right and press **Transpose +** to raise the bar a semitone.
+4. Open **Mixer**. Volume and pan write `.gain()` and `.pan()` into the source. **M** and **S** change only what this tab plays.
+
+![Inspector, Arranger and Browser with Aura's Wide hall preset on a new Mono Lead track](docs/assets/studio-sound.png)
+
+Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
+
+| Action | Control |
+| --- | --- |
+| Turn a dial / by its smallest step | Drag it or press ↑ / ↓. Shift + ↑ / ↓ |
+| Restore a dial’s starting value | Double-click it |
+| Switch a device off or on | Its power button |
+| Apply a preset | The menu on the device or **Browser** |
+| Search the Browser | <kbd>/</kbd> |
+| Close a side panel | × in its header, or Esc when it covers the Studio |
+
+On a narrow screen the side panels open one at a time over the Studio. Tap outside a panel to close it.
 
 ## Save and reopen projects
 
@@ -112,7 +134,7 @@ Strudel has layers. Crust is the crispy one you get your hands on. Turn the cuto
 
 ## One project, two views
 
-In **Studio**, pick a track, cue a clip, change its steps and turn Cutoff while the loop plays. In **Code**, follow the selected track to its source. Both views share the same playback position, track selection and applied revisions. Monaco keeps a separate typing history for the current draft.
+In **Studio**, pick a track, cue a clip, change its steps and turn its dials while the loop plays. In **Code**, follow the selected track to its source. Both views share the same playback position, track selection and applied revisions. Monaco keeps a separate typing history for the current draft.
 
 When a pattern varies on each pass, the timeline shows what Strudel plays over a chosen range. The rule that produced those events stays in the source.
 
