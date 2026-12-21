@@ -4,6 +4,7 @@ import {
   setSuperdoughAudioController, superdough,
 } from '@strudel/webaudio'
 import type { Audio } from '../export/wav.ts'
+import { openDuckTarget } from './duck.ts'
 import { flatMaster, masterChain, type Master } from './master.ts'
 
 export type RenderOptions = {
@@ -67,6 +68,7 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
         .sort((a, b) => Number(a.whole.begin) - Number(b.whole.begin))
       for (const hap of haps) {
         const begin = Number(hap.whole.begin)
+        openDuckTarget(hap.value)
         await superdough({ ...hap.value }, lead + begin / cps, Number(hap.duration) / cps, cps, begin)
         if (chunked && hap.value.duckorbit !== undefined) pause(lead + begin / cps - 0.01, false)
       }

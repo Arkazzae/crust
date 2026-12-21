@@ -3,6 +3,7 @@ import {
   getAudioContext, getSuperdoughAudioController, initAudio, registerSynthSounds,
   resetGlobalEffects, webaudioOutput,
 } from '@strudel/webaudio'
+import { openDuckTarget } from './duck.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import type { Engine } from './transport.ts'
 
@@ -66,6 +67,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
       getTime: () => context.currentTime,
       onSchedule(event, time, speed) {
         if (origin + Number(event.whole.begin) < end) {
+          openDuckTarget(event.value)
           void webaudioOutput(event, time, speed).catch(report)
         }
       },
