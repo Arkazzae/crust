@@ -151,8 +151,9 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     return { item, row, pick, power }
   })
 
-  preset.onchange = () => {
-    const values = current.presets[preset.value]
+  preset.onchange = () => usePreset(preset.value)
+  function usePreset(name: string) {
+    const values = current.presets[name]
     if (!values) return
     focus = current.owns[0]
     memory.get(track().id)?.delete(current.id)
@@ -258,6 +259,17 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   return {
     cancel() { bindings.forEach(binding => binding.cancel()) },
     get name() { return current.name },
+    get device() { return current },
+    /** The preset the shown device matches, if it is on. */
+    get preset() { return track() && active(current) ? presetOf(current, values(current)) : undefined },
+    show(name: string) {
+      const item = devices.find(device => device.name === name)
+      if (!item) return
+      current = item
+      render()
+      actions.pick()
+    },
+    usePreset,
     /** The control Code should reveal for this track. */
     get parameter() { return parameter() },
     resetSelection(device?: string) {
