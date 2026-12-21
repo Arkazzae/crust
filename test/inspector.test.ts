@@ -20,7 +20,7 @@ test('a sound change rewrites only the quoted name and undoes exactly', () => {
 
 test('a sound change refuses names Studio cannot play and skips no change', () => {
   const session = createSession(source)
-  assert.throws(() => session.setSound(keys, 'piano'), RangeError)
+  assert.throws(() => session.setSound(keys, 'superpiano'), RangeError)
   session.setSound(keys, 'triangle')
   assert.equal(session.project.source, source)
   assert.equal(session.canUndo, false)

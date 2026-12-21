@@ -45,5 +45,8 @@ test('a Nova preset changes the sound and its modules in one revision', () => {
 
   session.setSound(keys, 'pulse')
   assert.equal(session.project.source, source.replace('.s("triangle")', '.s("pulse")'))
-  assert.throws(() => session.setSound(keys, 'piano'), /Choose one of/)
+  assert.throws(() => session.setSound(keys, 'bd'), /Choose one of/)
+  // A sampled instrument the Strudel REPL knows is a sound too.
+  session.setSound(keys, 'piano')
+  assert.equal(session.project.source, source.replace('.s("triangle")', '.s("piano")'))
 })

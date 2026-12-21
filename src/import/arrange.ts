@@ -183,7 +183,7 @@ export function arrangeMidi(midi: ParsedMidi, title: string): Arrangement {
   if (counts.octave) changes.push(`${plural(counts.octave, 'note')} outside C1–B7 moved by octaves.`)
   const ignored = midi.tracks.reduce((sum, track) => sum + track.ignored, 0)
   if (ignored) changes.push(`${plural(ignored, 'pitch bend, controller or other message', 'pitch bends, controllers and other messages')} left out.`)
-  if (parts.some(part => part.channel === drums)) changes.push('Drums on channel 10 play on the Pulse Drum synth until Crust has sample kits.')
+  if (parts.some(part => part.channel === drums)) changes.push('Drums on channel 10 play on the Pulse Drum synth. The Browser has sampled drums to swap in.')
 
   const name = cleanName(title, 'Untitled').slice(0, 80)
   const source = `// ${name}\nsetcpm(${cpm})\n\nstack(\n  ${texts.join(',\n\n  ')}\n)\n`

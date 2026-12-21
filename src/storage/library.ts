@@ -22,6 +22,8 @@ export interface Preferences {
   inspector: boolean
   browser: boolean
   keys: boolean
+  /** Sampled instruments may load from the network. */
+  network: boolean
 }
 
 type Write = (project: LocalProject, preferences: Preferences, previous?: string) => Promise<void>
@@ -101,7 +103,8 @@ export function library(report: (state: State) => void, write?: Write, records: 
   const projects = new Map(records.map(project => [project.id, project]))
   // Records from earlier versions lack newer fields. Default each one on its own.
   const preferences: Preferences = {
-    active: '', elapsed: false, devices: true, roll: false, mixer: false, keys: true, inspector: false, browser: false, ...prefs,
+    active: '', elapsed: false, devices: true, roll: false, mixer: false, keys: true, inspector: false, browser: false,
+    network: false, ...prefs,
   }
   let tail = Promise.resolve()
   let latest = 0

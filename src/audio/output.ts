@@ -10,7 +10,8 @@ import type { Engine } from './transport.ts'
 const interval = 0.04
 const latency = 0.05
 
-export function createOutput(cps: number, mix: () => Pattern, report: (error: unknown) => void) {
+/** Before runs after the audio unlocks and before the first beat, for example to load sampled instruments. */
+export function createOutput(cps: number, mix: () => Pattern, report: (error: unknown) => void, before: () => Promise<unknown> = async () => {}) {
   let context: AudioContext
   let clock: Cyclist | undefined
   let ready: Promise<void> | undefined
@@ -96,6 +97,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
         throw error
       })
       await Promise.all([unlocked, ready])
+      await before()
     },
     start(at) {
       if (!clock) throw new Error('Audio is unavailable')

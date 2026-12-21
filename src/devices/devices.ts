@@ -1,4 +1,5 @@
 import { synths, type Parameter } from '../project/read.ts'
+import { sampleSounds } from '../project/sounds.ts'
 import { control, type Control } from './controls.ts'
 
 export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press' | 'pump'
@@ -11,8 +12,8 @@ export interface Section {
   id: string
   name: string
   controls: Control[]
-  /** The sounds this module shapes. It stays visible while its calls are present. */
-  sounds: readonly Sound[]
+  /** The sounds this module shapes, synths or sampled instruments. It stays visible while its calls are present. */
+  sounds: readonly string[]
   /** Calls the module needs from another device, such as Prism's cutoff for a filter envelope. */
   needs?: Parameter[]
   /** Values for switching the module on. */
@@ -54,8 +55,10 @@ export const soundNames: Record<Sound, string> = {
 }
 
 const pitched: Sound[] = ['sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse']
+// SuperDough's sampler follows the pitch envelope, and its filter takes the envelope and LFO like a synth's.
+const sampled = sampleSounds.map(sample => sample.name)
 
-function section(id: string, name: string, keys: Parameter[], start: number[], sounds: readonly Sound[],
+function section(id: string, name: string, keys: Parameter[], start: number[], sounds: readonly string[],
   needs?: Parameter[]): Section {
   return { id, name, controls: keys.map(control), start, sounds, needs }
 }
@@ -64,9 +67,9 @@ export const novaSections: Section[] = [
   section('unison', 'Unison', ['unison', 'detune', 'spread'], [5, 0.18, 0.6], ['supersaw']),
   section('pulse', 'Pulse', ['pw', 'pwrate', 'pwsweep'], [0.5, 0.5, 0.3], ['pulse']),
   section('fm', 'FM', ['fm', 'fmh', 'fmdecay'], [2, 2, 0.4], pitched),
-  section('filter', 'Filter envelope', ['lpenv', 'lpattack', 'lpdecay'], [3, 0.01, 0.3], synths, ['lpf']),
-  section('pitch', 'Pitch envelope', ['penv', 'pattack', 'pdecay'], [12, 0.001, 0.08], [...pitched, 'sbd']),
-  section('lfo', 'Filter LFO', ['lprate', 'lpdepth'], [2, 0.5], synths, ['lpf']),
+  section('filter', 'Filter envelope', ['lpenv', 'lpattack', 'lpdecay'], [3, 0.01, 0.3], [...synths, ...sampled], ['lpf']),
+  section('pitch', 'Pitch envelope', ['penv', 'pattack', 'pdecay'], [12, 0.001, 0.08], [...pitched, 'sbd', ...sampled]),
+  section('lfo', 'Filter LFO', ['lprate', 'lpdepth'], [2, 0.5], [...synths, ...sampled], ['lpf']),
 ]
 
 const nova: Device = {

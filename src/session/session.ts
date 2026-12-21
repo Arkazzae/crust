@@ -7,6 +7,7 @@ import {
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { instrument, trackText } from '../project/instruments.ts'
 import { maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
+import { sampleOf } from '../project/sounds.ts'
 
 export interface SessionData {
   source: string
@@ -347,8 +348,8 @@ export function createSession(source: string, changed: (change: Change) => void 
   /** Replace, add or remove calls in one track as one revision. A sound changes `.s()` in the same revision. */
   function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string) {
     requireClean()
-    if (sound !== undefined && !(synths as readonly string[]).includes(sound)) {
-      throw new RangeError(`Choose one of ${synths.join(', ')}.`)
+    if (sound !== undefined && !(synths as readonly string[]).includes(sound) && !sampleOf(sound)) {
+      throw new RangeError(`Choose one of ${synths.join(', ')}, or a sampled instrument.`)
     }
     const ids = project.tracks.map(identity)
     let next: Score | undefined

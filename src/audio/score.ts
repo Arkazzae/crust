@@ -122,8 +122,9 @@ export function monitorMix(project: Score) {
   }
   const audible = (index: number) => !channels[index].muted &&
     (channels[index].solo || !channels.some(channel => channel.solo))
-  function pattern(tracks = project.tracks) {
-    return stack(...tracks.map((track, i) => audible(i) ? track.pattern : track.pattern.gain(0)))
+  // A track whose sampled instrument has not loaded stays out, so SuperDough never asks for it.
+  function pattern(tracks = project.tracks, playable: (track: Voice) => boolean = () => true) {
+    return stack(...tracks.flatMap((track, i) => !playable(track) ? [] : [audible(i) ? track.pattern : track.pattern.gain(0)]))
   }
   return { channels, audible, pattern, reset, update }
 }

@@ -43,5 +43,7 @@ declare module '@strudel/webaudio' {
   export function registerSynthSounds(): void
   export function getSuperdoughAudioController(): { output: { destinationGain: GainNode }, getOrbit(orbit: number): unknown }
   export function resetGlobalEffects(): void
+  export function samples(map: object, base: string): Promise<void>
+  export function loadBuffer(url: string, context: BaseAudioContext, sound?: string): Promise<AudioBuffer>
   export function webaudioOutput(event: import('@strudel/core').Hap, time: number, cps: number): Promise<void>
 }

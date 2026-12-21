@@ -1,7 +1,7 @@
 import { stack } from '@strudel/core'
 import { renderPattern } from '../audio/render.ts'
 import { describeMaster, isFlat, type Master } from '../audio/master.ts'
-import { stemPattern, type Score } from '../audio/score.ts'
+import { stemPattern, type Score, type Voice } from '../audio/score.ts'
 import { encodeFlac } from '../export/flac.ts'
 import { encodeMidi } from '../export/midi.ts'
 import { encodeMp3 } from '../export/mp3.ts'
@@ -9,6 +9,8 @@ import { midiTracks } from '../export/notes.ts'
 import { canEncodeOpus, encodeOpus, opusRate } from '../export/opus.ts'
 import { encodeWav, normalize, peak, type Audio, type Depth } from '../export/wav.ts'
 import type { Session } from '../session/session.ts'
+import { orbitOf } from '../project/orbits.ts'
+import { sampleOf } from '../project/sounds.ts'
 import { safeName, save } from '../storage/files.ts'
 import { create, get } from './dom.ts'
 
@@ -20,6 +22,8 @@ export interface ExportActions {
   release(): void
   /** The master set in the mixer. */
   master(): Master
+  /** Load the sampled instruments of these tracks, asking first if needed. False when they are not ready. */
+  sounds(tracks: readonly Voice[]): Promise<boolean>
 }
 
 const qualities: Record<Format, [string, string][]> = {
@@ -136,6 +140,13 @@ export function mountExport(session: Session, actions: ExportActions) {
       save(name + '.mid', new Blob([data], { type: types.midi }))
       return 'Exported MIDI.'
     }
+    // A selected-track export also plays the tracks that duck it, silently, so their sounds must load too.
+    const orbit = orbitOf(tracks[0])
+    const heard = scope !== 'track' ? project.tracks
+      : project.tracks.filter(track => track === tracks[0] || track.controls.duckorbit?.value === orbit)
+    if (heard.some(track => sampleOf(track.synth))) status.textContent = 'Loading sampled instruments…'
+    if (!await actions.sounds(heard)) throw new Error('Load the sampled instruments to export them, or give their tracks a synth.')
+    status.textContent = ''
     const level = Number(quality.value)
     const jobs = scope === 'mix'
       ? [{ name: title, pattern: stack(...tracks.map(track => track.pattern)) }]

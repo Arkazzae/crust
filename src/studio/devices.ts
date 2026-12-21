@@ -16,6 +16,7 @@ export interface DeviceActions {
   code(range: Span): void
   report(error: unknown): void
   savePreset(item: Device, values: Preset): void
+  sounds(): void
 }
 
 
@@ -133,6 +134,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     code: range => actions.code(range),
     report: error => actions.report(error),
     savePreset: (item, values) => actions.savePreset(item, values),
+    sounds: () => actions.sounds(),
   })
   get('save-preset').onclick = () => actions.savePreset(current, named(current))
 
