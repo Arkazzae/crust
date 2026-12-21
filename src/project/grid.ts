@@ -196,10 +196,14 @@ export function full(bars: readonly { tokens: readonly string[], values: readonl
   return bars.every(bar => bar.tokens.every((token, i) => !isOnset(token) || (bar.values[i] ?? 1) === 1))
 }
 
+/** One bar's velocities as a group of steps. */
+export function velocityBar(bar: { tokens: readonly string[], values: readonly number[] }) {
+  return `[${velocityTokens(bar.tokens, bar.values).join(' ')}]`
+}
+
 /** A .velocity() call for whole bars, quoted like the note pattern. */
 export function velocityCall(bars: readonly { tokens: readonly string[], values: readonly number[] }[], quote = '"') {
-  const text = bars.map(bar => `[${velocityTokens(bar.tokens, bar.values).join(' ')}]`).join(' ')
-  return `.velocity(${quote}<${text}>${quote})`
+  return `.velocity(${quote}<${bars.map(velocityBar).join(' ')}>${quote})`
 }
 
 // Write the velocity of each note that starts in the bar. A number equal in value stays as typed.

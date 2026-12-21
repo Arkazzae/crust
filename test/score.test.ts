@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { alongRoute, score, monitorMix } from '../src/audio/score.ts'
+import { alongRoute, barPattern, score, monitorMix } from '../src/audio/score.ts'
 import { createRoute } from '../src/audio/route.ts'
 import { readProject } from '../src/project/read.ts'
 
@@ -60,7 +60,7 @@ test('the mix follows the transport round a range of bars without losing or doub
   const notes = Array.from({ length: 4 }, (_, i) => `[c${i + 1} ~ ~ e${i + 1}]`).join(' ')
   const pattern = monitorMix(score(`stack(\nnote("<${notes}>").s("sine").orbit(1)\n)`)).pattern()
   const heard = (from: number, to: number, step: number, route?: (cycle: number) => number, origin = 0) => {
-    const played = (route ? alongRoute(pattern, route) : pattern).early(origin)
+    const played = (route ? alongRoute(() => pattern, route) : pattern).early(origin)
     const found: [number, string, number][] = []
     // The scheduler asks for a small window at a time, with a float for each edge.
     for (let i = 0; from + i * step < to; i++) {
@@ -85,4 +85,27 @@ test('the mix follows the transport round a range of bars without losing or doub
   whole.follow(0, undefined, 4)
   assert.equal(whole.straight, true)
   assert.deepEqual(heard(0, 9, step, whole.at), heard(0, 9, step))
+})
+
+test('one bar of a take sounds as it will once it is written, also while a dial turns', () => {
+  const rests = (count: number) => Array(count).fill('~').join(' ')
+  const text = (first: string, velocity = '') =>
+    `stack(\nnote("<[${first}] [${rests(16)}]>")${velocity}.s("sawtooth").lpf(900).room(0.2).orbit(3)\n)`
+  const before = score(text(rests(16))).tracks[0]
+  const tokens = ['c3', '_', '[e3,g3]', ...Array(13).fill('~')]
+  const values = [0.5, 1, 0.25, ...Array(13).fill(1)]
+  const after = score(text(tokens.join(' '), `.velocity("<[0.5 ~ 0.25 ${rests(13)}] [${rests(16)}]>")`)).tracks[0]
+  const heard = (pattern: typeof after.pattern, cycle: number) =>
+    pattern.queryArc(cycle, cycle + 1).map(hap => [Number(hap.whole.begin) - cycle, Number(hap.duration), { ...hap.value }])
+  const bar = barPattern(before, { tokens, values })
+  assert.equal(heard(after.pattern, 0).length, 3)
+  assert.deepEqual(heard(bar, 0), heard(after.pattern, 0))
+  // It holds one bar, so the cycle it is asked for in does not matter.
+  assert.deepEqual(heard(bar, 5), heard(after.pattern, 0))
+  const turned = barPattern(before, { tokens, values }, { control: 'lpf', value: 400 })
+  assert.deepEqual(heard(turned, 0), heard(after.pattern.lpf(400), 0))
+  // The mix can differ from one cycle to the next, on the transport's own count.
+  const layered = alongRoute(cycle => cycle < 5 ? before.pattern : bar, cycle => cycle % 2)
+  assert.deepEqual([4, 5, 6].map(cycle => layered.queryArc(cycle, cycle + 1).filter(hap => hap.hasOnset()).length), [0, 3, 3])
+  assert.equal(Number(layered.queryArc(6, 7)[0].whole.begin), 6)
 })

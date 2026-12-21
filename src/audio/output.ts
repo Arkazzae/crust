@@ -21,7 +21,8 @@ const clickPattern = () => note(mini('c6 g5 g5 g5')).s('sine').decay(0.05).susta
   .withValue(value => ({ ...value, click: true }))
 
 /** Before runs after the audio unlocks and before the first beat, for example to load sampled instruments. */
-export function createOutput(cps: number, mix: () => Pattern, report: (error: unknown) => void, before: () => Promise<unknown> = async () => {}) {
+export function createOutput(cps: number, mix: (cycle?: number) => Pattern, report: (error: unknown) => void,
+  before: () => Promise<unknown> = async () => {}) {
   let context: AudioContext
   let clock: Cyclist | undefined
   let ready: Promise<void> | undefined
@@ -32,6 +33,8 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   let clicks: Clicks = 'off'
   // Which bar plays in each cycle while the transport loops over part of the project.
   let route: ((cycle: number) => number) | undefined
+  // Whether the mix can change from one cycle to the next, as it does while a take overdubs.
+  let layered = false
   // The last note scheduled and the time it sounds, which ties the audio clock to the transport's cycles.
   let anchor: { cycle: number, time: number } | undefined
   let volume = 0.72
@@ -105,13 +108,25 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
 
   function refresh() {
     if (!clock) return
-    const music = route ? alongRoute(mix(), route) : mix()
+    let music: Pattern
+    if (layered) music = alongRoute(mix, route ?? (cycle => cycle))
+    else {
+      const whole = mix()
+      music = route ? alongRoute(() => whole, route) : whole
+    }
     void clock.setPattern((clicks === 'off' ? music : stack(music, clickPattern())).early(origin)).catch(report)
   }
 
   function setClicks(next: Clicks) {
     if (next === clicks) return
     clicks = next
+    refresh()
+  }
+
+  /** Ask for the mix again in every cycle, by the transport's own count, or play one mix throughout. */
+  function setLayered(next: boolean) {
+    if (next === layered) return
+    layered = next
     refresh()
   }
 
@@ -191,7 +206,7 @@ export function createOutput(cps: number, mix: () => Pattern, report: (error: un
   }
 
   return {
-    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, cycleAt, timeAt,
+    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, setLayered, cycleAt, timeAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */

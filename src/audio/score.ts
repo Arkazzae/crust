@@ -1,11 +1,15 @@
 import { note, Pattern, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
-import { readGrid, type Bar } from '../project/grid.ts'
+import { full, readGrid, velocityBar, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { orbitOf } from '../project/orbits.ts'
 import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
-function toPattern(track: Track) {
+type Sound = Pick<Track, 'notes' | 'synth' | 'controls'> & {
+  velocity?: Pick<NonNullable<Track['velocity']>, 'text' | 'literal'>
+}
+
+function toPattern(track: Sound) {
   let pattern = note(mini(track.notes))
   if (track.velocity) {
     let levels
@@ -130,14 +134,28 @@ export function monitorMix(project: Score) {
 }
 
 /**
- * The mix as the transport plays it when it loops over some of the bars. The route gives the project's position at
- * each cycle, always whole bars away, so a note keeps its place in the bar and its time on the transport's own count.
+ * The mix as the transport plays it when it loops over some of the bars, or when a take changes it from one pass to
+ * the next. The route gives the project's position at each cycle, always whole bars away, so a note keeps its place in
+ * the bar and its time on the transport's own count. The mix is asked for on every cycle, by its number.
  */
-export function alongRoute(pattern: Pattern, route: (cycle: number) => number) {
+export function alongRoute(mix: (cycle: number) => Pattern, route: (cycle: number) => number) {
   return new Pattern(state => {
     const cycle = Number(state.span.begin)
-    return pattern.late(Math.round(cycle - route(cycle))).query(state)
+    return mix(Math.floor(cycle)).late(Math.round(cycle - route(cycle))).query(state)
   }).splitQueries()
+}
+
+/**
+ * A track that plays one bar of steps in every cycle, with its own sound. A dial that is turning is heard at the value
+ * it shows, as in the rest of the mix.
+ */
+export function barPattern(track: Voice, bar: { tokens: readonly string[], values: readonly number[] },
+  dial?: { control: Parameter, value: number }) {
+  const pattern = toPattern({
+    synth: track.synth, controls: track.controls, notes: `[${bar.tokens.join(' ')}]`,
+    velocity: full([bar]) ? undefined : { text: velocityBar(bar), literal: track.literal },
+  })
+  return dial ? pattern[dial.control](dial.value) : pattern
 }
 
 /**

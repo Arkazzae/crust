@@ -698,6 +698,11 @@ export function createSession(source: string, changed: (change: Change) => void 
     get canRedo() { return !dirty() && future.length > 0 },
     /** A control's applied value, or the value a gesture is auditioning. */
     controlAt,
+    /** The control a gesture is auditioning on a track, if any. */
+    dialAt(index: number) {
+      return preview?.index === index && preview.control && preview.value !== undefined
+        ? { control: preview.control, value: preview.value } : undefined
+    },
     /** The velocity of each step in one bar, from 0 to 1. Only steps that start a note use theirs. */
     velocitiesAt,
     /** The notes of one bar, including a pending audition. */

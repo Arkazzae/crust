@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { placeTake, type TakeBar } from '../src/live/take.ts'
+import { placeTake, takeBar, type TakeBar } from '../src/live/take.ts'
 
 const rests = () => Array<string>(16).fill('~')
 const ones = () => Array<number>(16).fill(1)
@@ -107,4 +107,30 @@ test('a loop over some bars folds the take into them and leaves the others alone
   assert.deepEqual(added.bars[3], bars[3])
   assert.equal(added.counts.cut, 1)
   assert.equal(added.recorded, 4)
+})
+
+test('an overdub plays each pass in the next one, and never again in the pass that recorded it', () => {
+  const bars = [bar({ 0: 'a3' }), bar({ 0: 'c3', 1: '_', 2: '_' })]
+  // Bar 2 alone repeats, from halfway through it.
+  const route = (cycle: number) => cycle < 2 ? cycle : 1 + (cycle - 2) % 1
+  const options = { from: 1.5, length: 2, count: 16, route }
+  const notes = [
+    { pitch: 60, velocity: 0.5, start: 1.76, end: 1.8 },
+    // Played a little before the bar line, so it belongs to the first step of the next pass.
+    { pitch: 64, velocity: 1, start: 2.98, end: 2.99 },
+    { pitch: 62, velocity: 1, start: 3.13, end: 3.2 },
+  ]
+  const steps = (cycle: number) => at(takeBar(notes, bars, cycle, options).tokens)
+  const c = { 0: 'c3', 1: '_', 2: '_' }
+  assert.deepEqual(steps(1), c)
+  assert.deepEqual(steps(2), { ...c, 12: 'c4' })
+  assert.equal(takeBar(notes, bars, 2, options).values[12], 0.5)
+  assert.deepEqual(steps(3), { ...c, 12: 'c4' }, 'the early note sounds only from the player here')
+  assert.deepEqual(steps(4), { 0: '[c3,e4]', 1: '_', 2: 'd4', 12: 'c4' })
+  // What the last pass played is what the end of the take writes.
+  assert.deepEqual(takeBar(notes, bars, 4, options), placeTake(notes, bars, { ...options, to: 4, mode: 'overdub' }).bars[1])
+  // Over the whole project a bar comes round after all the others.
+  const whole = { from: 0, length: 2, count: 16 }
+  const once = [{ pitch: 60, velocity: 1, start: 0.25, end: 0.3 }]
+  assert.deepEqual([0, 1, 2].map(cycle => at(takeBar(once, bars, cycle, whole).tokens)), [{ 0: 'a3' }, c, { 0: 'a3', 4: 'c4' }])
 })
