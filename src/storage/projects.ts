@@ -1,6 +1,6 @@
 import { score, type Score } from '../audio/score.ts'
 import { identity, newId } from '../project/identity.ts'
-import { bars, steps } from '../project/read.ts'
+import { ticks } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get } from '../studio/dom.ts'
 import { blankProject, describe, download, readFile } from './files.ts'
@@ -27,8 +27,9 @@ export function reportStorage(state: State) {
 function restore(record: LocalProject) {
   const ids = record.ids.map(identity)
   const keys = ids.flatMap(item => [item.id, ...item.clips])
-  if (ids.some(item => item.clips.length !== bars) || keys.some(key => typeof key !== 'string')
-    || new Set(keys).size !== keys.length || !Number.isInteger(record.step) || record.step < 0 || record.step >= steps
+  // The score checks that every track has a clip ID for each bar.
+  if (keys.some(key => typeof key !== 'string')
+    || new Set(keys).size !== keys.length || !Number.isInteger(record.step) || record.step < 0 || record.step >= ticks
     || (record.draft !== undefined && typeof record.draft !== 'string')) throw new Error('Invalid local project data.')
   return score(record.source, undefined, ids)
 }

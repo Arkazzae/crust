@@ -1,6 +1,6 @@
 import type { Voice } from '../audio/score.ts'
 import { highest, lowest, midi, noteName, rest } from '../project/grid.ts'
-import { bars, steps } from '../project/read.ts'
+import { ticks } from '../project/read.ts'
 import { create, get, pad, pressed } from './dom.ts'
 import type { BarEditor } from './keys.ts'
 
@@ -29,6 +29,8 @@ export function mountRoll(editor: BarEditor) {
   let cursor = { row: 0, step: 0 }
 
   const index = () => session.selected
+  // A rule has no steps of its own, so its cells follow the ruler.
+  const steps = () => track?.grid?.[bar]?.steps.length ?? ticks
   const visible = () => !root.hidden
   const events = () => track!.events.filter(event => event.start >= bar && event.start < bar + 1)
 
@@ -49,7 +51,7 @@ export function mountRoll(editor: BarEditor) {
   }
 
   function move(row: number, step: number) {
-    const target = { row: Math.max(0, Math.min(rows - 1, row)), step: Math.max(0, Math.min(steps - 1, step)) }
+    const target = { row: Math.max(0, Math.min(rows - 1, row)), step: Math.max(0, Math.min(steps() - 1, step)) }
     cells[cursor.row][cursor.step].tabIndex = -1
     cursor = target
     const next = cells[target.row][target.step]
@@ -62,6 +64,7 @@ export function mountRoll(editor: BarEditor) {
     const editable = !!track!.grid
     piano.replaceChildren()
     piano.style.setProperty('--rows', String(rows))
+    piano.style.setProperty('--steps', String(steps()))
     piano.setAttribute('aria-label', `${track!.name}, bar ${bar + 1}`)
     cells = []
     for (let row = 0; row < rows; row++) {
@@ -70,10 +73,10 @@ export function mountRoll(editor: BarEditor) {
       const sharp = name.includes('#')
       piano.append(create('span', 'pitch' + (sharp ? ' sharp' : '') + (pitch % 12 ? '' : ' octave'), name.toUpperCase()))
       const line: HTMLButtonElement[] = []
-      for (let step = 0; step < steps; step++) {
+      for (let step = 0; step < steps(); step++) {
         const cell = create(editable ? 'button' : 'span', 'cell') as HTMLButtonElement
         cell.classList.toggle('sharp', sharp)
-        cell.classList.toggle('beat', step % 4 === 0)
+        cell.classList.toggle('beat', step % (steps() / 4) === 0)
         if (editable) {
           cell.tabIndex = -1
           cell.setAttribute('aria-label', `${name.toUpperCase()}, step ${step + 1}`)
@@ -137,17 +140,19 @@ export function mountRoll(editor: BarEditor) {
   }
   down.onclick = () => shift(-12)
   up.onclick = () => shift(12)
-  get('roll-back').onclick = () => editor.focus((bar + bars - 1) % bars)
-  get('roll-next').onclick = () => editor.focus((bar + 1) % bars)
+  const bars = () => session.project.length
+  get('roll-back').onclick = () => editor.focus((bar + bars() - 1) % bars())
+  get('roll-next').onclick = () => editor.focus((bar + 1) % bars())
   get('roll-code').onclick = () => editor.code()
 
   return {
     show(next: Voice, at: number) {
+      const before = steps()
       const moved = next.id !== track?.id || at !== bar
       track = next
       bar = at
       if (!visible()) return
-      if (moved || piano.childElementCount === 0) {
+      if (moved || piano.childElementCount === 0 || before !== steps()) {
         fit()
         build()
       } else paint()

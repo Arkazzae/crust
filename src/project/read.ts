@@ -1,7 +1,9 @@
 import { parse, type CallExpression, type Expression } from 'acorn'
 
-export const bars = 8
-export const steps = 16
+/** A project's length in bars when no track sets one. */
+export const defaultBars = 8
+/** Positions per bar on the ruler, for cues and seeking. Tracks may use a finer grid. */
+export const ticks = 16
 export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse', 'white', 'pink', 'brown'] as const
 export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],

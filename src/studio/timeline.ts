@@ -1,4 +1,4 @@
-import { bars, steps, type Parameter, type Span } from '../project/read.ts'
+import { ticks, type Parameter, type Span } from '../project/read.ts'
 import { rest } from '../project/grid.ts'
 import type { Restored, Session, Slot } from '../session/session.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
@@ -9,14 +9,13 @@ import { bindFader } from './fader.ts'
 
 export const palette = ['#f58d63', '#ecc66b', '#b5a0f4', '#7acfb3', '#88bafb', '#e88faf', '#b9ce7a', '#71ccd7']
 const zooms = [1, 2, 4]
-const total = bars * steps
 
 export function timeLabel(position: number, bpm: number, elapsed: boolean) {
   if (elapsed) {
     const tenths = Math.floor(position * 2400 / bpm)
     return `${pad(Math.floor(tenths / 600))}:${pad(Math.floor(tenths / 10) % 60)}.${tenths % 10}`
   }
-  const index = Math.floor(position * steps) % steps
+  const index = Math.floor(position * ticks) % ticks
   return `${pad(Math.floor(position) + 1)}.${1 + Math.floor(index / 4)}.${1 + index % 4}`
 }
 
@@ -26,7 +25,7 @@ function pitch(note: string) {
 }
 
 // Paint the lane once per resize. A separate DOM playhead tracks the audio clock.
-function paint(canvas: HTMLCanvasElement, track: Voice, color: string) {
+function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: number) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   const scale = Math.min(3, Math.max(2, devicePixelRatio))
@@ -71,13 +70,24 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string) {
 
 function mountRuler(seek: (at: number) => void, invalidate: () => void) {
   const range = get<HTMLInputElement>('seek')
-  const labels = Array.from({ length: bars }, (_, index) => create('span', '', pad(index + 1)))
-  get('marks').append(...labels)
+  let bars = 0
+  let total = 0
+  let labels: HTMLElement[] = []
   let preview: number | undefined
+  let last = -1
+  function measure(length: number) {
+    if (length === bars) return
+    bars = length
+    total = bars * ticks
+    labels = Array.from({ length: bars }, (_, index) => create('span', '', pad(index + 1)))
+    get('marks').replaceChildren(...labels)
+    range.max = String(total - 1)
+    last = -1
+  }
   function move(event: PointerEvent) {
     const rect = range.getBoundingClientRect()
     const step = Math.floor((event.clientX - rect.left) / rect.width * total)
-    preview = Math.max(0, Math.min(total - 1, step)) / steps
+    preview = Math.max(0, Math.min(total - 1, step)) / ticks
     invalidate()
   }
   range.onpointerdown = event => {
@@ -108,22 +118,21 @@ function mountRuler(seek: (at: number) => void, invalidate: () => void) {
     }
   }
   range.oninput = () => {
-    if (preview === undefined) seek(range.valueAsNumber / steps)
+    if (preview === undefined) seek(range.valueAsNumber / ticks)
   }
   const cursor = get('cursor')
-  let last = -1
-  return (position: number) => {
+  return { measure, render(position: number) {
     const time = preview ?? position
-    const step = Math.floor(time * steps)
+    const step = Math.floor(time * ticks)
     cursor.style.left = `${time * 100 / bars}%`
     if (last !== step) {
       last = step
       range.valueAsNumber = step
-      range.setAttribute('aria-valuetext', `Bar ${Math.floor(time) + 1}, step ${step % steps + 1}`)
+      range.setAttribute('aria-valuetext', `Bar ${Math.floor(time) + 1}, step ${step % ticks + 1}`)
       labels.forEach((label, index) => label.classList.toggle('current', index === Math.floor(time)))
     }
     return time
-  }
+  } }
 }
 
 
@@ -167,7 +176,7 @@ function row(track: Voice, i: number) {
   const canvas = create('canvas')
   canvas.setAttribute('aria-hidden', 'true')
   lane.append(canvas)
-  const clips = Array.from({ length: bars }, (_, bar) => {
+  const clips = track.clips.map((_, bar) => {
     const clip = create('button')
     clip.setAttribute('aria-label', `Cue ${track.name}, bar ${bar + 1}`)
     clip.dataset.clipId = track.clips[bar]
@@ -206,7 +215,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   const resize = new ResizeObserver(entries => {
     for (const entry of entries) {
       const item = rows.find(r => r.canvas === entry.target)
-      if (item) paint(item.canvas, item.voice, item.color)
+      if (item) paint(item.canvas, item.voice, item.color, session.project.length)
     }
   })
 
@@ -372,7 +381,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
           event.preventDefault()
           const to = {
             track: Math.max(0, Math.min(rows.length - 1, i + delta[0])),
-            bar: Math.max(0, Math.min(bars - 1, bar + delta[1])),
+            bar: Math.max(0, Math.min(session.project.length - 1, bar + delta[1])),
           }
           if (!event.altKey) navigate(to)
           else if (!move(here, to, event.shiftKey)) return
@@ -427,9 +436,11 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       item.header.remove()
       item.lane.remove()
     }
-    const { tracks } = session.project
+    const { tracks, length } = session.project
     get('count').textContent = pad(tracks.length)
     root.style.setProperty('--tracks', String(tracks.length))
+    root.style.setProperty('--bars', String(length))
+    ruler.measure(length)
     root.classList.toggle('crowded', tracks.length > 5)
     rows = tracks.map(row)
     rows.forEach((item, i) => {
@@ -444,12 +455,13 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
 
   // Note edits keep every element, so keyboard focus survives the change.
   function refresh() {
-    const { tracks } = session.project
-    if (tracks.length !== rows.length || tracks.some((track, i) => track.id !== rows[i].id)) return rebuild()
+    const { tracks, length } = session.project
+    if (tracks.length !== rows.length || tracks.some((track, i) => track.id !== rows[i].id)
+      || rows.some(item => item.clips.length !== length)) return rebuild()
     rows.forEach((item, i) => {
       const changed = item.voice.events !== tracks[i].events || item.voice.synth !== tracks[i].synth
       item.voice = tracks[i]
-      if (changed) paint(item.canvas, item.voice, item.color)
+      if (changed) paint(item.canvas, item.voice, item.color, length)
       fill(item)
     })
     if (session.selected !== selected) select(session.selected)
@@ -490,7 +502,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
 
   function clear() {
     if (!current().grid) return
-    editor.edit(Array(steps).fill(rest))
+    editor.edit(Array(session.notesAt(selected, session.bar).length).fill(rest))
     say(`Cleared ${current().name} bar ${session.bar + 1}`)
   }
 
@@ -498,7 +510,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   function reveal(position: number) {
     if (zoom === 1 || !rows.length) return
     const rail = rows[0].header.offsetWidth
-    const x = rail + position / bars * (root.scrollWidth - rail)
+    const x = rail + position / session.project.length * (root.scrollWidth - rail)
     if (x < root.scrollLeft + rail || x > root.scrollLeft + root.clientWidth - 16) {
       root.scrollLeft = x - rail - 8
     }
@@ -554,7 +566,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       updateMix()
     },
     render(position: number) {
-      const time = ruler(position)
+      const time = ruler.render(position)
       const bar = Math.floor(time)
       if (bar !== playbar) {
         playbar = bar
@@ -563,7 +575,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
           showBar()
         }
       }
-      const step = Math.floor(time * steps)
+      const step = Math.floor(time * ticks * 2)
       if (step !== lastStep) {
         lastStep = step
         keys.render(time)

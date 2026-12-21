@@ -1,4 +1,4 @@
-import { bars, steps, type Span, type Track } from './read.ts'
+import { defaultBars, type Span, type Track } from './read.ts'
 
 export type Step = Span & { note: string }
 export type Bar = Span & { steps: Step[] }
@@ -7,6 +7,8 @@ export type Patch = Span & { text: string }
 export const rest = '~'
 export const lowest = 24
 export const highest = 107
+/** Steps in each bar of an editable track. */
+export const resolution = 16
 const names = ['c', 'c#', 'd', 'd#', 'e', 'f', 'f#', 'g', 'g#', 'a', 'a#', 'b']
 const offsets: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
 const token = /^(?:~|[a-g][#b]?[0-8])$/i
@@ -28,20 +30,20 @@ export function noteName(value: number) {
 
 // Studio edits one shape: eight bracketed bars of sixteen pitches or rests
 // inside <…>. Every other playable rule stays read-only until edited in Code.
-export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>): Bar[] | undefined {
+export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>, length = defaultBars): Bar[] | undefined {
   if (track.controls.fast || track.controls.slow) return
   const { notes } = track
   const outer = /^\s*<([^<>]*)>\s*$/.exec(notes)
   if (!outer || outer[1].replace(/\[[^[\]]*\]/g, '').trim()) return
   const groups = [...notes.matchAll(/\[([^[\]]*)\]/g)]
-  if (groups.length !== bars) return
+  if (groups.length !== length) return
   // The reader rejects escapes, so the literal's text starts one character after its quote.
   const base = track.literal.start + 1
   const grid: Bar[] = []
   for (const group of groups) {
     const start = base + group.index
     const items = [...group[1].matchAll(/\S+/g)]
-    if (items.length !== steps || items.some(item => !isNote(item[0]))) return
+    if (items.length !== resolution || items.some(item => !isNote(item[0]))) return
     grid.push({
       start, end: start + group[0].length,
       steps: items.map(item => ({
@@ -54,9 +56,9 @@ export function readGrid(track: Pick<Track, 'notes' | 'literal' | 'controls'>): 
   return grid
 }
 
-export function checkNotes(notes: readonly string[]) {
-  if (notes.length !== steps || !notes.every(isNote)) {
-    throw new RangeError(`Use ${steps} pitches with an octave or rests (~).`)
+export function checkNotes(notes: readonly string[], count = resolution) {
+  if (notes.length !== count || !notes.every(isNote)) {
+    throw new RangeError(`Use ${count} pitches with an octave or rests (~).`)
   }
 }
 

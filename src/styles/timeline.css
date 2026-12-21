@@ -49,7 +49,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .caption { justify-content: space-between; padding: 0 12px; color: var(--soft); font-size: 12px }
 .caption span span, .caption > span + span { font: 11px var(--mono) }
 #ruler { position: relative; background: #1d1e20; border-top: 2px solid #8e5536; border-bottom: 1px solid #343538 }
-#marks, .lane { display: grid; grid-template-columns: repeat(8, 1fr) }
+#marks, .lane { display: grid; grid-template-columns: repeat(var(--bars, 8), 1fr) }
 #marks { height: 100% }
 #marks span {
   color: #b6b7ba; border-right: 1px solid #414246;
