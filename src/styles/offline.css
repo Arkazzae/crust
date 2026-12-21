@@ -1,0 +1,12 @@
+/* A new version waits under the header until the person reloads, like the sampled instruments note. */
+#update-note {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 0.75rem; min-height: 2.375rem; padding: 0.25rem 0.9375rem;
+  color: var(--ink); background: var(--panel); border-bottom: 1px solid #111; font-size: 0.8125rem; line-height: 1.4;
+}
+#update-note button { flex: none; height: 1.75rem; padding: 0 0.75rem; border-radius: 0.25rem; color: #1d1918; background: var(--orange); font-weight: 560 }
+#update-note button:hover { background: #ffa16e }
+#update-note .later { color: var(--soft); background: none; font-weight: 500 }
+#update-note .later:hover { color: white; background: #ffffff0f }
+@media (max-width: 600px) {
+  #update-note { justify-content: space-between; padding: 0.375rem 0.625rem; font-size: 0.75rem }
+}

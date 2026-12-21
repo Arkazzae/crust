@@ -9,12 +9,13 @@ function add(file: string, name = file) {
 }
 
 for (const path of ['index.html', 'package.json', 'package-lock.json', 'tsconfig.json',
-  'vite.config.ts', 'playwright.config.ts', 'scripts/source.ts', 'docs/assets/mark.svg',
-  'docs/assets/wordmark.svg', 'LICENSE']) add(path)
+  'vite.config.ts', 'playwright.config.ts', 'scripts/source.ts', 'scripts/offline.ts', 'scripts/icons.ts',
+  'docs/assets/mark.svg', 'docs/assets/wordmark.svg', 'LICENSE']) add(path)
 
-for (const dir of ['src', 'test']) {
+// The manifest and its icons are copied to the site as they are. The install screenshots stay out.
+for (const dir of ['src', 'test', 'public']) {
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile() || !/\.(ts|css|strudel)$/.test(entry.name)) continue
+    if (!entry.isFile() || !/\.(ts|css|strudel|webmanifest|png)$/.test(entry.name) || /screenshots/.test(entry.parentPath)) continue
     const path = entry.parentPath.replaceAll('\\', '/') + '/' + entry.name
     add(path)
   }

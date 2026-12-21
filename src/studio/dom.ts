@@ -40,11 +40,12 @@ import guitar from '@phosphor-icons/core/assets/regular/guitar.svg?raw'
 import sawtooth from '@phosphor-icons/core/assets/regular/wave-sawtooth.svg?raw'
 import search from '@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw'
 import check from '@phosphor-icons/core/assets/regular/check.svg?raw'
+import app from '@phosphor-icons/core/assets/regular/app-window.svg?raw'
 
 const icons = {
   add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat,
   sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll, power, out, faders, sidebar,
-  sine, record, waveform, guitar, sawtooth, search, check,
+  sine, record, waveform, guitar, sawtooth, search, check, app,
 }
 
 export function initIcons() {

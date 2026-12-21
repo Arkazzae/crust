@@ -20,6 +20,7 @@ import { mountPresets } from './studio/presets.ts'
 import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
 import { mountDirect } from './studio/direct.ts'
+import { mountOffline } from './pwa/offline.ts'
 import { get, initIcons, pressed } from './studio/dom.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
@@ -538,7 +539,8 @@ async function openStudio() {
 }
 
 initIcons()
-void openStudio().catch(error => {
+// The service worker registers after the Studio opens, so keeping files offline never delays the first play.
+void openStudio().then(mountOffline).catch(error => {
   console.error(error)
   get('error').textContent = 'Could not open Studio. Reload the page to try again.'
   get('error').hidden = false

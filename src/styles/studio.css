@@ -6,6 +6,7 @@
 @import './mixer.css';
 @import './sides.css';
 @import './direct.css';
+@import './offline.css';
 
 @font-face {
   font-family: Archivo;
