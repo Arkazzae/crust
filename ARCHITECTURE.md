@@ -124,6 +124,14 @@ The [encoders](src/export/) work on plain sample arrays and need no browser APIs
 
 Soundfonts and wavetables are left out for now. Soundfonts need the `@strudel/soundfonts` package and a second host, and the wavetables the REPL loads state no licence.
 
+## Offline
+
+[The service worker](src/pwa/worker.ts) is written by hand. After `vite build`, [scripts/offline.ts](scripts/offline.ts) strips its types and writes `dist/sw.js` with the list of built files and a version, a hash of the worker and every listed file. A build that changes no byte keeps the version, so returning visitors download nothing. On install the worker fetches the list past the HTTP cache. It answers requests for those files from its cache and navigations to the site with `index.html`. Everything else goes to the network: sampled instruments, the source archive and the screenshots the install dialog shows.
+
+A new worker waits instead of taking over a page that runs older code. [The page](src/pwa/offline.ts) shows the update bar, and **Reload** tells the worker to take over, then reloads once it controls the page. On activation the worker deletes the caches of other versions and controls open tabs, so a tab that did not ask is told that Crust was updated in another tab. The page registers the worker only in a production build, after Studio opens, so the first visit does not wait for the download. It checks for an update when the tab becomes visible, at most once an hour.
+
+[scripts/icons.ts](scripts/icons.ts) renders the app icons from the mark. Playwright blocks service workers in every spec, so a run never gets files cached by the previous one. [The PWA spec](test/browser/pwa.spec.ts) allows them to check the manifest and its images, playing and opening Code offline, the update bar and the install item. The Pages workflow compares `sw.js` and the manifest with the live site like every other file.
+
 ## Input and dependencies
 
 Project files are data. Validate their shape, sizes and parameter ranges before changing the current session. Opening a file must never execute arbitrary JavaScript. Keep unrecognized source intact and explain which expressions are available in Code only. Include the Strudel copyright, license and corresponding source with integrated builds.
