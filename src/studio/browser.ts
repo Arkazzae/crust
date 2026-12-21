@@ -106,6 +106,7 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
       pressed(button, name === preset)
       button.onclick = () => attempt(() => {
         actions.showDevices()
+        actions.rack.show(device.name)
         actions.rack.usePreset(name)
       })
       return [asset('preset:' + device.id + ':' + name, button)]
@@ -123,6 +124,13 @@ export function mountBrowser(session: Session, actions: BrowserActions) {
   }
 
   search.oninput = render
+  // Escape clears the search first. On an empty field it reaches the drawer.
+  search.onkeydown = event => {
+    if (event.key !== 'Escape' || !search.value) return
+    event.preventDefault()
+    search.value = ''
+    render()
+  }
   return {
     render,
     focusSearch() {

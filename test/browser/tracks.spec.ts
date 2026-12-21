@@ -89,3 +89,15 @@ test('a project with one track keeps it', async ({ page }) => {
   await expect(remove).toBeDisabled()
   await check()
 })
+
+test('the add menu opens inside a small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  const check = await open(page)
+  await page.locator('#add-track summary').click()
+  const box = (await page.locator('#add-track .menu').boundingBox())!
+  expect(box.x).toBeGreaterThanOrEqual(0)
+  expect(box.x + box.width).toBeLessThanOrEqual(320)
+  await page.getByRole('button', { name: 'Add Pulse Drum track' }).click()
+  await expect(page.locator('#count')).toHaveText('06')
+  await check()
+})

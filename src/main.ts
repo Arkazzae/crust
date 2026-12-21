@@ -46,14 +46,25 @@ async function openStudio() {
   const mix = monitorMix(session.project)
   const audio = createOutput(session.project.cps, () => mix.pattern(session.audibleTracks), report)
   const transport = createTransport(audio.engine, report, invalidate)
-  const devices = mountDevices(session, 'Prism', { pick: saveView, code: range => code.edit(range), report: warn })
+  // The Browser lists presets for the device shown in the rack.
+  let deviceShown = () => {}
+  const devices = mountDevices(session, 'Prism', {
+    pick() {
+      saveView()
+      deviceShown()
+    },
+    code: range => code.edit(range),
+    report: warn,
+  })
   // The timeline reports mute and solo before the mixer below exists.
   let mixer: ReturnType<typeof mountMixer> | undefined
+  let barShown = () => {}
   const timeline = mountTimeline(session, mix, {
     seek, invalidate, refresh: audio.refresh, selectDevice: devices.select, report: warn,
     playing: () => transport.state === 'playing',
     code: range => code.edit(range),
     mixed: () => mixer?.render(),
+    shown: () => barShown(),
   })
   mixer = mountMixer(session, mix, {
     select: index => timeline.select(index),
@@ -68,6 +79,8 @@ async function openStudio() {
     },
     report: warn,
   })
+  // The Inspector's bar tools follow the bar on the keys.
+  barShown = () => inspector.render()
   const added = (name: string) => { get('arrange-status').textContent = `Added ${name}` }
   const trackMenu = mountTrackMenu(session, { report: warn, added })
   const browser = mountBrowser(session, {
@@ -80,6 +93,7 @@ async function openStudio() {
     done: () => closeDrawer(),
     report: warn,
   })
+  deviceShown = () => browser.render()
   const elapsed = get<HTMLInputElement>('elapsed')
   const play = get<HTMLButtonElement>('play')
   const position = get('position')
@@ -167,6 +181,7 @@ async function openStudio() {
     timeline.cancel()
     const restored = forward ? session.redo() : session.undo()
     if (restored) timeline.restored(restored.index, restored.kind, restored.control)
+    browser.render()
   }
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
