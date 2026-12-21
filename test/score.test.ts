@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { score, monitorMix } from '../src/audio/score.ts'
+import { alongRoute, score, monitorMix } from '../src/audio/score.ts'
+import { createRoute } from '../src/audio/route.ts'
 import { readProject } from '../src/project/read.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
@@ -53,4 +54,35 @@ test('monitoring does not modify the source or the original pattern', () => {
   assert.equal(mix.audible(2), false)
   assert.equal(project.source, source)
   assert.equal(project.tracks[2].controls.gain?.value, 0.54)
+})
+
+test('the mix follows the transport round a range of bars without losing or doubling a note at the seam', () => {
+  const notes = Array.from({ length: 4 }, (_, i) => `[c${i + 1} ~ ~ e${i + 1}]`).join(' ')
+  const pattern = monitorMix(score(`stack(\nnote("<${notes}>").s("sine").orbit(1)\n)`)).pattern()
+  const heard = (from: number, to: number, step: number, route?: (cycle: number) => number, origin = 0) => {
+    const played = (route ? alongRoute(pattern, route) : pattern).early(origin)
+    const found: [number, string, number][] = []
+    // The scheduler asks for a small window at a time, with a float for each edge.
+    for (let i = 0; from + i * step < to; i++) {
+      for (const hap of played.queryArc(from + i * step, Math.min(to, from + (i + 1) * step))) {
+        if (hap.hasOnset()) found.push([Number(hap.whole.begin) + origin, hap.value.note, Number(hap.duration)])
+      }
+    }
+    return found
+  }
+  const route = createRoute()
+  route.follow(0.5, { from: 1, to: 3 }, 4)
+  assert.equal(route.straight, false)
+  const step = 0.04 * 0.4333
+  // From a cue halfway through bar 1, bars 2 and 3 repeat. Times keep rising and notes keep their length.
+  assert.deepEqual(heard(0, 6.5, step, route.at, 0.5), [
+    [0.75, 'e1', 0.25], [1, 'c2', 0.25], [1.75, 'e2', 0.25], [2, 'c3', 0.25], [2.75, 'e3', 0.25],
+    [3, 'c2', 0.25], [3.75, 'e2', 0.25], [4, 'c3', 0.25], [4.75, 'e3', 0.25],
+    [5, 'c2', 0.25], [5.75, 'e2', 0.25], [6, 'c3', 0.25], [6.75, 'e3', 0.25],
+  ])
+  // Without a range the project plays as it did.
+  const whole = createRoute()
+  whole.follow(0, undefined, 4)
+  assert.equal(whole.straight, true)
+  assert.deepEqual(heard(0, 9, step, whole.at), heard(0, 9, step))
 })

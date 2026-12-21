@@ -81,3 +81,30 @@ test('a 32-step track keeps thirty-second notes, and a take with nothing new cha
   const nothing = placeTake([], [bar({ 0: 'c4' }, { 0: 0.4567 })], { from: 0, to: 1, length: 1, count: 16, mode: 'overdub' })
   assert.equal(nothing.changed, false)
 })
+
+test('a loop over some bars folds the take into them and leaves the others alone', () => {
+  const bars = [bar({ 0: 'a3' }), bar({ 0: 'b3' }), bar({ 0: 'c3', 8: 'd3' }), bar({ 0: 'e3' })]
+  // Bars 2 and 3 repeat from the second one, so cycle 3 plays bar 2 again.
+  const route = (cycle: number) => cycle < 3 ? cycle : 1 + (cycle - 3) % 2
+  const notes = [
+    { pitch: 60, velocity: 1, start: 1.25, end: 1.3 },
+    // Held over the end of the range, into the next pass.
+    { pitch: 64, velocity: 1, start: 2.875, end: 3.2 },
+    // The second pass, and a note a little before its first beat of bar 2 comes round a third time.
+    { pitch: 62, velocity: 1, start: 3.5, end: 3.55 },
+    { pitch: 65, velocity: 1, start: 4.99, end: 5.05 },
+  ]
+  const options = { from: 1, to: 5.25, length: 4, count: 16, route }
+  const replaced = placeTake(notes, bars, { ...options, mode: 'replace' })
+  assert.deepEqual(replaced.bars[0], bars[0])
+  assert.deepEqual(replaced.bars[3], bars[3])
+  // The third pass covered the first quarter of bar 2 and the second pass the rest of it.
+  assert.deepEqual(at(replaced.bars[1].tokens), { 0: 'f4', 8: 'd4' })
+  assert.deepEqual(at(replaced.bars[2].tokens), {})
+  const added = placeTake(notes, bars, { ...options, mode: 'overdub' })
+  assert.deepEqual(at(added.bars[1].tokens), { 0: '[b3,f4]', 4: 'c4', 8: 'd4' })
+  assert.deepEqual(at(added.bars[2].tokens), { 0: 'c3', 8: 'd3', 14: 'e4', 15: '_' })
+  assert.deepEqual(added.bars[3], bars[3])
+  assert.equal(added.counts.cut, 1)
+  assert.equal(added.recorded, 4)
+})

@@ -1,4 +1,5 @@
 import { defaultBars, ticks } from '../project/read.ts'
+import { createRoute, type LoopRange } from './route.ts'
 
 export interface Engine {
   prepare(): Promise<void>
@@ -7,13 +8,17 @@ export interface Engine {
   stop(): void
   position(): number
   setEnd(cycle: number): void
+  /** The project's position at each cycle, or nothing while a cycle plays its own bar. */
+  setRoute(at: ((cycle: number) => number) | undefined): void
 }
+
+const wrap = (value: number, size: number) => ((value % size) + size) % size
 
 export function createTransport(
   engine: Engine,
   report: (error: unknown) => void,
   invalidate: () => void = () => {},
-  /** The project's length in bars. Playback loops over it. */
+  /** The project's length in bars. Playback loops over it, or over a range of its bars. */
   length: () => number = () => defaultBars,
 ) {
   let state: 'idle' | 'starting' | 'playing' = 'idle'
@@ -24,12 +29,24 @@ export function createTransport(
   let timer: ReturnType<typeof setInterval> | undefined
   // Where playback starts after a count-in. Until then the position stays on the cue.
   let countFrom: number | undefined
+  let range: LoopRange | undefined
+  const route = createRoute()
+
+  /** The range playback keeps to, if any. */
+  const held = () => loop ? range : undefined
+  const outside = (at: number, bars: LoopRange | undefined) => !!bars && (at < bars.from || at >= bars.to)
+  /** The cycle that sounds now, or the cue's while the count-in plays. */
+  const now = () => Math.max(engine.position(), countFrom ?? -Infinity)
 
   function position() {
     if (state !== 'playing') return cue
-    const absolute = engine.position()
-    if (countFrom !== undefined && absolute < countFrom) return countFrom % length()
-    return absolute >= end ? 0 : absolute % length()
+    const cycle = now()
+    return cycle >= end ? 0 : barAt(cycle)
+  }
+
+  /** The project's position at a cycle of this playback, or of the last one once it has stopped. */
+  function barAt(cycle: number) {
+    return wrap(route.at(cycle), length())
   }
 
   /** The beat of a count-in, from 1 to 4, or 0 once it is over. */
@@ -39,7 +56,7 @@ export function createTransport(
     return left > 0 ? Math.max(1, Math.min(4, Math.floor((1 - left) * 4) + 1)) : 0
   }
 
-  function stop(at = 0) {
+  function stop(at = held()?.from ?? 0) {
     request++
     clearInterval(timer)
     if (state === 'playing') engine.stop()
@@ -49,26 +66,56 @@ export function createTransport(
     invalidate()
   }
 
-  function setLoop(value: boolean) {
-    loop = value
-    const current = state === 'playing' ? Math.max(engine.position(), countFrom ?? -Infinity) : cue
+  // Settle where playback goes from this cycle on, and where it ends without the loop.
+  function follow(cycle: number) {
     const bars = length()
-    end = loop ? Infinity : (Math.floor(current / bars) + 1) * bars
+    route.follow(cycle, held(), bars)
+    engine.setRoute(route.straight ? undefined : route.at)
+    end = loop ? Infinity : Math.round(cycle - barAt(cycle)) + bars
     engine.setEnd(end)
     clearInterval(timer)
     // The scheduler gates the notes. This check also resets the controls in a hidden tab.
-    if (!loop && state === 'playing') {
+    if (end < Infinity) {
       timer = setInterval(() => {
         if (engine.position() >= end) stop()
       }, 30)
     }
   }
 
+  function setLoop(value: boolean) {
+    loop = value
+    if (state === 'playing') follow(now())
+  }
+
+  /** The whole bars of a range that the project has, or nothing when that is all of them or none. */
+  function within({ from, to }: LoopRange): LoopRange | undefined {
+    const bars = length()
+    from = Math.max(0, Math.floor(from))
+    to = Math.min(bars, Math.ceil(to))
+    return to > from && to - from < bars ? { from, to } : undefined
+  }
+
+  /** Loop over some bars of the project, or over all of it again. Playback that is running goes on from its bar. */
+  function setRange(next: LoopRange | undefined) {
+    range = next && within(next)
+    if (next) loop = true
+    if (state === 'playing') follow(now())
+    invalidate()
+  }
+
+  /** The project changed its length, so the range keeps to the bars that are left. */
+  function fit() {
+    range = range && within(range)
+    if (state === 'playing') follow(now())
+  }
+
   function run(countIn = false) {
     countFrom = countIn ? cue : undefined
+    // The first notes are scheduled as the engine starts, so it needs the route before that.
+    route.reset()
+    follow(cue)
     engine.start(cue, countIn)
     state = 'playing'
-    setLoop(loop)
     invalidate()
   }
 
@@ -97,9 +144,13 @@ export function createTransport(
     await begin(false)
   }
 
-  /** Play from the cue after a bar of count-in, for recording. Playback that is running stops first. */
+  /**
+   * Play from the cue after a bar of count-in, for recording. Playback that is running stops first. A take keeps to
+   * the range, so a cue outside it moves to its first bar.
+   */
   async function record() {
     if (state !== 'idle') stop(position())
+    if (outside(cue, held())) cue = held()!.from
     return begin(true)
   }
 
@@ -113,9 +164,13 @@ export function createTransport(
   }
 
   return {
-    toggle, record, seek, stop, position, setLoop, counting,
+    toggle, record, seek, stop, position, barAt, setLoop, setRange, fit, counting,
     get state() { return state },
     get loop() { return loop },
+    /** The bars to loop over, also while Loop is off, or nothing for the whole project. */
+    get range() { return range },
+    /** The cycle where playback ends, or ended. */
+    get end() { return end },
   }
 }
 

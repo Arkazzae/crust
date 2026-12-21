@@ -3,7 +3,7 @@ import { ticks, type Span } from '../project/read.ts'
 import type { monitorMix } from '../audio/score.ts'
 import type { Session, Slot } from '../session/session.ts'
 import type { Preferences, Sized } from '../storage/library.ts'
-import type { mountTimeline } from './timeline.ts'
+import { loopLabel, type Loop, type mountTimeline } from './timeline.ts'
 import type { mountInspector } from './inspector.ts'
 import { create, get } from './dom.ts'
 import { openMenu, type MenuEntry } from './menu.ts'
@@ -19,6 +19,7 @@ export interface Studio {
   timeline: ReturnType<typeof mountTimeline>
   inspector: ReturnType<typeof mountInspector>
   seek(at: number): void
+  loop: Loop
   playing(): boolean
   code(range: Span): void
 }
@@ -301,11 +302,18 @@ export function mountDirect(studio: Studio) {
       const bar = at
         ? Math.max(0, Math.min(length - 1, Math.floor((at.x - box.left) / box.width * length)))
         : Math.floor(range.valueAsNumber / ticks)
+      const loop = studio.loop.range
+      const reach = loop && { from: Math.min(loop.from, bar), to: Math.max(loop.to, bar + 1) }
+      const longer = loop && reach && (reach.from < loop.from || reach.to > loop.to)
       return {
         label: `Bar ${bar + 1}`,
         items: [
           { label: `Play from bar ${bar + 1}`, run: () => play(bar) },
           { label: `Cue bar ${bar + 1}`, run: () => studio.seek(bar) },
+          'line',
+          { label: loopLabel({ from: bar, to: bar + 1 }), run: () => timeline.setLoop({ from: bar, to: bar + 1 }) },
+          !!longer && { label: loopLabel(reach), run: () => timeline.setLoop(reach) },
+          !!loop && { label: loopLabel(undefined), run: () => timeline.setLoop(undefined) },
           'line',
           proxy('zoom-in', 'Zoom in'),
           proxy('zoom-out', 'Zoom out'),
