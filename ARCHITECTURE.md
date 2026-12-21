@@ -146,6 +146,18 @@ The Inspector's envelope faders show what SuperDough plays. Without envelope cal
 
 **Try it.** Drop a short WAV on the Arranger, rename it in the Inspector and undo. Reload, then export the zip and compare the WAV inside with the one you dropped. [Unit tests](test/samples.test.ts) cover names, speeds and the zip. [Browser tests](test/browser/samples.spec.ts) render the sample, check that no request leaves the origin and upgrade a version 1 database.
 
+## Live input
+
+A live note runs through SuperDough's own `superdough()` call, so it gets the track's filters, effects, orbit, Pump and master exactly as playback does. [The live voice](src/audio/live.ts) is a sound registered as `crust-live`, a name no own sample can take. It starts the track's real sound with a 30-second hold and puts a gain of its own after it. A key's release fades that gain over the track's release, which is the release SuperDough would have used, and stops the voice. SuperDough schedules an envelope only when a voice starts, so this is the one way to give a voice a length decided later. A drum or a sample without a release is a one-shot: it plays one step long, as in the arrangement, and its key's release changes nothing.
+
+SuperDough frees a voice's polyphony slot only when its full length is over. A held live note would keep its slot for the whole hold, and once 48 slots filled, each new voice would cut the oldest one, often a long note of the arrangement. Each held note therefore raises the limit by one until its hold is over, so playback keeps its 48 voices.
+
+[The live controller](src/studio/live.ts) builds each note's value with Strudel from the track's calls, reading the value a dial is previewing, and leaves out `fast` and `slow`. [MIDI messages](src/live/input.ts) are read without system exclusive, so Crust only listens. Notes outside `c1` to `b7` stay silent, because a step grid cannot hold them, so what plays live is what a recording keeps. A link moves a control through the same preview as a dial: messages arrive faster than frames, so each frame moves it once, and 350 ms at rest writes the revision. Only one control previews at a time, so a second knob finishes the first one's revision. A link to a device that is switched off does nothing, as its dial is disabled. Links and program changes rest while Code or a dialog is open, because Code keeps its own text and the next Apply would undo a change made behind it. An export ends every live note and forgets the voices before it takes SuperDough's context. [Links](src/live/links.ts) are kept with each project's record, outside undo like the master, and are checked when read.
+
+A MIDI message is not a user gesture, so it cannot start audio. The Connect button, the computer keys and Play start it, and a note that arrives before then asks for one click.
+
+**Try it.** Connect a MIDI keyboard, hold a pad note through a few bars of playback and play fast runs over it. The arrangement's long notes should keep sounding. [Unit tests](test/live.test.ts) read MIDI messages, the key layout and links. [Browser tests](test/browser/live.spec.ts) play a simulated MIDI keyboard, learn a knob, change programs and check a browser without Web MIDI.
+
 ## Input and dependencies
 
 Project files are data. Validate their shape, sizes and parameter ranges before changing the current session. Opening a file must never execute arbitrary JavaScript. Keep unrecognized source intact and explain which expressions are available in Code only. Include the Strudel copyright, license and corresponding source with integrated builds.
