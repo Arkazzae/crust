@@ -82,6 +82,14 @@ With **Follow** on, the keys and the piano roll show the bar under the playhead,
 
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 
+## Rendering and export
+
+[Export](src/studio/export.ts) renders the applied project in an [offline context](src/audio/render.ts) through the same SuperDough calls as playback. It queries one beat at a time and pauses the render before the next beat, so voices end and leave the polyphony count as they do live. SuperDough keeps one global audio context and closes the live one when it switches, so export stops the transport and the next **Play** prepares a new context.
+
+The [encoders](src/export/) work on plain sample arrays and need no browser APIs, except Opus, which uses WebCodecs, and MP3, which runs LAME in a worker that loads only for an MP3 export. FLAC uses fixed predictors, Rice coding and stereo decorrelation. MIDI queries each track's pattern over the whole export, so a rule that changes between loops exports as heard.
+
+**Try it.** Export stems and the mix as 32-bit float WAV without normalizing. The stems add up to the mix, apart from the noise in each reverb. [Unit tests](test/export.test.ts) decode FLAC and check WAV, MIDI and Ogg bytes. [Browser tests](test/browser/export.spec.ts) decode every format and play again afterwards.
+
 ## Input and dependencies
 
 Project files are data. Validate their shape, sizes and parameter ranges before changing the current session. Opening a file must never execute arbitrary JavaScript. Keep unrecognized source intact and explain which expressions are available in Code only. Include the Strudel copyright, license and corresponding source with integrated builds.
