@@ -95,8 +95,7 @@ export function mountKeys(editor: BarEditor) {
       banks.push(bank)
     }
     pads.replaceChildren(...banks)
-    pads.style.setProperty('--banks', String(banks.length))
-    pads.style.setProperty('--narrow', String(banks.length / 2))
+    pads.classList.toggle('fine', count > 16)
     current = -1
   }
 

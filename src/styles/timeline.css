@@ -140,7 +140,10 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .selection h2 { min-width: 0; overflow: hidden; display: flex; align-items: baseline; gap: 9px; font-size: 18px; font-weight: 620; text-shadow: 0 1px 2px #151517; white-space: nowrap }
 #number, #bar { font: 11px var(--mono) }
 #bar { text-transform: uppercase; letter-spacing: 1px; color: #dad9d7 }
-#steps { display: grid; grid-template-columns: repeat(var(--banks, 4), minmax(0,1fr)); gap: 8px; padding: clamp(9px, 1.7vh, 20px) 15px }
+#steps { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; padding: clamp(9px, 1.7vh, 20px) 15px }
+/* Thirty-two steps take two rows of lower keys. */
+#steps.fine { row-gap: 4px; padding-top: clamp(4px, 1vh, 12px); padding-bottom: clamp(4px, 1vh, 12px) }
+#steps.fine .bank b { height: clamp(26px, 3.3vh, 40px); font-size: clamp(12px, 0.95vw, 16px); padding-bottom: 3px }
 .bank { display: flex; gap: 4px; background: linear-gradient(transparent 22px, #141517 22px); padding: 0 4px 5px; border-radius: 5px; box-shadow: 0 1px #ffffff25 }
 .bank button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 5px }
 .bank small { height: 20px; padding: 2px 3px; text-align: left; display: flex; align-items: center; justify-content: space-between; color: #cac9c7; font: 10px var(--mono) }
@@ -168,7 +171,8 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
   .track input { grid-column: 1/-1; height: 14px }
   .track-name { font-size: 12px }
   .selection h2 { font-size: 15px }
-  #steps { grid-template-columns: repeat(var(--narrow, 2), 1fr); gap: 4px; padding: 4px 10px 8px }
+  #steps { grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px 10px 8px }
+  #steps.fine .bank b { height: 28px }
   #rule { margin: 6px 10px 8px; min-height: 42px }
   .bank { padding: 0 3px 4px; background: linear-gradient(transparent 18px, #141517 18px) }
   .bank button { gap: 2px }

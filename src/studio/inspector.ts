@@ -32,6 +32,8 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     return option
   }))
   sound.onchange = () => attempt(() => session.setSound(session.selected, sound.value))
+  const grid = get<HTMLSelectElement>('resolution')
+  grid.onchange = () => attempt(() => session.setResolution(session.selected, Number(grid.value)))
 
   function attempt(change: () => void) {
     try {
@@ -149,6 +151,10 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     const count = notes?.filter(note => note !== rest).length ?? 0
     const total = notes?.length ?? ticks
     if (pattern.childElementCount !== total) pattern.replaceChildren(...Array.from({ length: total }, () => create('i')))
+    pattern.style.setProperty('--steps', String(total))
+    grid.value = String(total)
+    grid.disabled = !notes
+    grid.ariaLabel = track.name + ' grid'
     get('step-count').textContent = notes ? `${count} / ${total}` : 'Rule'
     pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
     for (const button of tools) button.disabled = !count

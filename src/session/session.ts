@@ -1,6 +1,6 @@
 import { score, type Score, type Voice } from '../audio/score.ts'
 import { control, format, quantize, validate } from '../devices/controls.ts'
-import { applyPatches, barPatches, checkNotes, lengthPatches, resolution, type Patch } from '../project/grid.ts'
+import { applyPatches, barPatches, checkNotes, lengthPatches, resample, resolution, resolutions, type Patch } from '../project/grid.ts'
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { envelope, instrument, level } from '../project/instruments.ts'
 import { maxBars, skipTrivia, synths, ticks, type Parameter, type Span } from '../project/read.ts'
@@ -176,8 +176,9 @@ export function createSession(source: string, changed: (change: Change) => void 
   // Every Studio note edit is a set of token replacements in the applied text.
   function candidate(edits: (Slot & { notes: readonly string[] })[], ids: Identity[]) {
     const patches = edits.flatMap(edit => {
-      stepsAt(edit.track, edit.bar)
-      return barPatches(grid(edit.track)[edit.bar], edit.notes)
+      const count = stepsAt(edit.track, edit.bar).length
+      // A bar copied between grids of 16 and 32 steps keeps its timing.
+      return barPatches(grid(edit.track)[edit.bar], edit.notes.length === count ? edit.notes : resample(edit.notes, count))
     })
     return patches.length ? score(applyPatches(project.source, patches), project, ids) : undefined
   }
@@ -398,6 +399,24 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next, tracks.length, 'code')
   }
 
+  // A track's bars move to a grid of 16 or 32 steps. Each bar is written again, with its notes in place.
+  function setResolution(index: number, count: number) {
+    requireClean()
+    const bars = grid(index)
+    if (!(resolutions as readonly number[]).includes(count)) throw new RangeError('Use 16 or 32 steps.')
+    if (bars[0].steps.length === count) return
+    const patches = bars.map((value, i) => {
+      try {
+        return { start: value.start, end: value.end, text: `[${resample(value.steps.map(step => step.note), count).join(' ')}]` }
+      } catch (error) {
+        throw new RangeError((error as Error).message.replace('Bar notes', `Notes in bar ${i + 1}`))
+      }
+    })
+    const next = attempt(applyPatches(project.source, patches), project.tracks.map(identity))
+    if (next.tracks[index].grid?.[0].steps.length !== count) unsafe()
+    commit(next, index, 'notes', { at: bar })
+  }
+
   // Every track on the step grid gains empty bars at its end or loses its last bars.
   // Rules keep their text. Each track's clip IDs follow its bars.
   function setLength(count: number) {
@@ -518,7 +537,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, addTrack, removeTrack, setLength, beginControl, setNotes, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, addTrack, removeTrack, setLength, setResolution, beginControl, setNotes, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }
