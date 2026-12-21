@@ -1,5 +1,5 @@
 import {
-  devices, presetChanges, presetOf, presetsOf, sectionOn, soundNames, type Device, type Preset, type Section,
+  devices, presetChanges, presetOf, presetsOf, sectionOn, shapes, soundNames, type Device, type Preset, type Section,
 } from '../devices/devices.ts'
 import type { Parameter, Span } from '../project/read.ts'
 import { isOwnName } from '../project/samples.ts'
@@ -115,7 +115,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
 
   function visible(part: Section) {
     const voice = track()
-    return part.sounds.includes(voice.synth) || sectionOn(part, voice.controls)
+    return shapes(part, voice.synth) || sectionOn(part, voice.controls)
   }
 
   function build() {
@@ -150,7 +150,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
           report: actions.report, touched() {},
         }))
       }
-      if (!part.sounds.includes(voice.synth)) {
+      if (!shapes(part, voice.synth)) {
         dials.append(create('p', 'note', `${soundNames[voice.synth as keyof typeof soundNames] ?? sampleOf(voice.synth)?.label ?? voice.synth} ignores this module.`))
       }
       box.style.setProperty('--accent', nova.color)

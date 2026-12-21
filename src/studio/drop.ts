@@ -12,7 +12,7 @@ interface Actions {
 const carriesFiles = (event: DragEvent) => !!event.dataTransfer && [...event.dataTransfer.types].includes('Files')
 // While a drag hovers, the page sees only MIME types. A MIDI file can have an audio/ type too.
 const carriesAudio = (event: DragEvent) => [...event.dataTransfer?.items ?? []]
-  .some(item => item.kind === 'file' && /^audio\//.test(item.type) && !/midi/.test(item.type))
+  .some(item => item.kind === 'file' && /^audio\//.test(item.type) && !/mid/.test(item.type))
 
 /**
  * Files dropped anywhere open as a new project. A MIDI file dropped on the Arranger or the Browser adds its parts as

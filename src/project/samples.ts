@@ -95,8 +95,8 @@ export function suggestName(file: string, taken: ReadonlySet<string>) {
     .replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 22).replace(/_+$/, '')
   if (!/^[a-z]/.test(stem)) stem = ('sample_' + stem).slice(0, 22).replace(/_+$/, '')
   if (stem.length < 2) stem = 'sample'
-  // A default sound's name gets _sample, which no default ends with, or my_ when its start is the clash.
-  const base = [stem, stem + '_sample', 'my_' + stem].find(name => !nameProblem(name))!
+  // A default sound's name gets _sample, which no default ends with, or my_ when its start is the clash, or both.
+  const base = [stem, stem + '_sample', 'my_' + stem, 'my_' + stem + '_sample'].find(name => !nameProblem(name)) ?? 'my_sample'
   for (let i = 1; ; i++) {
     const name = i === 1 ? base : `${base}_${i}`
     if (!taken.has(name)) return name

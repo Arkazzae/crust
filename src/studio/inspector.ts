@@ -3,6 +3,7 @@ import { ticks, type Parameter, type Span } from '../project/read.ts'
 import { baseNotes, baseOf, isOwnName, speedFor } from '../project/samples.ts'
 import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
+import { playedEnvelope } from '../project/instruments.ts'
 import { create, get, pad } from './dom.ts'
 import type { Samples } from './samples.ts'
 import { bindFader } from './fader.ts'
@@ -19,10 +20,7 @@ export interface InspectorActions {
   samples: Pick<Samples, 'choose' | 'rename' | 'info' | 'ready'>
 }
 
-// What superdough's synths use when a track has no envelope calls.
-const envelope: [Parameter, string, number][] = [
-  ['attack', 'Attack', 0.001], ['decay', 'Decay', 0.05], ['sustain', 'Sustain', 0.6], ['release', 'Release', 0.01],
-]
+const envelope: [Parameter, string][] = [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]
 
 // The Inspector edits the selected track: its sound, level, envelope and the focused bar.
 export function mountInspector(session: Session, actions: InspectorActions) {
@@ -88,7 +86,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     render()
   }
 
-  function fader(parent: HTMLElement, index: number, key: Parameter, label: string, fallback: number) {
+  function fader(parent: HTMLElement, index: number, key: Parameter, label: string, fallback: number | (() => number)) {
     const row = create('label', 'prop')
     const input = create('input')
     const output = create('output')
@@ -114,7 +112,8 @@ export function mountInspector(session: Session, actions: InspectorActions) {
       ...trim,
       fader(level, index, 'gain', 'Volume', 1),
       fader(level, index, 'pan', 'Pan', 0.5),
-      ...envelope.map(([key, label, fallback]) => fader(shapes, index, key, label, fallback)),
+      // A missing envelope call shows what SuperDough plays without it, which depends on the calls that are there.
+      ...envelope.map(([key, label], i) => fader(shapes, index, key, label, () => played(index)[i])),
     ]
   }
 
@@ -145,9 +144,15 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     relink.hidden = ready
   }
 
+  // Faders being replaced paint once more, possibly for a track that was just removed.
+  function played(index: number) {
+    const synth = session.project.tracks[index]?.synth ?? ''
+    return playedEnvelope(envelope.map(([key]) => session.controlAt(index, key)), !!sampleOf(synth) || isOwnName(synth))
+  }
+
   function drawEnvelope() {
     const index = session.selected
-    const [a, d, s, r] = envelope.map(([key, , fallback]) => session.controlAt(index, key) ?? fallback)
+    const [a, d, s, r] = played(index)
     const peak = 7 + Math.sqrt(a) * 36
     const hold = peak + Math.sqrt(d) * 35 + 7
     const fall = hold + 26

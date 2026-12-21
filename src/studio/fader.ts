@@ -11,8 +11,8 @@ export interface FaderOptions {
   session: Session
   index: number
   key: Parameter
-  /** The value Strudel uses while the track has no call for this control. */
-  fallback: number
+  /** The value Strudel uses while the track has no call for this control. It can depend on the track's other calls. */
+  fallback: number | (() => number)
   output?: HTMLElement
   report(error: unknown): void
 }
@@ -26,7 +26,8 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
   input.min = '0'
   input.max = String(resolution)
   input.step = '1'
-  const value = () => session.controlAt(index, key) ?? options.fallback
+  const fallback = () => typeof options.fallback === 'number' ? options.fallback : options.fallback()
+  const value = () => session.controlAt(index, key) ?? fallback()
   let edit: ReturnType<Session['beginControl']> | undefined
 
   function paint() {
@@ -51,7 +52,7 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
 
   input.oninput = () => {
     try {
-      edit ??= session.beginControl(index, key, options.fallback)
+      edit ??= session.beginControl(index, key, fallback())
       edit.move(fromFraction(item, input.valueAsNumber / resolution))
     } catch (error) {
       edit = undefined
@@ -87,9 +88,9 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
   function reset() {
     edit?.cancel()
     edit = undefined
-    if (value() !== options.fallback) {
+    if (value() !== fallback()) {
       try {
-        session.setControl(index, key, options.fallback)
+        session.setControl(index, key, fallback())
       } catch (error) {
         report(error)
       }

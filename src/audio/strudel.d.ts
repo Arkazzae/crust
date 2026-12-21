@@ -47,3 +47,8 @@ declare module '@strudel/webaudio' {
   export function loadBuffer(url: string, context: BaseAudioContext, sound?: string): Promise<AudioBuffer>
   export function webaudioOutput(event: import('@strudel/core').Hap, time: number, cps: number): Promise<void>
 }
+
+// Used by a test that checks the Inspector's envelope against SuperDough's own.
+declare module 'superdough/helpers.mjs' {
+  export function getADSRValues(params: readonly (number | undefined)[], curve?: string, defaults?: number[]): number[]
+}
