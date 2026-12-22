@@ -378,6 +378,34 @@ test('the computer keys play notes, change octave and velocity, and stay out of 
   await check()
 })
 
+test('a held note starts even when the clock runs past it three times in a row', async ({ page }) => {
+  await fakeMidi(page)
+  const check = await open(page)
+  await connect(page)
+  await page.evaluate(() => {
+    // The first three times the note's sound is built, the clock moves on by 150 ms before SuperDough reads it again,
+    // as on a machine that is still busy starting audio.
+    const clock = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'currentTime')!.get!
+    const starts = new Set<number>()
+    Object.assign(window, { starts })
+    Object.defineProperty(BaseAudioContext.prototype, 'currentTime', {
+      configurable: true,
+      get(this: BaseAudioContext) { return clock.call(this) as number + Math.min(starts.size, 3) * 0.15 },
+    })
+    const { start } = AudioScheduledSourceNode.prototype
+    AudioScheduledSourceNode.prototype.start = function (when = 0) {
+      starts.add(when)
+      return start.call(this, when)
+    }
+    ;(window as unknown as Fake).midi([0x90, 62, 100])
+  })
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  expect(await page.evaluate(() => (window as unknown as { starts: Set<number> }).starts.size)).toBeGreaterThan(3)
+  await midi(page, [0x80, 62, 0])
+  await expect.poll(() => level(page)).toBe(0)
+  await check()
+})
+
 test('the first note waits for audio that is slow to start, and a key let go before that stays silent', async ({ page }) => {
   await page.addInitScript(() => {
     const { resume } = AudioContext.prototype
