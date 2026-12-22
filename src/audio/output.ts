@@ -41,6 +41,9 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   let layered = false
   // The last note scheduled and the time it sounds, which ties the audio clock to the transport's cycles.
   let anchor: { cycle: number, time: number } | undefined
+  // After a tempo change, the notes already scheduled still play at the tempo before. Each entry says until when, the
+  // cycle it ends on and its speed.
+  let tempos: { until: number, cycle: number, cps: number }[] = []
   let volume = 0.72
   let master = flatMaster
   let chain: MasterChain | undefined
@@ -123,8 +126,28 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   }
 
   function setTempo(next: number) {
+    if (next === cps) return
+    const from = clock?.clock.getPhase()
+    if (from) {
+      const now = context.currentTime
+      const cycle = cycleNow()
+      const last = tempos.at(-1) ?? { until: now, cycle }
+      const until = from + latency
+      // Two changes before the clock wakes leave the one between them unheard.
+      if (until > last.until) tempos.push({ until, cycle: last.cycle + (until - last.until) * cps, cps })
+    }
     cps = next
     clock?.setCps(cps)
+  }
+
+  /** The cycle that sounds now, by the count of this playback. */
+  function cycleNow() {
+    const now = context.currentTime
+    tempos = tempos.filter(tempo => tempo.until > now)
+    const [tempo] = tempos
+    if (tempo) return tempo.cycle - (tempo.until - now) * tempo.cps
+    // Cyclist.now() reports the previous scheduling window. Align it with audible time.
+    return clock!.now() + (interval - latency) * cps
   }
 
   function refresh() {
@@ -197,13 +220,13 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     stop() {
       if (!clock) return
       clock.stop()
+      tempos = []
       // SuperDough replaces the destination when it clears outstanding tails.
       resetGlobalEffects()
       connect()
     },
     position() {
-      // Cyclist.now() reports the previous scheduling window. Align it with audible time.
-      return origin + Math.max(0, (clock?.now() ?? 0) + (interval - latency) * cps)
+      return origin + (clock ? Math.max(0, cycleNow()) : 0)
     },
     setEnd(cycle) { end = cycle },
     setRoute(at) {

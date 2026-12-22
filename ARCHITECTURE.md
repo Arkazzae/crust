@@ -44,6 +44,8 @@ The [reader](src/project/read.ts) accepts up to 240,000 characters, one to eight
 
 The [session](src/session/session.ts) previews a dial or fader on a temporary version of the selected Strudel pattern. Each movement starts from the same applied pattern. Release replaces only the numeric argument at its parsed offsets, then validates the new text. Re-reading the ranges keeps later edits accurate when the number of digits changes. Only the affected pattern needs rebuilding. The existing note data and transport position stay valid.
 
+The [tempo](src/studio/tempo.ts) works the same way. A drag changes only the speed of the running clock, and release writes the argument of `setcpm`, or adds the call under the title when the source has none. The [output](src/audio/output.ts) has already scheduled a few notes at the old speed by then, so it remembers until when that speed lasts, and the position moves on without a jump.
+
 Each committed drag records one source change and its track. Undo and redo select that track again. A gesture that ends at its original value leaves history intact. Escape, lost pointer capture and a cancelled touch all drop the preview. Export uses the last applied text, even during a drag.
 
 Monaco owns undo while typing. The session keeps the exact draft separate from the applied source. A [worker](src/code/editor.worker.ts) checks syntax and supported calls in the background. Results only update markers for the current draft. **Apply** checks again, builds the changed patterns and queries any changed notes before committing one revision. A failed edit leaves the previous patterns, tempo and history intact. **Revert** restores the source and **Export draft** saves a separate copy.

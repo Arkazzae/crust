@@ -8,6 +8,8 @@ export const defaultBars = 8
 export const ticks = 16
 /** Bars a project can have. */
 export const maxBars = 32
+/** The slowest and the fastest tempo, in beats a minute. A bar has four beats. */
+export const tempoRange = [45, 200] as const
 // Sized for eight tracks of 32 bars with 32 steps, every step a four-note chord.
 export const limits = { source: 240_000, notes: 20_000, velocity: 8_000, cost: 4096, events: 4096 }
 export const synths = ['sbd', 'sine', 'triangle', 'sawtooth', 'square', 'supersaw', 'pulse', 'white', 'pink', 'brown'] as const
@@ -269,12 +271,14 @@ export function readProject(source: string) {
   check(source.length <= limits.source, first, 'Use at most 240,000 characters.')
   const body = expressions(source)
   let cpm = 30
+  let tempoAt: Span | undefined
   if (isCall(body[0], 'setcpm')) {
     const tempo = body[0]
     const arg = tempo.arguments[0]
     check(tempo.arguments.length === 1 && arg.type === 'Literal' && typeof arg.value === 'number'
-      && arg.value >= 11.25 && arg.value <= 50, arg ?? tempo, 'Use setcpm from 11.25 to 50 (45–200 BPM).')
+      && arg.value >= tempoRange[0] / 4 && arg.value <= tempoRange[1] / 4, arg ?? tempo, 'Use setcpm from 11.25 to 50 (45–200 BPM).')
     cpm = arg.value
+    tempoAt = { start: arg.start, end: arg.end }
     body.shift()
   }
   const root = body[0]
@@ -292,5 +296,5 @@ export function readProject(source: string) {
   const title = source.match(/^\uFEFF?\/\/[ \t]*([^\r\n]+)/)?.[1]?.trim().slice(0, 80) || 'Untitled'
   /** The root expression, and where the arguments of stack() begin when the tracks are stacked. */
   const outer = { start: root.start, end: root.end, open: stacked ? skipTrivia(source, root.callee.end) + 1 : undefined }
-  return { title, source, cps: cpm / 60, bpm: cpm * 4, tracks, root: outer }
+  return { title, source, cps: cpm / 60, bpm: cpm * 4, tempo: tempoAt, tracks, root: outer }
 }

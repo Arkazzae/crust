@@ -8,7 +8,7 @@ import { identity, newId, type Identity } from '../project/identity.ts'
 import { instrument, sampleTrackName, sampleTrackText, trackText } from '../project/instruments.ts'
 import { drumNote, speedFor } from '../project/samples.ts'
 import { reorder } from '../project/reorder.ts'
-import { isSound, maxBars, skipTrivia, synths, ticks, type Parameter, type Span, type Track } from '../project/read.ts'
+import { isSound, maxBars, skipTrivia, synths, tempoRange, ticks, type Parameter, type Span, type Track } from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -22,7 +22,7 @@ export interface SessionData {
 
 type Revision = { source: string, index: number, bar: number, ids: Identity[] }
 // A run of edits with the same group, such as stepping through one device's presets, is one undo step.
-type Edit = { kind: 'control' | 'code' | 'notes', control?: Parameter, group?: string, before: Revision, after: Revision }
+type Edit = { kind: 'control' | 'code' | 'notes' | 'tempo', control?: Parameter, group?: string, before: Revision, after: Revision }
 // A gesture auditions temporary voices. Only its release changes the applied source.
 type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[], velocities?: readonly number[] }
 export type Slot = { track: number, bar: number }
@@ -175,6 +175,30 @@ export function createSession(source: string, changed: (change: Change) => void 
     const next = body.startsWith('//') ? body.replace(/^\/\/[^\r\n]*/, () => line)
       : line + (body.includes('\r\n') ? '\r\n' : '\n') + body
     commit(score(prefix + next, project), selected, 'code')
+  }
+
+  /** Change the tempo, in beats a minute. A run of changes is one undo step. */
+  function setTempo(bpm: number) {
+    requireClean()
+    const [low, high] = tempoRange
+    if (!(bpm >= low && bpm <= high)) throw new RangeError(`Use a tempo from ${low} to ${high} BPM.`)
+    const { source, tempo, tracks } = project
+    // Strudel counts bars, of four beats each.
+    const cpm = Number((Number(bpm.toFixed(2)) / 4).toFixed(4))
+    if (cpm * 4 === project.bpm) return
+    let patch: Patch
+    if (tempo) patch = { ...tempo, text: String(cpm) }
+    else {
+      // The first line can name the project, and the tempo goes under it.
+      const eol = source.includes('\r\n') ? '\r\n' : '\n'
+      const start = source.match(/^\uFEFF?(\/\/[^\r\n]*(\r\n|\n))?/)![0].length
+      patch = { start, end: start, text: `setcpm(${cpm})${eol}` }
+    }
+    const next = score(applyPatches(source, [patch]), project, tracks.map(identity))
+    if (next.bpm !== cpm * 4 || next.title !== project.title && /^\uFEFF?\/\//.test(source)
+      || next.tracks.some((track, i) => track.name !== tracks[i].name
+        || next.source.slice(track.start, track.end) !== source.slice(tracks[i].start, tracks[i].end))) unsafe('tempo')
+    commit(next, selected, 'tempo', { group: 'tempo' })
   }
 
   function grid(index: number) {
@@ -744,7 +768,7 @@ export function createSession(source: string, changed: (change: Change) => void 
     focusBar(at: number) {
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
-    open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
+    open, snapshot, rename, setTempo, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
     setControl, setControls, setSound, renameSound, addTrack, addSampleTrack, appendTracks, replaceNotes, layout, removeTrack, moveTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),

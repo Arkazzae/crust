@@ -60,8 +60,11 @@ test('screens up to 1440 × 900 keep the reference size', async ({ page }) => {
   }
 })
 
-test('the transport, the volume and the tabs never cover each other', async ({ page }) => {
+for (const tempo of ['104', '128.25']) test(`the transport, the volume and the tabs never cover each other at ${tempo} BPM`, async ({ page }) => {
   await open(page, 1440, 900)
+  await page.locator('#bpm').fill(tempo)
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#bpm')).toHaveValue(tempo)
   for (const width of [320, 354, 355, 375, 390, 430, 500, 501, 541, 600, 601, 768, 900, 901, 1024, 1121, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     const over = await page.evaluate(() => {
@@ -74,6 +77,8 @@ test('the transport, the volume and the tabs never cover each other', async ({ p
       ])
     })
     expect(over, `at ${width}px`).toEqual([])
+    // The whole number is on show.
+    expect(await page.locator('#bpm').evaluate((input: HTMLInputElement) => input.scrollWidth - input.clientWidth)).toBeLessThanOrEqual(0)
   }
 })
 

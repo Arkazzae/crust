@@ -148,7 +148,7 @@ test('applying a different track list updates Studio, device availability and te
   await page.locator('#apply').click()
   await page.locator('#studio-tab').click()
   await expect(page.locator('.track')).toHaveCount(1)
-  await expect(page.locator('#bpm')).toHaveText('120')
+  await expect(page.locator('#bpm')).toHaveValue('120')
   for (const name of ['Aura', 'Prism', 'Rust', 'Orbit']) {
     await expect(page.getByRole('button', { name: name + ' power' })).toHaveAttribute('aria-pressed', 'false')
   }
@@ -158,7 +158,7 @@ test('applying a different track list updates Studio, device availability and te
   await expect(page.locator('#steps')).toBeHidden()
   await page.locator('#undo').click()
   await expect(page.locator('.track')).toHaveCount(5)
-  await expect(page.locator('#bpm')).toHaveText('104')
+  await expect(page.locator('#bpm')).toHaveValue('104')
   await expect(cutoff(page)).toHaveValue('3400')
   await page.locator('#redo').click()
   await expect(page.locator('.track')).toHaveCount(1)
