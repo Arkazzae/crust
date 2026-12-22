@@ -149,6 +149,8 @@ The strip under a device shows the bars of the project and the preset each stret
 2. Open **From bar 5** at the end of the strip and choose **Wide hall**. Bars 1–4 keep **Night tunnel** and bars 5–8 play the new space.
 3. Cue bar 7 and choose **Off** the same way. The code now says `.delay("<0.29@4 0.13@2 0@2>")`, Strudel’s own notation for one value over four bars, another over two and none after that.
 
+![Aura on Glass Keys with Night tunnel in bars 1–4, Wide hall in bars 5–6 and Off in bars 7–8](docs/assets/studio-changes.png)
+
 The dials, the preset menu and the graph show the bar on show, and an edit changes the stretch that bar is in. While the project plays with **Follow** on, the panel goes along with the sound. As soon as you touch a dial it stays on that bar. A stretch that plays the same as the one beside it joins it. A device that is off can come in for a chorus only: choose a preset from its first bar on, then **Off** from the bar after it. The power button still takes the whole device out of the project.
 
 **Nova** changes the same way, with its oscillator and modules, for example `.s("<supersaw@4 sine@4>")`. It is the sound itself, so it has no **Off**. The kick drum, the sampled instruments and your own samples play one sound for the whole project.
