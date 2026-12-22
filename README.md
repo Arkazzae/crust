@@ -39,6 +39,7 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 | Play or pause / stop and rewind | Space / Shift + Space |
 | Seek | Drag the ruler, click a clip or focus the ruler and press ← / → |
 | Loop over a few bars | Hold Shift and drag across them on the ruler. [More ways](#loop-over-a-few-bars) |
+| Switch the metronome on or off | **Metronome** next to **Rec**, or M |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
 | Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
 | Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
@@ -55,6 +56,8 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
 
 Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, an optional `.velocity("…")` right after `note(…)`, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth`, `square`, `supersaw`, `pulse` and the `white`, `pink` and `brown` noises. Studio can play note groups, chords, holds, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+
+The metronome clicks on every beat while the project plays, higher on the first beat of a bar. You can switch it at any time without stopping playback, and this browser remembers it. It is never part of the project or an export.
 
 ## Arrange and edit bars
 
@@ -215,7 +218,7 @@ With **Loop** on, a take goes round the project, or round [the bars you chose](#
 - **Replace what the playhead passes** clears each step as the playhead gets to it and keeps the take's notes there. The track's old notes stay silent while you record. Going round again, the last pass over a step wins, so you hear only what you play now.
 - **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts. On every later pass you hear what the earlier ones added, on the steps where it will be written, so you can build a part up layer by layer. A key you still hold joins in after you let it go.
 
-The click plays on every beat while recording, unless you switch it off in **Live**. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Until it ends, the project and a download of it keep the notes as they were. Seeking, stopping, or opening Code or **Export audio or MIDI** ends it, and so does editing the notes of a track that shows one: Crust writes the take, then makes your edit, as two undo steps. Opening another project drops it.
+The click plays on every beat while recording, unless you switch it off in **Live** and the metronome is off too. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Until it ends, the project and a download of it keep the notes as they were. Seeking, stopping, or opening Code or **Export audio or MIDI** ends it, and so does editing the notes of a track that shows one: Crust writes the take, then makes your edit, as two undo steps. Opening another project drops it.
 
 | Action | Pointer | Keyboard |
 | --- | --- | --- |
@@ -226,7 +229,7 @@ The click plays on every beat while recording, unless you switch it off in **Liv
 
 **Audio** in the footer records the microphone or an audio interface. The first time, the browser asks whether Crust may use it. Choose the input, watch its level, and set how many bars to record. The take starts at the bar the cue is in: a bar of clicks counts in, then the project plays and the input is recorded for that many bars at the project's tempo. It plays straight through them, whichever bars **Loop** covers. It becomes a sample, kept in this browser like [your own samples](#your-own-samples), on a new track that plays it once from the first step of that bar. Undo removes the track in one step.
 
-Sound takes time to leave the speakers and come back through the input, so a take is cut that much earlier to line up with what you heard. Crust starts from the latency the browser reports. **Measure latency** plays a few clicks through your speakers and listens for them, which is more exact: measure with speakers, then record with wired headphones. You can also set the latency with the slider. Crust keeps the latency with the input it was measured or set for, and another input starts from what the browser reports. A measurement also holds only for the speakers it used: wireless headphones add a delay of their own, often a few hundred milliseconds, so raise the slider by that much when you listen through them. Crust never plays the input back, so wear headphones to hear the project while you record. The click plays only in the count-in unless you switch it on for the whole take, and the microphone would record it through speakers.
+Sound takes time to leave the speakers and come back through the input, so a take is cut that much earlier to line up with what you heard. Crust starts from the latency the browser reports. **Measure latency** plays a few clicks through your speakers and listens for them, which is more exact: measure with speakers, then record with wired headphones. You can also set the latency with the slider. Crust keeps the latency with the input it was measured or set for, and another input starts from what the browser reports. A measurement also holds only for the speakers it used: wireless headphones add a delay of their own, often a few hundred milliseconds, so raise the slider by that much when you listen through them. Crust never plays the input back, so wear headphones to hear the project while you record. The click plays only in the count-in, unless you switch it on for the whole take or the metronome is on. The microphone would record it through speakers.
 
 **Rec**, R, Space or Stop end a take early, and Crust keeps what it recorded so far. Escape during the count-in stops without recording. A take needs Studio on show, no Code draft, a free track and room among the samples: up to 90 seconds, 30 MB as a 24-bit WAV, 32 samples and five minutes in all. If the tempo or the project length changed while recording, or the take could not be stored, Crust offers it as a WAV download instead.
 

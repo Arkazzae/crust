@@ -397,6 +397,18 @@ async function openStudio() {
     labelLoop()
     invalidate()
   }
+  // The metronome belongs to this browser, so it stays as it was when another project opens.
+  const metronome = get('metronome')
+  function setMetronome(on: boolean) {
+    prefs.metronome = on
+    audio.setMetronome(on)
+    pressed(metronome, on)
+  }
+  setMetronome(prefs.metronome)
+  metronome.onclick = () => {
+    setMetronome(!prefs.metronome)
+    saveView()
+  }
   const step = (delta: number) => {
     const bars = session.project.length
     seek((Math.floor(transport.position()) + bars + delta) % bars)
@@ -639,6 +651,10 @@ async function openStudio() {
     if (event.code === 'KeyR' && !event.shiftKey && !get('studio').hidden) {
       event.preventDefault()
       if (!event.repeat) void recorder.toggle(event.timeStamp)
+    }
+    if (event.code === 'KeyM' && !event.shiftKey) {
+      event.preventDefault()
+      if (!event.repeat) metronome.click()
     }
     // Escape during a count-in stops before anything is recorded.
     if (event.key === 'Escape' && recorder.beat) {

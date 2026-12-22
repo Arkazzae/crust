@@ -42,6 +42,8 @@ export interface Preferences {
   /** Recording replaces what the playhead passes or overdubs it, with a click on every beat or only to count in. */
   recordMode: TakeMode
   recordClick: boolean
+  /** A click on every beat while the project plays, also through a take. */
+  metronome: boolean
   /** Audio takes: bars, the latency in ms (null for what the browser reports) and its input, the input, the click. */
   voiceBars: number
   voiceLatency: number | null
@@ -191,7 +193,7 @@ export function library(report: (state: State) => void, write?: Write, records: 
   // Records from earlier versions lack newer fields. Default each one on its own.
   const preferences: Preferences = {
     active: '', elapsed: false, devices: true, roll: false, mixer: false, keys: true, inspector: false, browser: false,
-    network: false, keyboard: false, programs: true, midi: false, recordMode: 'replace', recordClick: true,
+    network: false, keyboard: false, programs: true, midi: false, recordMode: 'replace', recordClick: true, metronome: false,
     voiceBars: 4, voiceLatency: null, voiceLatencyInput: '', voiceInput: '', voiceClick: false, ...prefs,
   }
   let tail = Promise.resolve()
