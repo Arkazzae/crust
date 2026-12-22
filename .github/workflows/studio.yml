@@ -27,7 +27,8 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
 
-  # The engines behind Firefox and Safari. Each has a job of its own, because they render audio more slowly.
+  # The engines behind Firefox and Safari. Each has a job of its own, because they render audio more slowly. WebKit runs
+  # on macOS, with the sound system Safari uses. Its Linux build starts no playback on a runner.
   browsers:
     name: ${{ matrix.browser }} on ${{ matrix.os }}
     strategy:
@@ -35,7 +36,6 @@ jobs:
       matrix:
         include:
           - { browser: firefox, os: ubuntu-latest }
-          - { browser: webkit, os: ubuntu-latest }
           - { browser: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
