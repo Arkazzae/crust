@@ -373,6 +373,7 @@ async function openStudio() {
     meter.forEach((bar, i) => {
       bar.style.transform = `scaleX(${heard ? audio.level(i) : 0})`
     })
+    mixer?.meter(channel => heard ? audio.level(channel) : 0)
     if (playing && !code.open) devices.render(now, at)
     if (heard) invalidate()
   }

@@ -26,12 +26,14 @@ export interface Studio {
 
 // The smallest and largest size each divider keeps, in rem. The window can make the largest smaller.
 const bounds: Record<Sized, [number, number]> = {
-  rail: [10, 22], row: [2.5, 12], devices: [10, 30], roll: [11, 30], mixer: [12, 30], inspector: [13, 26], browser: [13, 26],
+  rail: [10, 22], row: [2.5, 12], lower: [12.5, 36], inspector: [13, 26], browser: [13, 26],
 }
 // Rows shorter than this use the tight track headers.
 const short = 3.25
 // The Arranger toolbar needs this much beside the track headers to keep its buttons full size.
 const toolbar = 41.5
+// The least height the arrangement keeps. Its rows scroll under the ruler when they need more.
+const least = 8
 const lowers = ['devices', 'roll', 'mixer'] as const
 const rem = () => 16 * scale()
 const height = (element: Element) => element.getBoundingClientRect().height / rem()
@@ -51,6 +53,10 @@ export function mountDirect(studio: Studio) {
   const main = get('studio')
   const wide = matchMedia('(min-width: 901px)')
   const sizes = () => prefs.sizes ??= {}
+  // The lower panels had a height each before they shared one. The first one kept becomes the height of all three.
+  const former = sizes() as Record<string, number | undefined>
+  former.lower ??= lowers.map(name => former[name]).find(size => size !== undefined)
+  for (const name of lowers) delete former[name]
   const stored = (key: Sized) => {
     const value = prefs.sizes?.[key]
     return typeof value === 'number' && Number.isFinite(value) ? within(value, bounds[key]) : undefined
@@ -81,9 +87,12 @@ export function mountDirect(studio: Studio) {
       if (size === undefined) arrangement.style.removeProperty('--row')
       else arrangement.style.setProperty('--row', size + 'rem')
     },
-    devices: size => show(get('devices'), size, '45svh'),
-    roll: size => show(get('roll'), size, '45svh'),
-    mixer: size => show(get('mixer'), size, '45svh'),
+    // Every lower panel has the same height, so changing from one to another moves nothing above them.
+    lower(size) {
+      main.classList.toggle('lower-sized', size !== undefined)
+      if (size === undefined) main.style.removeProperty('--lower')
+      else main.style.setProperty('--lower', `min(${size}rem, 55svh)`)
+    },
     inspector: size => show(get('inspector'), size, '24vw'),
     browser: size => show(get('browser'), size, '24vw'),
   }
@@ -113,38 +122,19 @@ export function mountDirect(studio: Studio) {
   })
   bindSplitter(railGrip, 'Resize the track headers', resizes.rail)
 
-  // The lower panel's top edge. Fitted rows keep their headers whole and the page never scrolls for it.
-  // Rows of a set height scroll instead.
+  // The lower panel's top edge. The rows above it scroll once they are as low as their headers allow.
   const headers = () => [...arrangement.querySelectorAll<HTMLElement>('.track')]
-  function rowsMin() {
-    if (arrangement.classList.contains('sized')) return 8
-    const content = Math.max(0, ...headers().map(header => {
-      const parts = [...header.children].filter(part => part.className !== 'row-grip')
-        .map(part => part.getBoundingClientRect()).filter(box => box.height)
-      return (Math.max(...parts.map(box => box.bottom)) - Math.min(...parts.map(box => box.top))) / rem()
-    }))
-    return height(caption) + headers().length * (content + 0.125)
-  }
   const overflow = () => Math.max(0, html.scrollHeight - innerHeight) / rem()
-  for (const name of lowers) {
-    resizes[name] = resize(name, {
-      orientation: 'horizontal', direction: -1,
-      measure: () => height(get(name)),
-      room: () => Math.min(height(get(name)) + height(arrangement) - rowsMin() - overflow(), innerHeight * 0.45 / rem()),
-    })
-  }
-  const lower = () => resizes[lowers.find(name => !get(name).hidden) ?? 'devices']!
+  const panel = () => get(lowers.find(name => !get(name).hidden) ?? 'devices')
+  resizes.lower = resize('lower', {
+    orientation: 'horizontal', direction: -1,
+    measure: () => height(panel()),
+    room: () => height(panel()) + height(arrangement) - least - overflow(),
+  })
   const lowerGrip = create('div')
   lowerGrip.id = 'lower-grip'
   main.insertBefore(lowerGrip, get('devices'))
-  bindSplitter(lowerGrip, 'Resize the lower panel', {
-    orientation: 'horizontal', direction: -1,
-    measure: () => lower().measure(),
-    limits: () => lower().limits(),
-    stored: () => lower().stored(),
-    apply: size => lower().apply(size),
-    commit: size => lower().commit(size),
-  })
+  bindSplitter(lowerGrip, 'Resize the lower panel', resizes.lower)
 
   // Each side panel's inner edge, while it sits beside the Studio.
   const docked = matchMedia('(min-width: 1180px)')
@@ -166,15 +156,20 @@ export function mountDirect(studio: Studio) {
     inspector: () => docked.matches && !get('inspector').hidden,
     browser: () => docked.matches && !get('browser').hidden,
     rail: () => wide.matches,
-    devices: () => wide.matches && !get('devices').hidden,
-    roll: () => wide.matches && !get('roll').hidden,
-    mixer: () => wide.matches && !get('mixer').hidden,
+    lower: () => wide.matches && !panel().hidden,
   }
   let pending = 0
   function fit() {
     pending = 0
+    // Rows that no longer fit scroll under the ruler, so the page keeps the height of the window.
+    const last = headers().at(-1)
+    const content = last ? last.offsetTop + last.offsetHeight : 0
+    const scrolls = wide.matches && !arrangement.classList.contains('sized') && content > arrangement.clientHeight + 1
+    arrangement.classList.toggle('scrolls', scrolls)
+    if (scrolls) arrangement.style.setProperty('--content', content + 'px')
+    else arrangement.style.removeProperty('--content')
     if (sizing()) return
-    for (const key of ['inspector', 'browser', 'rail', ...lowers] as const) {
+    for (const key of ['inspector', 'browser', 'rail', 'lower'] as const) {
       const size = stored(key)
       if (size === undefined) continue
       apply[key](size)
@@ -184,6 +179,8 @@ export function mountDirect(studio: Studio) {
   const watch = new ResizeObserver(() => { pending ||= requestAnimationFrame(fit) })
   watch.observe(main)
   watch.observe(arrangement)
+  // Tracks come and go without changing the size of the arrangement.
+  new MutationObserver(() => { pending ||= requestAnimationFrame(fit) }).observe(arrangement, { childList: true })
 
   // The bottom edge of any track header sets the height of every row. The edge stays under the pointer.
   const rows = (ratio = () => 1) => resize('row', {
@@ -270,11 +267,11 @@ export function mountDirect(studio: Studio) {
     return [
       { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
       { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
-      { label: 'Move up', keys: alt + ' ↑', run: () => timeline.moveTrack(index, index - 1), disabled: index === 0 },
-      { label: 'Move down', keys: alt + ' ↓', run: () => timeline.moveTrack(index, index + 1), disabled: index === session.project.tracks.length - 1 },
-      'line',
       { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
       learnItem(headers()[index]?.querySelector('input[type=range]'), 'Link volume to MIDI control…'),
+      'line',
+      { label: 'Move up', keys: alt + ' ↑', run: () => timeline.moveTrack(index, index - 1), disabled: index === 0 },
+      { label: 'Move down', keys: alt + ' ↓', run: () => timeline.moveTrack(index, index + 1), disabled: index === session.project.tracks.length - 1 },
       'line',
       { label: 'Open in Inspector', run: showInspector, disabled: prefs.inspector },
       { label: 'Show in Code', run: () => studio.code(track) },

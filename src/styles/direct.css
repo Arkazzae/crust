@@ -37,20 +37,23 @@ aside > .splitter { position: absolute; top: 0; bottom: 0; width: 0.5rem }
 #inspector > .splitter { right: -0.3125rem }
 #browser > .splitter { left: -0.3125rem }
 
-/* Rows of a set height scroll under the ruler, which stays in view. */
-#arrangement.sized {
-  flex: 1 1 0; min-height: 8rem; overflow-y: auto; overscroll-behavior-y: contain; align-content: start;
-  grid-template-rows: 2rem repeat(var(--tracks, 5), var(--row)); scroll-padding: 2rem 0 0 var(--rail);
+/* The arrangement gives way to the panels below it, so the page keeps the height of the window. */
+@media (min-width: 901px) {
+  #arrangement { flex: 1 1 0; min-height: 8rem; grid-template-rows: 2rem repeat(var(--tracks, 5), minmax(var(--least), 1fr)) }
 }
-#arrangement.sized .caption, #arrangement.sized #ruler { position: sticky; top: 0 }
-#arrangement.sized #ruler { z-index: 3 }
-#arrangement.sized #cursor { height: calc(var(--tracks, 5) * var(--row) + 1.8125rem) }
-#arrangement.sized #rail-grip { height: calc(var(--tracks, 5) * var(--row) + 2rem) }
+/* Rows of a set height, or more rows than fit, scroll under the ruler, which stays in view. */
+#arrangement.sized, #arrangement.scrolls {
+  overflow-y: auto; overscroll-behavior-y: contain; align-content: start; scroll-padding: 2rem 0 0 var(--rail);
+}
+#arrangement.sized { --content: calc(var(--tracks, 5) * var(--row) + 2rem); grid-template-rows: 2rem repeat(var(--tracks, 5), var(--row)) }
+:is(#arrangement.sized, #arrangement.scrolls) :is(.caption, #ruler) { position: sticky; top: 0 }
+:is(#arrangement.sized, #arrangement.scrolls) #ruler { z-index: 3 }
+:is(#arrangement.sized, #arrangement.scrolls) #cursor { height: calc(var(--content) - 0.1875rem) }
+:is(#arrangement.sized, #arrangement.scrolls) #rail-grip { height: var(--content) }
 
 /* A dragged size applies where the area has an edge to drag. Smaller screens stack the panels and keep their own sizes. */
 @media (min-width: 901px) {
   :root.rail-sized { --rail: var(--rail-size) }
-  #devices.resized, #roll.resized, #mixer.resized { height: var(--size) }
 }
 @media (min-width: 1180px) {
   aside { position: relative }

@@ -15,6 +15,8 @@ export interface FaderOptions {
   /** The value Strudel uses while the track has no call for this control. It can depend on the track's other calls. */
   fallback: number | (() => number)
   output?: HTMLElement
+  /** The reading for the output, when it has less room than the full one. */
+  brief?(text: string): string
   report(error: unknown): void
 }
 
@@ -35,9 +37,10 @@ export function bindFader(input: HTMLInputElement, options: FaderOptions) {
     const now = value()
     const part = fraction(item, now)
     if (!edit) input.valueAsNumber = Math.round(part * resolution)
-    input.ariaValueText = reading(item, now)
     input.style.setProperty('--fill', part * 100 + '%')
-    if (options.output) options.output.textContent = reading(item, now)
+    const text = reading(item, now)
+    input.ariaValueText = text
+    if (options.output) options.output.textContent = options.brief?.(text) ?? text
   }
 
   function finish() {

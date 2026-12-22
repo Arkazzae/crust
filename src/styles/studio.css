@@ -44,6 +44,7 @@
      so a larger screen magnifies them with everything else. */
   --rail: clamp(11.5rem, 13.35vw, 12rem);
   --header: clamp(3.25rem, 6.7vh, 3.7688rem);
+  --lower: clamp(13.875rem, 30vh, 16.875rem);
   --edge: inset 0 1px #ffffff18, 0 1px 0.125rem #0006;
   /* Surfaces are flat and separated by tone. Only the controls you press or turn are shaded. */
   --panel: #2f3032;

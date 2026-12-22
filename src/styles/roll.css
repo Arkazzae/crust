@@ -1,6 +1,6 @@
 #roll {
   flex: none; display: flex; flex-direction: column;
-  height: clamp(13.875rem, 30vh, 16.875rem);
+  height: var(--lower);
   background: var(--deck); box-shadow: var(--edge);
 }
 .rollbar { flex: none; display: flex; align-items: center; gap: 0.25rem; height: 2.5rem; padding: 0 0.75rem; border-bottom: 1px solid #151517; font-size: 0.8125rem }
