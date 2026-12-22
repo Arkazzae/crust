@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { openDense } from './dense.ts'
+import { openDense, perMinute } from './dense.ts'
 
 const box = async (locator: Locator) => (await locator.boundingBox())!
 const panels = ['Devices', 'Piano roll', 'Mixer'] as const
@@ -96,23 +96,28 @@ test('a click on a clip shows it without moving playback, and cues it while stop
   await expect(page.locator('#position')).toHaveText('03.1.1')
   await page.locator('#play').click()
   await expect(page.locator('#position')).toHaveText(/^03\.[23]/)
-  for (const [track, bar] of [['Felt', 20], ['Sub', 3], ['Ice', 1]] as const) {
+  // The playhead moves on by what the clock allows, however long the browser takes over a click.
+  const steady = async (act: () => Promise<void>) => {
+    const started = Date.now()
     const before = await at()
+    await act()
+    const after = await at()
+    expect(after).toBeGreaterThanOrEqual(before)
+    expect(after).toBeLessThan(before + (Date.now() - started) / 60_000 * perMinute + 0.5)
+  }
+  for (const [track, bar] of [['Felt', 20], ['Sub', 3], ['Ice', 1]] as const) await steady(async () => {
     await clip(track, bar).click()
     await expect(page.locator('#name')).toHaveText(track)
     await expect(page.locator('#bar')).toHaveText(`Bar ${String(bar).padStart(2, '0')}`)
-    const after = await at()
-    expect(after).toBeGreaterThanOrEqual(before)
-    expect(after).toBeLessThan(before + 1)
-  }
+  })
   await expect(page.locator('#follow')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#play')).toHaveAccessibleName('Pause')
   // A double-click opens the piano roll the same way.
-  const before = await at()
-  await clip('Air', 12).dblclick()
-  await expect(page.locator('#roll')).toBeVisible()
-  await expect(page.locator('#roll-bar')).toHaveText('Bar 12')
-  expect(await at()).toBeLessThan(before + 1)
+  await steady(async () => {
+    await clip('Air', 12).dblclick()
+    await expect(page.locator('#roll')).toBeVisible()
+    await expect(page.locator('#roll-bar')).toHaveText('Bar 12')
+  })
   await page.locator('#stop').click()
   await clip('Felt', 7).click()
   await expect(page.locator('#position')).toHaveText('07.1.1')

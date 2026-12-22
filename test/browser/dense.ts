@@ -1,5 +1,8 @@
 import { expect, type Page } from '@playwright/test'
 
+/** The tempo of the dense project, in bars. */
+export const perMinute = 12
+
 /** A full project: eight tracks of 24 bars with 32 steps, each on a bus of its own. */
 export const dense = (() => {
   const names = ['Felt', 'Ice', 'Tail', 'Veil', 'Inner', 'Air', 'Breath', 'Sub']
@@ -9,7 +12,7 @@ export const dense = (() => {
       step % 2 ? '_' : scale[(bar + step + track) % 5] + (2 + (track + (step >> 3)) % 5)).join(' ') + ']')
     return `  // ${name}\n  note("<${bars.join(' ')}>").s("${track % 2 ? 'sine' : 'triangle'}")\n    .gain(0.2).pan(0.5).orbit(${track})`
   })
-  return `// Dense\nsetcpm(12)\nstack(\n${tracks.join(',\n\n')}\n)\n`
+  return `// Dense\nsetcpm(${perMinute})\nstack(\n${tracks.join(',\n\n')}\n)\n`
 })()
 
 export async function openDense(page: Page) {
