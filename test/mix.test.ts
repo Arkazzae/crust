@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { duckCurve, ducksOf, type Duck } from '../src/audio/duck.ts'
 import { describeMaster, flatMaster, isFlat, readMaster } from '../src/audio/master.ts'
 import { stemPattern } from '../src/audio/score.ts'
 import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
@@ -101,4 +102,50 @@ test('the master reads back from storage value by value and describes itself', (
   assert.equal(describeMaster(flatMaster), 'Flat')
   assert.equal(describeMaster({ ...flatMaster, low: 3.5, high: -2, limit: true }), 'Low +3.5 dB, High −2 dB, limiter')
   assert.equal(describeMaster({ ...flatMaster, limit: true }), 'Limiter')
+})
+
+test('the dips of an orbit worked out ahead follow the ones SuperDough makes as it plays', () => {
+  type Point = { time: number, value: number }
+  const at = (points: Point[], time: number) => {
+    const next = points.findIndex(point => point.time > time)
+    if (next < 0) return points.at(-1)!.value
+    const [a, b] = [points[next - 1], points[next]]
+    return a.value * (b.value / a.value) ** ((time - a.time) / (b.time - a.time))
+  }
+  // SuperDough drops what is still scheduled when a dip starts and goes on from the gain it reads there.
+  const played = (ducks: Duck[], time: number) => {
+    let points: Point[] = [{ time: 0, value: 1 }]
+    for (const duck of ducks) {
+      const now = duck.time - 0.01
+      if (now > time) break
+      const value = at(points, now)
+      points = [{ time: now, value }, { time: duck.time + duck.onset, value: Math.min(Math.max(1 - Math.sqrt(duck.depth), 0.01), value) },
+        { time: duck.time + duck.onset + duck.attack, value: 1 }]
+    }
+    return at(points, time)
+  }
+  const ducks: Duck[] = [
+    { time: 0.02, onset: 0.005, attack: 0.3, depth: 1 },
+    // Starts while the first dip recovers, then one that starts before this one has got down.
+    { time: 0.2, onset: 0.1, attack: 0.4, depth: 0.5 },
+    { time: 0.25, onset: 0, attack: 0.002, depth: 0.2 },
+    // Two triggers on one beat, after a rest.
+    { time: 1, onset: 0.01, attack: 0.1, depth: 0.8 },
+    { time: 1, onset: 0.02, attack: 0.2, depth: 0.3 },
+  ]
+  const curve = duckCurve(ducks)
+  curve.slice(1).forEach((point, i) => assert.ok(point.time > curve[i].time))
+  for (let time = 0.011; time < 1.5; time += 0.0037) {
+    assert.ok(Math.abs(at(curve, time) - played(ducks, time)) < 1e-9, `at ${time.toFixed(4)} s`)
+  }
+  assert.ok(at(curve, 0.025) <= 0.0101)
+  assert.equal(at(curve, 1.4), 1)
+  // Without dials, a dip has SuperDough's own shape.
+  const value = { note: 'c2', s: 'sbd', orbit: 2, duckorbit: 1 }
+  assert.deepEqual(ducksOf(value, 3), [[1, { time: 3, onset: 0, attack: 0.1, depth: 1 }]])
+  assert.deepEqual(ducksOf({ ...value, duckonset: 0.2, duckattack: 0, duckdepth: 0.4 }, 3), [[1, { time: 3, onset: 0.2, attack: 0.002, depth: 0.4 }]])
+  // "2:3" in Code lowers two orbits. A dial with one value serves both.
+  assert.deepEqual(ducksOf({ ...value, duckorbit: [2, 3], duckattack: [0.2, 0.3], duckdepth: 0.5 }, 3), [
+    [2, { time: 3, onset: 0, attack: 0.2, depth: 0.5 }], [3, { time: 3, onset: 0, attack: 0.3, depth: 0.5 }],
+  ])
 })
