@@ -349,6 +349,32 @@ test('a program change picks a preset of the device on show, and can be switched
   await check()
 })
 
+test('shortcuts and the computer keys work the moment a dialog closes', async ({ page }) => {
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const live = page.getByRole('dialog', { name: 'Play live' })
+  await live.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await live.getByRole('button', { name: 'Close' }).click()
+
+  await page.getByRole('button', { name: 'Aura', exact: true }).click()
+  await page.getByRole('slider', { name: 'Aura Echo' }).press('ArrowUp')
+  await page.getByRole('button', { name: 'Save Aura preset' }).click()
+  await expect(page.getByLabel('Preset name')).toBeFocused()
+  // The hidden field keeps focus until the page draws again, which a busy computer puts off.
+  const taken = await page.evaluate(() => {
+    const field = document.activeElement!
+    field.closest('dialog')!.close()
+    const send = (type: string, key: string, code: string) =>
+      !field.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, cancelable: true }))
+    const note = send('keydown', 'a', 'KeyA')
+    send('keyup', 'a', 'KeyA')
+    return { note, slash: send('keydown', '/', 'Slash') }
+  })
+  expect(taken).toEqual({ note: true, slash: true })
+  await expect(page.getByRole('searchbox', { name: 'Search the Browser' })).toBeFocused()
+  await check()
+})
+
 test('the computer keys play notes, change octave and velocity, and stay out of text fields', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()

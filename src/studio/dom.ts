@@ -77,6 +77,12 @@ export function get<T extends HTMLElement = HTMLElement>(id: string) {
   return element as T
 }
 
+// Closing a dialog leaves focus on its hidden field until the page draws again, so a quick key still arrives there.
+export function keyTarget(event: KeyboardEvent) {
+  const { target } = event
+  return target instanceof Element && target.closest('dialog:not([open])') ? document.body : target
+}
+
 export function create<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') {
   const element = document.createElement(tag)
   element.className = className

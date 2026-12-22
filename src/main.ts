@@ -29,7 +29,7 @@ import { mountLive } from './studio/live.ts'
 import { mountVoice } from './studio/voice.ts'
 import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
-import { get, initIcons, pressed } from './studio/dom.ts'
+import { get, initIcons, keyTarget, pressed } from './studio/dom.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
 
@@ -603,15 +603,16 @@ async function openStudio() {
   })
   document.addEventListener('keydown', event => {
     if (document.querySelector('dialog[open]') || event.altKey || event.isComposing || event.defaultPrevented) return
-    if (event.target instanceof Node && get('editor').contains(event.target)) return
-    const typing = event.target instanceof HTMLInputElement && ['number', 'text', 'search'].includes(event.target.type)
+    const target = keyTarget(event)
+    if (target instanceof Node && get('editor').contains(target)) return
+    const typing = target instanceof HTMLInputElement && ['number', 'text', 'search'].includes(target.type)
     // A focused menu keeps Space and Home for choosing an option.
-    const choosing = event.target instanceof HTMLSelectElement
+    const choosing = target instanceof HTMLSelectElement
     if (event.metaKey || event.ctrlKey) {
       const key = event.key.toLowerCase()
       if (key === 's' && !event.shiftKey) {
         event.preventDefault()
-        if (typing) (event.target as HTMLInputElement).blur()
+        if (typing) (target as HTMLInputElement).blur()
         if (!event.repeat) exportProject()
       } else if (!typing && !code.open && (key === 'z' || key === 'y')) {
         event.preventDefault()
@@ -625,7 +626,7 @@ async function openStudio() {
     }
     if (typing) {
       // Escape in an empty search field closes its drawer.
-      if (event.key === 'Escape' && !(event.target as HTMLInputElement).value) closeDrawer()
+      if (event.key === 'Escape' && !(target as HTMLInputElement).value) closeDrawer()
       return
     }
     if (settings.open) {
@@ -646,7 +647,7 @@ async function openStudio() {
       browser.focusSearch()
       return
     }
-    if (event.code === 'Space' && !(event.target instanceof HTMLElement && event.target.closest('.views, #code'))) {
+    if (event.code === 'Space' && !(target instanceof HTMLElement && target.closest('.views, #code'))) {
       event.preventDefault()
       if (!event.repeat) event.shiftKey ? rewind() : toggle(event.timeStamp)
     }
@@ -663,7 +664,7 @@ async function openStudio() {
       event.preventDefault()
       void recorder.toggle(event.timeStamp)
     }
-    if (event.key === 'Home' && !(event.target instanceof HTMLInputElement)) {
+    if (event.key === 'Home' && !(target instanceof HTMLInputElement)) {
       event.preventDefault()
       seek(0)
     }
