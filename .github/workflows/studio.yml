@@ -27,6 +27,31 @@ jobs:
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run test:browser
 
+  # Other tests hand keys straight to the page. Which of them a browser keeps for itself shows only in a real window.
+  window:
+    name: keys in a real window
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: sudo apt-get install --yes xvfb openbox xdotool
+      - run: |
+          export DISPLAY=:99
+          Xvfb :99 -screen 0 1440x900x24 &
+          sleep 2
+          openbox &
+          sleep 1
+          npx playwright test --config test/window/playwright.config.ts
+
   # The engines behind Firefox and Safari. Each has a job of its own, because they render audio more slowly. WebKit runs
   # on macOS, with the sound system Safari uses. Its Linux build starts no playback on a runner.
   browsers:
