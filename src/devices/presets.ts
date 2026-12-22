@@ -68,7 +68,8 @@ function checkPreset(entry: unknown, taken?: Set<string>): UserPreset {
     validate(control, value)
     preset[key as Parameter] = value
   }
-  if (item.id === 'nova' ? !preset.sound : item.controls.some(c => !item.keeps?.includes(c.key) && preset[c.key] === undefined)) {
+  const missing = (c: Device['controls'][number]) => preset[c.key] === undefined && c.rest === undefined && !item.keeps?.includes(c.key)
+  if (item.id === 'nova' ? !preset.sound : item.controls.some(missing)) {
     throw new RangeError(`${checked} needs ${item.id === 'nova' ? 'a sound' : 'a value for every control'}.`)
   }
   return { device: item.id, name: checked, values: preset }

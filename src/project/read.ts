@@ -20,7 +20,7 @@ export const ranges = {
   attack: [0, 2], decay: [0, 2], sustain: [0, 1], release: [0, 3],
   gain: [0, 1.5], pan: [0, 1], orbit: [0, 15],
   lpf: [20, 20000], lpq: [0, 18], hpf: [10, 16000],
-  room: [0, 1], delay: [0, 0.9], delaytime: [0, 1],
+  room: [0, 1], roomsize: [0.1, 10], delay: [0, 0.9], delaytime: [0, 1], delayfeedback: [0, 0.98],
   distort: [0, 1], crush: [1, 16], postgain: [0, 1.5],
   vib: [0, 16], vibmod: [0, 1], fast: [0.25, 4], slow: [0.25, 4],
   // Nova, the synth device
@@ -33,6 +33,8 @@ export const ranges = {
   phaser: [0, 20], phaserdepth: [0, 1], phasercenter: [20, 16000],
   tremolo: [0, 40], tremolodepth: [0, 1],
   compressor: [-60, 0], compressorRatio: [1, 20], compressorRelease: [0, 1],
+  // Sway, a band-pass filter that an LFO moves
+  bpf: [20, 16000], bpq: [0, 18], bprate: [0, 40], bpdepth: [0, 4],
   // Pump: this track lowers another orbit each time it plays
   duckorbit: [0, 15], duckdepth: [0, 1], duckonset: [0, 0.5], duckattack: [0, 2],
   // A sample: where it starts and ends, as a share of the recording, and its speed, which sets the base note

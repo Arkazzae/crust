@@ -68,7 +68,8 @@ export function bindDial(item: HTMLElement, options: DialOptions) {
     const described = options.describe?.(now)
     dial.ariaValueText = described?.full ?? reading(control, now)
     item.style.setProperty('--angle', fraction(control, now) * 270 + 'deg')
-    item.classList.toggle('unmapped', !mapped())
+    // A value SuperDough plays without the call is as real as a written one.
+    item.classList.toggle('unmapped', !mapped() && control.rest === undefined)
     item.classList.toggle('warn', !!described?.warn)
     if (field && document.activeElement !== field) field.value = String(now)
     else if (!field) item.querySelector('dd')!.textContent = described?.text ?? reading(control, now)

@@ -2,7 +2,7 @@ import { note, Pattern, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { full, notesIn, readGrid, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
-import { orbitOf } from '../project/orbits.ts'
+import { orbitOf, roomRest, sizing } from '../project/orbits.ts'
 import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
 
 type Sound = Pick<Track, 'notes' | 'synth' | 'controls'> & {
@@ -53,6 +53,8 @@ export type Voice = Track & Identity & {
   events: NoteEvent[]
   /** Present when Studio can edit each step. Other rules play and display read-only. */
   grid?: Bar[]
+  /** The control a dial is previewing in this pattern. The source does not have its value yet. */
+  dial?: Parameter
 }
 export type Score = Omit<ReturnType<typeof readProject>, 'tracks'> & {
   tracks: Voice[]
@@ -110,6 +112,14 @@ export function score(source: string, previous?: Score, ids?: Identity[]): Score
   return { ...project, tracks, length }
 }
 
+/**
+ * A note on a bus where no track sets the size of the reverb. While playing, SuperDough would keep the last size it
+ * was given, for example after an undo, so the note names the size it falls back to.
+ */
+export function atRest<T extends { room?: unknown, roomsize?: unknown }>(value: T): T {
+  return Number(value.room) > 0 && value.roomsize === undefined ? { ...value, roomsize: roomRest } : value
+}
+
 // Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.
 export function monitorMix(project: Score) {
   const defaults = () => project.tracks.map(() => ({ muted: false, solo: false }))
@@ -131,7 +141,12 @@ export function monitorMix(project: Score) {
     (channels[index].solo || !channels.some(channel => channel.solo))
   // A track whose sampled instrument has not loaded stays out, so SuperDough never asks for it.
   function pattern(tracks = project.tracks, playable: (track: Voice) => boolean = () => true) {
-    return stack(...tracks.flatMap((track, i) => !playable(track) ? [] : [audible(i) ? track.pattern : track.pattern.gain(0)]))
+    const playing = tracks.filter(playable)
+    return stack(...tracks.flatMap((track, i) => {
+      if (!playable(track)) return []
+      const heard = sizing(playing, orbitOf(track)).length ? track.pattern : track.pattern.withValue(atRest)
+      return [audible(i) ? heard : heard.gain(0)]
+    }))
   }
   return { channels, audible, pattern, reset, update }
 }
@@ -192,17 +207,19 @@ export function withTake(track: Voice, bars: readonly { tokens: readonly string[
 /**
  * One track as its stem or a selected-track export plays it. Tracks that lower this one with Pump
  * play along silently, so its dips land as they do in the mix. Its own dips on other orbits are left out,
- * because nothing plays there.
+ * because nothing plays there. It keeps the size of reverb another track gives their bus.
  */
 export function stemPattern(tracks: readonly Voice[], index: number) {
   const track = tracks[index]
   const orbit = orbitOf(track)
   const target = track.controls.duckorbit?.value
-  const own = target !== undefined && target !== orbit ? track.pattern.withValue(value => {
+  const alone = target !== undefined && target !== orbit ? track.pattern.withValue(value => {
     const copy = { ...value }
     delete copy.duckorbit
     return copy
   }) : track.pattern
+  const size = track.controls.roomsize ? undefined : sizing(tracks, orbit).at(-1)?.controls.roomsize?.value
+  const own = size === undefined ? alone : alone.withValue(value => ({ ...value, roomsize: size }))
   const triggers = tracks.filter((other, i) => i !== index && other.controls.duckorbit?.value === orbit)
   return triggers.length ? stack(own, ...triggers.map(other => other.pattern.gain(0).delay(0).room(0))) : own
 }

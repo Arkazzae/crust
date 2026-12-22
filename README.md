@@ -123,7 +123,7 @@ Studio edits steps only in tracks written like the demo: bracketed bars inside `
 
 ## Shape the sound
 
-Every track starts with **Nova**, its synth, followed by eight effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Tide** for tremolo, **Press** for compression and **Pump** for sidechain ducking. The **Inspector** and the **Browser** open from the footer. Both start closed.
+Every track starts with **Nova**, its synth, followed by nine effects: **Aura** for echo and space, **Prism** for filters, **Rust** for saturation, **Orbit** for vibrato, **Halo** for phasing, **Sway** for a moving wah, **Tide** for tremolo, **Press** for compression and **Pump** for sidechain ducking. The **Inspector** and the **Browser** open from the footer. Both start closed.
 
 1. Press <kbd>/</kbd> to open the **Browser** and choose **Mono Lead** under **Instruments**. A sixth track appears with an empty bar for each bar of the project. Click a few keys to give bar 1 some notes.
 2. Under **Devices**, choose **Aura**, then **Wide hall** under **Aura presets**. The track gains `.delay(0.13).delaytime(0.56).room(0.73)`. Aura’s power button takes the line out again and keeps the values until you reload.
@@ -133,6 +133,8 @@ Every track starts with **Nova**, its synth, followed by eight effects: **Aura**
 ![Inspector, Arranger and Browser with Aura's Wide hall preset on a new Mono Lead track](docs/assets/studio-sound.png)
 
 **Nova** chooses the oscillator: sine, triangle, sawtooth, square, a detuned supersaw, a pulse with a moving width, three noise colours or the kick drum. Its modules each have a power button: **Unison** for the supersaw, **Pulse** for the pulse, **FM**, a **Filter envelope**, a **Pitch envelope** and a **Filter LFO**. The filter modules move Prism’s cutoff, so they switch Prism on when the track has no cutoff. A Nova preset sets the oscillator and every module at once, for example `.s("supersaw").unison(7).detune(0.32).spread(0.85)`. **Hyper Saw**, **FM Bell**, **Pulse Bass** and **Noise Hat** under **Instruments** start with their Nova modules on.
+
+In **Aura**, **Repeats** sets how much of the echo comes back each time and **Size** how long the space rings, from 0.2 to 10 seconds. They write `.delayfeedback()` and `.roomsize()` once they differ from what Strudel plays on its own, half back and two seconds. **Sway** lets a band of the sound through and moves it up and down, for example `.bpf(900).bpq(2.5).bprate(4).bpdepth(1.4)`. With **Depth** at 0 the band stands still. Little passes through a narrow band, so the track gets quieter: turn up its volume or turn down **Focus**.
 
 Every device has at least eight presets, and Nova's sit under headings such as **Bass**, **Pads** and **Drums and effects**. The arrows beside a preset menu, or <kbd>[</kbd> and <kbd>]</kbd>, step to the previous or next preset while the music plays. A run of preset changes on one device is one undo step, so <kbd>Ctrl</kbd> + <kbd>Z</kbd> returns to the sound you started from. Stepping onto a sampled instrument loads it only if you already allowed it.
 
@@ -165,7 +167,7 @@ The **Mixer** has the master on the left, always in view, and a strip with a tal
 - **Pan** and **Volume** write `.pan()` and `.gain()`. **Space** and **Echo** send the track to its bus reverb and echo with `.room()` and `.delay()`, the same calls Aura makes.
 - **M** and **S** change only what this tab plays. A muted track still ducks with Pump.
 
-A bus has one echo, and its latest note sets the echo time for every track on it. When tracks on a bus send to the echo with different times, their strips say **Echo times differ**. Give them the same time in Aura or move one to another bus.
+A bus has one echo and one space, and its latest note sets them for every track on it. When tracks on a bus ask for different ones, their strips say what differs: **Echo times**, **Echo repeats** or **Space sizes**. Give them the same value in Aura or move one to another bus.
 
 ![Mixer with a strip per track and the master, after Pump on Pulse Drum](docs/assets/studio-mix.png)
 
