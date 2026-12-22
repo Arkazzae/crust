@@ -9,7 +9,7 @@
     "test": "node --test test/*.test.ts",
     "build": "npm run check && vite build && node scripts/source.ts && node scripts/offline.ts",
     "preview": "vite preview",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test --project=chromium"
   },
   "dependencies": {
     "@breezystack/lamejs": "1.2.7",

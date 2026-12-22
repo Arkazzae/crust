@@ -83,7 +83,8 @@ test('Monaco text follows the interface scale', async ({ page }) => {
 })
 
 test.describe('phones', () => {
-  test.use({ hasTouch: true, isMobile: true })
+  // Playwright has no phone mode for Firefox. Its layout there comes from the size alone.
+  test.use({ hasTouch: true, isMobile: async ({ browserName }, use) => use(browserName !== 'firefox') })
 
   test('a wider phone shows the 375px layout magnified and both fit the screen', async ({ page }) => {
     const phone = parts.filter(selector => !['.insert', '.scope h3', '#preset', '.dials div', '.dials dt'].includes(selector))

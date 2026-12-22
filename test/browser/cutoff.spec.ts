@@ -50,8 +50,12 @@ test('drag auditions, release commits once, Escape and capture loss restore the 
   await page.keyboard.press('Escape')
   await page.mouse.up()
   await expect(input(page)).toHaveValue('3400')
+  // The mouse has another pointer id in each browser.
+  await dial(page).evaluate(element => element.addEventListener('gotpointercapture', event => {
+    element.dataset.pointer = String((event as PointerEvent).pointerId)
+  }, { once: true }))
   await startDrag(page)
-  await dial(page).dispatchEvent('lostpointercapture', { pointerId: 1 })
+  await dial(page).evaluate(element => element.releasePointerCapture(Number(element.dataset.pointer)))
   await page.mouse.up()
   await expect(input(page)).toHaveValue('3400')
   await expect(page.locator('#redo')).toBeEnabled()
@@ -104,7 +108,8 @@ test('history follows edits across tracks without moving playback or resetting m
 
 test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
-  test('a touch drag commits once and a cancelled gesture leaves no change', async ({ page }) => {
+  test('a touch drag commits once and a cancelled gesture leaves no change', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can drag a finger from a test.')
     const box = (await dial(page).boundingBox())!
     const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
     const client = await page.context().newCDPSession(page)

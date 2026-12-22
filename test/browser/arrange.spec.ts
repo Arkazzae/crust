@@ -261,13 +261,13 @@ test.describe('touch', () => {
     const check = await open(page)
     for (const [width, height] of [[320, 640], [375, 812], [390, 844], [768, 1024]]) {
       await page.setViewportSize({ width, height })
-      const fits = await page.evaluate(() => {
+      const fits = () => page.evaluate(() => {
         const toolbar = document.querySelector('.toolbar')!
         const last = document.querySelector('#zoom-in')!.getBoundingClientRect()
         return document.body.scrollWidth - innerWidth === 0 && toolbar.scrollWidth <= toolbar.clientWidth
           && last.right <= innerWidth && last.width >= 20
       })
-      expect(fits, `${width} px`).toBe(true)
+      await expect.poll(fits, `${width} px`).toBe(true)
     }
     await page.setViewportSize({ width: 375, height: 812 })
     await clip(page, 'Glass Keys', 2).tap()

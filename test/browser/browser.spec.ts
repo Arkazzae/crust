@@ -39,7 +39,8 @@ test('the Browser finds tracks, adds instruments and applies effects and presets
   await expect(panel.getByText('Nothing matches “zzz”.')).toBeVisible()
   await search.fill('')
 
-  await panel.getByRole('button', { name: 'Select Sub Bass' }).click()
+  // Safari does not focus a button on a click, so the keyboard chooses here.
+  await panel.getByRole('button', { name: 'Select Sub Bass' }).press('Enter')
   await expect(page.locator('#name')).toHaveText('Sub Bass')
   await expect(panel.getByRole('button', { name: 'Select Sub Bass' })).toHaveAttribute('aria-pressed', 'true')
   await expect(panel.getByRole('button', { name: 'Select Sub Bass' })).toBeFocused()
