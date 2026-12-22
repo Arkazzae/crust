@@ -222,5 +222,5 @@ export function mountExport(session: Session, actions: ExportActions) {
     dialog.showModal()
   }
 
-  return { open }
+  return { open, get running() { return !!running } }
 }

@@ -36,7 +36,7 @@
           <button id="add-sample"><i data-icon="waveform"></i>Add sample…</button>
           <input type="file" id="sample-file" accept=".wav,.mp3,.flac,.ogg,.oga,audio/wav,audio/mpeg,audio/flac,audio/ogg" hidden>
           <input type="file" id="midi-file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
-          <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel<kbd></kbd></button>
+          <button id="export" aria-label="Export .strudel"><i data-icon="download"></i>Export .strudel</button>
           <button id="export-audio"><i data-icon="waveform"></i>Export audio or MIDI…</button>
           <button id="export-zip"><i data-icon="download"></i>Export with samples (.zip)</button>
           <button id="manage-presets"><i data-icon="sliders"></i>Manage presets…</button>
@@ -47,6 +47,7 @@
           <label><input id="devices-option" type="checkbox" checked>Show devices</label>
           <label><input id="roll-option" type="checkbox">Show piano roll</label>
           <label><input id="mixer-option" type="checkbox">Show mixer</label>
+          <label><input id="fullscreen-option" type="checkbox">Full screen</label>
           <strong>Network</strong>
           <label title="Sampled instruments load from strudel.b-cdn.net, the server the Strudel REPL uses."><input id="network-option" type="checkbox">Load sampled instruments</label>
           <button id="reset-mix">Reset monitor mix</button>
@@ -63,7 +64,7 @@
         <button id="stop" aria-label="Stop" title="Stop and rewind" disabled><i data-icon="stop"></i></button>
         <button id="loop" aria-label="Loop" title="Loop the whole project" aria-pressed="true"><i data-icon="repeat"></i></button>
         <button id="record" aria-label="Record" aria-pressed="false" title="Record notes (R)"><i data-icon="rec"></i></button>
-        <button id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome (M)"><i data-icon="metronome"></i></button>
+        <button id="metronome" aria-label="Metronome" aria-pressed="false" title="Metronome"><i data-icon="metronome"></i></button>
       </div>
       <div class="lcd">
         <button id="position" title="Show elapsed time" aria-label="Show elapsed time">01.1.1</button>
@@ -456,34 +457,82 @@
       <p>Crust © 2026 Arkazzae (MIT). Strudel and SuperDough © the Strudel contributors. The combined build is distributed under AGPL-3.0-or-later, without warranty. MP3 export uses <a href="https://lame.sourceforge.io/" target="_blank" rel="noopener">LAME</a> (LGPL-3.0) in a separate worker.</p>
       <a id="source" href="https://github.com/Arkazzae/crust" target="_blank" rel="noopener">View project source</a>
     </div>
-    <dl id="shortcut-list">
-      <dt>Play or pause</dt><dd>Space</dd>
-      <dt>Stop and rewind</dt><dd>Shift + Space</dd>
-      <dt>Jump to start</dt><dd>Home</dd>
-      <dt>Move one step on the ruler</dt><dd>← / →</dd>
-      <dt>Loop over some bars</dt><dd>Shift + drag on the ruler</dd>
-      <dt>Choose a clip</dt><dd>← → ↑ ↓</dd>
-      <dt>Move or copy a clip</dt><dd>Alt / Alt + Shift + arrows</dd>
-      <dt>Copy / paste a bar</dt><dd id="clipboard-keys"></dd>
-      <dt>Clear a step or bar</dt><dd>Delete</dd>
-      <dt>Choose a step key</dt><dd>← / →</dd>
-      <dt>Switch a step on or off</dt><dd>Enter</dd>
-      <dt>Tune a step</dt><dd>↑ / ↓, Shift for an octave</dd>
-      <dt>Undo / redo</dt><dd id="history-keys"></dd>
-      <dt>Export .strudel</dt><dd id="export-keys"></dd>
-      <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>
-      <dt>Turn a focused dial / by its smallest step</dt><dd>↑ / ↓, Shift + ↑ / ↓</dd>
-      <dt>Previous / next preset of the shown device</dt><dd>[ / ]</dd>
-      <dt>Leave editor focus</dt><dd>Esc</dd>
-      <dt>Search the Browser</dt><dd>/</dd>
-      <dt>Close menu, panel or drag</dt><dd>Esc</dd>
-      <dt>Open a menu for the focused item</dt><dd>Shift + F10</dd>
-      <dt>Move a focused divider / by a quarter step</dt><dd>Arrows, Shift + arrows</dd>
-      <dt>Play notes, once the computer keys are on in Live</dt><dd>A to ’, W to P</dd>
-      <dt>Octave down / up, velocity down / up</dt><dd>Z / X, C / V</dd>
-      <dt>Record notes / stop a take of notes or audio</dt><dd>R</dd>
-      <dt>Metronome</dt><dd>M</dd>
-    </dl>
+    <div id="shortcut-list">
+      <section>
+        <h3>Playback</h3>
+        <dl>
+          <dt>Play or pause</dt><dd data-keys="play"></dd>
+          <dt>Stop and rewind</dt><dd data-keys="rewind"></dd>
+          <dt>Jump to start</dt><dd data-keys="start"></dd>
+          <dt>Move one step on the ruler</dt><dd>← / →</dd>
+          <dt>Loop over the chosen bar, or everything again</dt><dd data-keys="loop"></dd>
+          <dt>Loop over some bars</dt><dd>Shift + drag on the ruler</dd>
+          <dt>Metronome</dt><dd data-keys="metronome"></dd>
+          <dt>Record notes / stop a take of notes or audio</dt><dd>F9 or R</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Bars and tracks</h3>
+        <dl>
+          <dt>Undo / redo</dt><dd data-keys="undo redo"></dd>
+          <dt>Cut / copy / paste a bar</dt><dd data-keys="cut copy paste"></dd>
+          <dt>Duplicate a bar to the next one</dt><dd data-keys="duplicate"></dd>
+          <dt>Choose a clip</dt><dd>← → ↑ ↓</dd>
+          <dt>Move or copy a clip</dt><dd>Alt / Alt + Shift + arrows</dd>
+          <dt>Clear a step or bar, remove a focused track</dt><dd>Delete</dd>
+          <dt>Mute tracks 1 to 8</dt><dd>F1 to F8</dd>
+          <dt>Solo the selected track</dt><dd data-keys="solo"></dd>
+          <dt>Add an instrument track / record an audio track</dt><dd data-keys="instrument voice"></dd>
+          <dt>Zoom in / out</dt><dd data-keys="zoomIn zoomOut"></dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Steps and sound</h3>
+        <dl>
+          <dt>Choose a step key</dt><dd>← / →</dd>
+          <dt>Switch a step on or off</dt><dd>Enter</dd>
+          <dt>Tune a step</dt><dd>↑ / ↓, Shift for an octave</dd>
+          <dt>Turn a focused dial / by its smallest step</dt><dd>↑ / ↓, Shift + ↑ / ↓</dd>
+          <dt>Previous / next preset of the shown device</dt><dd data-keys="previousPreset nextPreset"></dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Computer keys as a piano</h3>
+        <dl>
+          <dt>Switch them on or off</dt><dd data-keys="computerKeys"></dd>
+          <dt>Play notes</dt><dd>A to ’, W to P</dd>
+          <dt>Octave down / up, velocity down / up</dt><dd>Z / X, C / V</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Project</h3>
+        <dl>
+          <dt>New project</dt><dd data-keys="newProject"></dd>
+          <dt>Open a local project</dt><dd data-keys="open"></dd>
+          <dt>Export .strudel</dt><dd data-keys="save"></dd>
+          <dt>Export audio or MIDI</dt><dd data-keys="audio"></dd>
+          <dt>Project settings</dt><dd data-keys="settings"></dd>
+          <dt>Apply Code draft</dt><dd id="apply-shortcut"></dd>
+          <dt>Leave editor focus</dt><dd>Esc</dd>
+        </dl>
+      </section>
+      <section>
+        <h3>Panels</h3>
+        <dl>
+          <dt>Browser</dt><dd data-keys="browser"></dd>
+          <dt>Search the Browser</dt><dd><span data-keys="search"></span> or /</dd>
+          <dt>Piano roll</dt><dd data-keys="roll"></dd>
+          <dt>Devices</dt><dd data-keys="devices"></dd>
+          <dt>Mixer</dt><dd data-keys="mixer"></dd>
+          <dt>Close menu, panel or drag</dt><dd>Esc</dd>
+          <dt>Open a menu for the focused item</dt><dd>Shift + F10</dd>
+          <dt>Move a focused divider / by a quarter step</dt><dd>Arrows, Shift + arrows</dd>
+          <dt>This list</dt><dd data-keys="help"></dd>
+        </dl>
+      </section>
+      <p>While the computer keys play notes, their letters do that and nothing else.</p>
+      <p>In a browser tab, <kbd id="close-keys"></kbd> and the keys for a new project or track belong to the browser, so Crust can only have it ask before the tab closes. In Chrome and Edge they are Crust’s once it is installed as an app or on the full screen.</p>
+    </div>
   </dialog>
   <dialog id="sounds-dialog" aria-labelledby="sounds-title">
     <form method="dialog"><h2 id="sounds-title">Load sampled instruments?</h2><button aria-label="Close"><i data-icon="close"></i></button></form>

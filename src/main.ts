@@ -30,7 +30,9 @@ import { mountVoice } from './studio/voice.ts'
 import { mountTempo } from './studio/tempo.ts'
 import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
-import { get, initIcons, keyTarget, pressed } from './studio/dom.ts'
+import { create, get, initIcons, keyTarget, pressed } from './studio/dom.ts'
+import { mountGuard } from './studio/guard.ts'
+import { label as keysOf, mac, shortcut, type Action } from './studio/shortcuts.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
 
@@ -138,6 +140,7 @@ async function openStudio() {
     shown: () => barShown(),
     settle: () => recorder.finish(),
     hear: (pitch, level) => live.hear(pitch, level),
+    remove: () => inspector.remove(),
   })
   mixer = mountMixer(session, mix, {
     select: index => timeline.select(index),
@@ -252,16 +255,28 @@ async function openStudio() {
   const level = get<HTMLInputElement>('volume')
   const undo = get<HTMLButtonElement>('undo')
   const redo = get<HTMLButtonElement>('redo')
-  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
-  undo.title = 'Undo (' + shortcut + ' Z)'
-  redo.title = 'Redo (' + shortcut + ' Shift Z)'
-  get('history-keys').textContent = shortcut + ' Z / ' + shortcut + ' Shift Z'
-  get('clipboard-keys').textContent = shortcut + ' C / ' + shortcut + ' V'
-  get('copy-bar').title = 'Copy bar (' + shortcut + ' C)'
-  get('export-keys').textContent = shortcut + ' S'
-  get('export').querySelector('kbd')!.textContent = shortcut + ' S'
-  get('apply-keys').textContent = shortcut + ' ↵'
-  get('apply-shortcut').textContent = shortcut + ' Enter'
+  // Titles, the gear menu and the list of shortcuts name the keys that work here.
+  for (const [id, action] of Object.entries({
+    undo: 'undo', redo: 'redo', 'copy-bar': 'copy', stop: 'rewind', metronome: 'metronome', 'zoom-in': 'zoomIn', 'zoom-out': 'zoomOut',
+    'devices-toggle': 'devices', 'roll-toggle': 'roll', 'mixer-toggle': 'mixer', 'browser-toggle': 'browser', shortcuts: 'help',
+  } satisfies Record<string, Action>)) {
+    const button = get(id)
+    button.title = `${button.title || button.ariaLabel} (${keysOf(action)})`
+  }
+  for (const [id, action] of Object.entries({
+    new: 'newProject', open: 'open', export: 'save', 'export-audio': 'audio', help: 'help',
+  } satisfies Record<string, Action>)) {
+    const keys = create('kbd', '', keysOf(action))
+    keys.setAttribute('aria-hidden', 'true')
+    get(id).append(keys)
+  }
+  for (const item of get('shortcut-list').querySelectorAll<HTMLElement>('[data-keys]')) {
+    item.textContent = item.dataset.keys!.split(' ').map(action => keysOf(action as Action)).join(' / ')
+  }
+  const command = mac ? '⌘' : 'Ctrl'
+  get('apply-keys').textContent = command + ' ↵'
+  get('apply-shortcut').textContent = command + (mac ? ' Enter' : ' + Enter')
+  get('close-keys').textContent = command + (mac ? ' W' : ' + W')
   let muted = false
   const code = mountCode(session, {
     enter() {
@@ -462,13 +477,14 @@ async function openStudio() {
 
   const settings = get<HTMLDetailsElement>('settings')
   function closeMenu() {
+    if (!settings.open) return
     settings.open = false
     settings.querySelector('summary')!.focus()
   }
   function exportProject(draft = false) {
     const { source, title } = session.project
     download(title, draft ? session.draft : source, draft)
-    if (settings.open) closeMenu()
+    closeMenu()
   }
   get('export').onclick = () => exportProject()
   get('manage-presets').onclick = () => {
@@ -609,7 +625,7 @@ async function openStudio() {
 
   const info = get<HTMLDialogElement>('info')
   function dialog(help: boolean) {
-    if (settings.open) closeMenu()
+    closeMenu()
     get('about-content').hidden = help
     get('shortcut-list').hidden = !help
     get('info-title').textContent = help ? 'Keyboard shortcuts' : 'About Crust'
@@ -620,73 +636,111 @@ async function openStudio() {
   document.addEventListener('pointerdown', event => {
     if (!settings.contains(event.target as Node)) settings.open = false
   })
+  // What each shortcut does. The table in shortcuts.ts holds the keys.
+  const click = (id: string) => () => get(id).click()
+  const run: Record<Action, (at: number, stamp: number) => void> = {
+    play: (_, stamp) => toggle(stamp),
+    rewind,
+    start: () => seek(0),
+    record: (_, stamp) => void recorder.toggle(stamp),
+    metronome: click('metronome'),
+    loop: timeline.loopBar,
+    undo: () => history(false),
+    redo: () => history(true),
+    cut: timeline.cut,
+    copy: timeline.copy,
+    paste: timeline.paste,
+    duplicate: timeline.duplicate,
+    zoomIn: click('zoom-in'),
+    zoomOut: click('zoom-out'),
+    mute(at) {
+      if (session.project.tracks[at]) timeline.channel(at, 'muted')
+      else live.say(`This project has no track ${at + 1}.`)
+    },
+    solo: () => timeline.channel(session.selected, 'solo'),
+    instrument() {
+      const menu = get<HTMLDetailsElement>('add-track')
+      menu.open = true
+      menu.querySelector<HTMLElement>('button:enabled')?.focus()
+    },
+    voice: () => voice.open(),
+    computerKeys: live.toggleKeys,
+    previousPreset: () => devices.step(-1),
+    nextPreset: () => devices.step(1),
+    browser: click('browser-toggle'),
+    roll: click('roll-toggle'),
+    devices: click('devices-toggle'),
+    mixer: click('mixer-toggle'),
+    search() {
+      showSide('browser', true)
+      browser.focusSearch()
+    },
+    newProject: click('new'),
+    open: click('open'),
+    save: () => exportProject(),
+    audio: click('export-audio'),
+    settings() {
+      if (settings.open) return closeMenu()
+      settings.open = true
+      settings.querySelector('summary')!.focus()
+    },
+    help: () => dialog(true),
+  }
+
   document.addEventListener('keydown', event => {
-    if (document.querySelector('dialog[open]') || event.altKey || event.isComposing || event.defaultPrevented) return
+    if (document.querySelector('dialog[open]') || event.isComposing || event.defaultPrevented) return
     const target = keyTarget(event)
     if (target instanceof Node && get('editor').contains(target)) return
     const typing = target instanceof HTMLInputElement && ['number', 'text', 'search'].includes(target.type)
-    // A focused menu keeps Space and Home for choosing an option.
-    const choosing = target instanceof HTMLSelectElement
-    if (event.metaKey || event.ctrlKey) {
-      const key = event.key.toLowerCase()
-      if (key === 's' && !event.shiftKey) {
+    const command = event.metaKey || event.ctrlKey
+    if (event.key === 'Escape' && !command && !event.altKey) {
+      // Escape in an empty search field closes its drawer.
+      if (typing) {
+        if (!(target as HTMLInputElement).value) closeDrawer()
+      } else if (settings.open) closeMenu()
+      else if (!closeDrawer() && !timeline.escapeRoll() && recorder.beat) {
+        // Escape during a count-in stops before anything is recorded.
         event.preventDefault()
-        if (typing) (target as HTMLInputElement).blur()
-        if (!event.repeat) exportProject()
-      } else if (!typing && !code.open && (key === 'z' || key === 'y')) {
-        event.preventDefault()
-        history(key === 'y' || event.shiftKey)
-      } else if (!typing && !code.open && !event.shiftKey && (key === 'c' || key === 'v')) {
-        event.preventDefault()
-        if (key === 'c') timeline.copy()
-        else timeline.paste()
+        void recorder.toggle(event.timeStamp)
       }
       return
     }
-    if (typing) {
-      // Escape in an empty search field closes its drawer.
-      if (event.key === 'Escape' && !(target as HTMLInputElement).value) closeDrawer()
-      return
+    const found = shortcut(event)
+    if (!found || (!found.anywhere && (code.open || get('studio').hidden))) return
+    const { action } = found
+    // A text field keeps the keys that type or edit, and on a Mac also those with Control, which move its caret.
+    if (typing && !(found.text && command && !(mac && event.ctrlKey))) return
+    if (!command) {
+      if (settings.open) return
+      const presets = action === 'previousPreset' || action === 'nextPreset'
+      if (presets && get('devices').hidden) return
+      // A focused menu keeps the other keys for choosing an option.
+      if (target instanceof HTMLSelectElement && !presets) return
+      if (action === 'start' && target instanceof HTMLInputElement) return
+      if ((action === 'play' || action === 'rewind') && target instanceof HTMLElement && target.closest('.views, #code')) return
     }
-    if (settings.open) {
-      if (event.key === 'Escape') closeMenu()
-      return
-    }
-    if (event.key === 'Escape' && (closeDrawer() || timeline.escapeRoll())) return
-    // [ and ] step through the presets of the device on show, also while a menu has focus.
-    if ((event.key === '[' || event.key === ']') && !event.shiftKey && !get('studio').hidden && !get('devices').hidden) {
-      event.preventDefault()
-      devices.step(event.key === ']' ? 1 : -1)
-      return
-    }
-    if (choosing) return
-    if (event.key === '/' && !get('studio').hidden) {
-      event.preventDefault()
-      showSide('browser', true)
-      browser.focusSearch()
-      return
-    }
-    if (event.code === 'Space' && !(target instanceof HTMLElement && target.closest('.views, #code'))) {
-      event.preventDefault()
-      if (!event.repeat) event.shiftKey ? rewind() : toggle(event.timeStamp)
-    }
-    if (event.code === 'KeyR' && !event.shiftKey && !get('studio').hidden) {
-      event.preventDefault()
-      if (!event.repeat) void recorder.toggle(event.timeStamp)
-    }
-    if (event.code === 'KeyM' && !event.shiftKey) {
-      event.preventDefault()
-      if (!event.repeat) metronome.click()
-    }
-    // Escape during a count-in stops before anything is recorded.
-    if (event.key === 'Escape' && recorder.beat) {
-      event.preventDefault()
-      void recorder.toggle(event.timeStamp)
-    }
-    if (event.key === 'Home' && !(target instanceof HTMLInputElement)) {
-      event.preventDefault()
-      seek(0)
-    }
+    event.preventDefault()
+    if (event.repeat && !found.repeat) return
+    if (typing) (target as HTMLInputElement).blur()
+    run[action](found.at, event.timeStamp)
+  })
+  // On the full screen Chrome and Edge hand over the keys a page asks for, also those that close or open tabs. Escape is
+  // one of them, so it closes menus as before, and holding it down leaves the full screen.
+  const wide = get<HTMLInputElement>('fullscreen-option')
+  wide.closest('label')!.hidden = !document.fullscreenEnabled
+  wide.onchange = () => {
+    closeMenu()
+    if (!wide.checked) return void document.exitFullscreen()
+    const { keyboard } = navigator as Navigator & { keyboard?: { lock?(keys: string[]): Promise<void> } }
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+      .then(() => keyboard?.lock?.(['Escape', 'KeyW', 'KeyN', 'KeyT'])).catch(() => { wide.checked = !!document.fullscreenElement })
+  }
+  document.addEventListener('fullscreenchange', () => { wide.checked = !!document.fullscreenElement })
+  mountGuard({
+    say: live.say,
+    busy: () => recorder.active || exporter.running
+      // Without storage in this browser, closing the tab is the end of the project.
+      || (get('save-state').dataset.state === 'temporary' && (session.canUndo || session.dirty)),
   })
   mountDirect({
     session, mix, prefs, save: saveView, timeline, inspector, seek, loop,

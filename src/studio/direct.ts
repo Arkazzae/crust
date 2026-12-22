@@ -10,6 +10,7 @@ import { openMenu, type MenuEntry } from './menu.ts'
 import { learnItem } from './learn.ts'
 import { bindSplitter, cancelSize, dragSize, sizing, type Resize } from './splitter.ts'
 import { scale } from './scale.ts'
+import { label as keysOf, mac } from './shortcuts.ts'
 
 export interface Studio {
   session: Session
@@ -39,8 +40,6 @@ const rem = () => 16 * scale()
 const height = (element: Element) => element.getBoundingClientRect().height / rem()
 const width = (element: Element) => element.getBoundingClientRect().width / rem()
 const within = (size: number, [min, max]: [number, number]) => Math.min(Math.max(min, max), Math.max(min, size))
-const mac = /Mac|iPhone|iPad/.test(navigator.platform)
-const shortcut = mac ? '⌘' : 'Ctrl'
 const alt = mac ? '⌥' : 'Alt'
 // A mixer strip's fader, as its label names it.
 const name = (input: HTMLInputElement) => (input.closest('.prop')?.querySelector('span')?.textContent ?? 'fader').toLowerCase()
@@ -222,9 +221,9 @@ export function mountDirect(studio: Studio) {
     studio.seek(bar)
     if (!studio.playing()) get('play').click()
   }
-  const proxy = (id: string, label: string): MenuEntry => {
+  const proxy = (id: string, label: string, keys?: string): MenuEntry => {
     const button = get<HTMLButtonElement>(id)
-    return { label, disabled: button.disabled, run: () => button.click() }
+    return { label, keys, disabled: button.disabled, run: () => button.click() }
   }
 
   // The bar tools act on the bar the menu opened on, even if the playing bar has moved on since.
@@ -239,8 +238,10 @@ export function mountDirect(studio: Studio) {
     return [
       { label: 'Edit in piano roll', run: at(showRoll), disabled: !get('roll').hidden },
       'line',
-      { label: 'Copy bar', keys: shortcut + ' C', run: at(timeline.copy) },
-      { label: 'Paste bar', keys: shortcut + ' V', run: at(timeline.paste), disabled: !timeline.canPaste() },
+      { label: 'Cut bar', keys: keysOf('cut'), run: at(timeline.cut), disabled: !filled },
+      { label: 'Copy bar', keys: keysOf('copy'), run: at(timeline.copy) },
+      { label: 'Paste bar', keys: keysOf('paste'), run: at(timeline.paste), disabled: !timeline.canPaste() },
+      { label: 'Duplicate bar', keys: keysOf('duplicate'), run: at(timeline.duplicate), disabled: slot.bar + 1 === session.project.length },
       { label: 'Clear bar', keys: 'Delete', run: at(timeline.clear), disabled: !filled },
       'line',
       { label: 'Transpose up a semitone', run: at(() => inspector.transpose(1)), disabled: !filled },
@@ -265,8 +266,8 @@ export function mountDirect(studio: Studio) {
     const channel = mix.channels[index]
     const gain = track.controls.gain?.value ?? 1
     return [
-      { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
-      { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
+      { label: 'Mute', keys: keysOf('mute', index), checked: channel.muted, run: () => timeline.channel(index, 'muted') },
+      { label: 'Solo', keys: keysOf('solo'), checked: channel.solo, run: () => timeline.channel(index, 'solo') },
       { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
       learnItem(headers()[index]?.querySelector('input[type=range]'), 'Link volume to MIDI control…'),
       'line',
@@ -277,7 +278,7 @@ export function mountDirect(studio: Studio) {
       { label: 'Show in Code', run: () => studio.code(track) },
       ...rowItems(),
       'line',
-      { label: 'Remove track…', danger: true, run: inspector.remove, disabled: session.project.tracks.length < 2 },
+      { label: 'Remove track…', keys: 'Delete', danger: true, run: inspector.remove, disabled: session.project.tracks.length < 2 },
     ]
   }
 
@@ -317,8 +318,8 @@ export function mountDirect(studio: Studio) {
           !!longer && { label: loopLabel(reach), run: () => timeline.setLoop(reach) },
           !!loop && { label: loopLabel(undefined), run: () => timeline.setLoop(undefined) },
           'line',
-          proxy('zoom-in', 'Zoom in'),
-          proxy('zoom-out', 'Zoom out'),
+          proxy('zoom-in', 'Zoom in', keysOf('zoomIn')),
+          proxy('zoom-out', 'Zoom out', keysOf('zoomOut')),
           proxy('zoom-fit', 'Fit all bars'),
         ],
       }
@@ -357,8 +358,8 @@ export function mountDirect(studio: Studio) {
       return {
         label: session.project.tracks[index].name,
         items: [
-          { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
-          { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
+          { label: 'Mute', keys: keysOf('mute', index), checked: channel.muted, run: () => timeline.channel(index, 'muted') },
+          { label: 'Solo', keys: keysOf('solo'), checked: channel.solo, run: () => timeline.channel(index, 'solo') },
           'line',
           ...faders.map(input => ({
             label: 'Reset ' + name(input),

@@ -84,7 +84,7 @@ test('the metronome clicks on every beat while the project plays, and comes back
   await expect(page.locator('#play')).toHaveAccessibleName('Pause')
   await expect(page.locator('#position')).not.toHaveText(/^01\.1/)
 
-  await page.keyboard.press('m')
+  await page.keyboard.press('o')
   await expect(metronome(page)).toHaveAttribute('aria-pressed', 'false')
   await forget(page)
   const position = await page.locator('#position').innerText()
@@ -93,7 +93,7 @@ test('the metronome clicks on every beat while the project plays, and comes back
   expect(await count(page)).toBe(0)
   await page.keyboard.press('Space')
 
-  await page.keyboard.press('m')
+  await page.keyboard.press('o')
   await expect(page.locator('#save-state')).toHaveText('Saved locally')
   expect(await download(page)).toBe(bass)
   await page.reload()
@@ -129,7 +129,8 @@ test('the metronome clicks through a take, whatever the take asks for, and stays
   await live.getByRole('checkbox', { name: /computer keys/i }).check()
   await live.getByRole('checkbox', { name: 'Click on every beat while recording' }).uncheck()
   await live.getByRole('button', { name: 'Close' }).click()
-  await page.keyboard.press('m')
+  // O plays a note while the computer keys do, so the button switches it on.
+  await metronome(page).click()
 
   await page.keyboard.press('r')
   await expect(page.locator('#position')).toHaveText(/^01\.[23]/, { timeout: 15_000 })
