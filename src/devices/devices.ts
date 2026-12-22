@@ -3,7 +3,7 @@ import { isOwnName } from '../project/samples.ts'
 import { sampleSounds } from '../project/sounds.ts'
 import { control, type Control } from './controls.ts'
 
-export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'tide' | 'press' | 'pump'
+export type DeviceId = 'nova' | 'aura' | 'prism' | 'rust' | 'orbit' | 'halo' | 'sway' | 'tide' | 'press' | 'pump'
 export type Sound = (typeof synths)[number]
 
 /** Values by control name. A Nova preset also names the sound, a synth or a sampled instrument. */
@@ -120,18 +120,27 @@ const nova: Device = {
 // of Orbit come from Crust 03. New presets go at the end, because the first one is each device's starting sound.
 export const devices: Device[] = [
   nova,
-  device('aura', 'Aura', 'Stereo space', '#ff9258',
-    [10, 17, 24].map(x => `<ellipse cx="${x}" cy="12" rx="8" ry="11" transform="rotate(25 ${x} 12)"/>`).join(''),
-    ['delay', 'delaytime', 'room'], ['delay', 'delaytime', 'room'], {
-      'Night tunnel': [0.29, 0.37, 0.49],
-      'Small room': [0.045, 0.11, 0.14],
-      'Wide hall': [0.13, 0.56, 0.73],
-      'Tape echo': [0.42, 0.235, 0.19],
-      'Slapback': [0.3, 0.09, 0.08],
-      'Dub echo': [0.6, 0.5, 0.45],
-      'Cathedral': [0.08, 0.6, 0.92],
-      'Ambient wash': [0.22, 0.7, 0.85],
-    }),
+  // A preset without .delayfeedback() or .roomsize() plays what SuperDough does on its own: half back, two seconds.
+  {
+    id: 'aura', name: 'Aura', kind: 'Echo and space', color: '#ff9258',
+    mark: [10, 17, 24].map(x => `<ellipse cx="${x}" cy="12" rx="8" ry="11" transform="rotate(25 ${x} 12)"/>`).join(''),
+    controls: (['delay', 'delaytime', 'delayfeedback', 'room', 'roomsize'] as const).map(control),
+    owns: ['delay', 'delaytime', 'delayfeedback', 'room', 'roomsize'],
+    presets: {
+      'Night tunnel': { delay: 0.29, delaytime: 0.37, room: 0.49 },
+      'Small room': { delay: 0.045, delaytime: 0.11, room: 0.14 },
+      'Wide hall': { delay: 0.13, delaytime: 0.56, room: 0.73 },
+      'Tape echo': { delay: 0.42, delaytime: 0.235, room: 0.19 },
+      'Slapback': { delay: 0.3, delaytime: 0.09, room: 0.08 },
+      'Dub echo': { delay: 0.6, delaytime: 0.5, room: 0.45 },
+      'Cathedral': { delay: 0.08, delaytime: 0.6, room: 0.92 },
+      'Ambient wash': { delay: 0.22, delaytime: 0.7, room: 0.85 },
+      'Tiled booth': { delay: 0.05, delaytime: 0.07, room: 0.45, roomsize: 0.4 },
+      'Endless hall': { delay: 0.1, delaytime: 0.6, room: 0.8, roomsize: 8 },
+      'Single repeat': { delay: 0.5, delaytime: 0.3, delayfeedback: 0.05, room: 0.12 },
+      'Long trail': { delay: 0.45, delaytime: 0.36, delayfeedback: 0.82, room: 0.3, roomsize: 4 },
+    },
+  },
   device('prism', 'Prism', 'Filter', '#ba9bff',
     [0, 7, 14].map(x => `<path d="M${x + 1} 21l9 -19 9 19Z"/>`).join(''),
     ['lpf', 'lpq', 'hpf'], ['lpf', 'lpq', 'hpf'], {
@@ -179,6 +188,18 @@ export const devices: Device[] = [
       'Flutter': [6, 0.35, 2000],
       'Breathing': [0.4, 0.75, 1500],
       'Bright ripple': [1.5, 0.45, 4500],
+    }),
+  device('sway', 'Sway', 'Auto-wah', '#a4e05c',
+    '<path d="M2 20c6 0 6-16 11-16s5 16 11 16"/><path d="M11 20c6 0 6-16 11-16s4 9 10 14"/>',
+    ['bpf', 'bpq', 'bprate', 'bpdepth'], ['bpf', 'bpq', 'bprate', 'bpdepth'], {
+      'Slow wah': [700, 1.5, 0.5, 1.2],
+      'Funk wah': [900, 2.5, 4, 1.4],
+      'Pocket radio': [1400, 1, 0.1, 0],
+      'Talking': [650, 4.5, 2, 1.2],
+      'Submarine': [280, 2, 0.2, 0.9],
+      'Night drive': [450, 0.8, 0.12, 1.3],
+      'Insect': [2400, 3, 9, 1],
+      'Thin air': [2800, 0.6, 0.15, 0.8],
     }),
   device('tide', 'Tide', 'Tremolo', '#64d6ff',
     '<path d="M1 12h4l3-8 4 16 4-16 4 16 4-16 3 8h6"/>',
@@ -288,7 +309,7 @@ export function stepPreset(item: Device, current: string | undefined, direction:
 export function matchesPreset(item: Device, name: string, values: Partial<Record<Parameter, number>>, sound?: string) {
   const preset = presetsOf(item)[name]
   if (!preset || (preset.sound !== undefined && preset.sound !== sound)) return false
-  return item.controls.every(c => item.keeps?.includes(c.key) || preset[c.key] === values[c.key])
+  return item.controls.every(c => item.keeps?.includes(c.key) || (preset[c.key] ?? c.rest) === (values[c.key] ?? c.rest))
 }
 
 /**
@@ -300,7 +321,13 @@ export function presetOf(item: Device, values: Partial<Record<Parameter, number>
   return presetNames(item).find(name => matchesPreset(item, name, values, sound))
 }
 
-/** The changes that apply a preset. Nova controls a preset leaves out are removed. Kept controls stay as they are. */
+/** Values without the ones SuperDough plays anyway, as a preset or a device that is switched on writes them. */
+export function spoken(item: Device, values: Partial<Record<Parameter, number>>): Partial<Record<Parameter, number>> {
+  return Object.fromEntries(item.controls.filter(c => values[c.key] !== undefined && values[c.key] !== c.rest)
+    .map(c => [c.key, values[c.key]]))
+}
+
+/** The changes that apply a preset. Controls a preset leaves out are removed. Kept controls stay as they are. */
 export function presetChanges(item: Device, name: string): Partial<Record<Parameter, number | null>> {
   const preset = presetsOf(item)[name]
   return Object.fromEntries(item.controls.filter(c => !item.keeps?.includes(c.key)).map(c => [c.key, preset[c.key] ?? null]))

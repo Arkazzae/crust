@@ -1,3 +1,4 @@
+import { roomRest } from '../project/orbits.ts'
 import { ranges, type Parameter } from '../project/read.ts'
 
 export type Unit = 'percent' | 'hz' | 'ms' | 'q' | 'bit' | 'st' | 'db' | 'pan' | 'oct' | 'times' | 'ratio' | 'voices' | 'threshold' | 'orbit'
@@ -12,6 +13,11 @@ export interface Control {
   digits: number
   scale: 'linear' | 'log'
   unit: Unit
+  /**
+   * What SuperDough plays without the call. The dial shows it, and a preset or a device that is switched on
+   * leaves the call out at this value.
+   */
+  rest?: number
 }
 
 const table: Control[] = [
@@ -21,7 +27,10 @@ const table: Control[] = [
   { key: 'speed', label: 'Speed', min: 0.01, max: 16, digits: 6, scale: 'log', unit: 'times' },
   { key: 'delay', label: 'Echo', min: 0, max: 0.8, digits: 3, scale: 'linear', unit: 'percent' },
   { key: 'delaytime', label: 'Time', min: 0.05, max: 0.8, digits: 3, scale: 'linear', unit: 'ms' },
+  // SuperDough drops the whole echo at no feedback, so the dial ends just above it.
+  { key: 'delayfeedback', label: 'Repeats', min: 0.05, max: 0.95, digits: 2, scale: 'linear', unit: 'percent', rest: 0.5 },
   { key: 'room', label: 'Space', min: 0, max: 0.95, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'roomsize', label: 'Size', min: 0.2, max: 10, digits: 1, scale: 'log', unit: 'ms', rest: roomRest },
   { key: 'lpf', label: 'Cutoff', min: 160, max: 16000, digits: 0, scale: 'log', unit: 'hz' },
   { key: 'lpq', label: 'Resonance', min: 0, max: 12, digits: 1, scale: 'linear', unit: 'q' },
   { key: 'hpf', label: 'Low cut', min: 20, max: 1200, digits: 0, scale: 'log', unit: 'hz' },
@@ -65,6 +74,11 @@ const table: Control[] = [
   { key: 'compressor', label: 'Threshold', min: -48, max: 0, digits: 1, scale: 'linear', unit: 'threshold' },
   { key: 'compressorRatio', label: 'Ratio', min: 1, max: 20, digits: 1, scale: 'log', unit: 'ratio' },
   { key: 'compressorRelease', label: 'Release', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
+  // Sway. The LFO moves the center by half the depth each way.
+  { key: 'bpf', label: 'Center', min: 160, max: 8000, digits: 0, scale: 'log', unit: 'hz' },
+  { key: 'bpq', label: 'Focus', min: 0.5, max: 12, digits: 1, scale: 'log', unit: 'q' },
+  { key: 'bprate', label: 'Rate', min: 0.05, max: 12, digits: 2, scale: 'log', unit: 'hz' },
+  { key: 'bpdepth', label: 'Depth', min: 0, max: 1.6, digits: 2, scale: 'linear', unit: 'percent' },
   // Pump
   { key: 'duckorbit', label: 'Target', min: 0, max: 15, digits: 0, scale: 'linear', unit: 'orbit' },
   { key: 'duckdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },

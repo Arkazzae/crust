@@ -207,7 +207,7 @@ test('the arrows and [ ] step through presets while playing, and one undo return
   await expect(page.locator('#expression')).toHaveText('.delay(0.13).delaytime(0.56).room(0.73)')
   // Back past the first preset wraps to the last one.
   for (let i = 0; i < 3; i++) await page.keyboard.press('[')
-  await expect(preset).toHaveValue('Ambient wash')
+  await expect(preset).toHaveValue('Long trail')
   // A menu with focus still hands [ and ] to the presets.
   await preset.focus()
   await page.keyboard.press(']')

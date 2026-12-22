@@ -1,7 +1,7 @@
 import { decibels, masterLevels, masterRange, type Master, type MasterLevel } from '../audio/master.ts'
 import type { monitorMix } from '../audio/score.ts'
 import { control, fraction } from '../devices/controls.ts'
-import { delayClashes, onOrbit, orbitOf } from '../project/orbits.ts'
+import { busClashes, onOrbit, orbitOf } from '../project/orbits.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { bindFader } from './fader.ts'
@@ -164,7 +164,7 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
     }
     paintMaster()
     const tracks = session.project.tracks
-    const clashes = delayClashes(tracks)
+    const clashes = busClashes(tracks)
     strips.forEach((item, i) => {
       item.faders.forEach(f => f.paint())
       // The other buses list their tracks, so sharing one is a deliberate choice. The menu shows only the number.
@@ -174,10 +174,11 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
         item.bus.options[n].textContent = `Bus ${n}` + (others.length ? ` · ${others.join(', ')}` : '')
       })
       item.bus.value = String(orbit)
-      item.clash.hidden = !clashes.has(orbit)
-      item.clash.textContent = `Echo times differ on bus ${orbit}`
-      item.clash.title = 'Tracks on one bus share its echo, and the latest note sets the time for all of them.'
-      item.strip.classList.toggle('clashing', clashes.has(orbit))
+      const clash = clashes.get(orbit)
+      item.clash.hidden = !clash
+      item.clash.textContent = clash ? `${clash.join(', ')} differ on bus ${orbit}` : ''
+      item.clash.title = 'Tracks on one bus share its echo and space, and the latest note sets them for all of them.'
+      item.strip.classList.toggle('clashing', !!clash)
       pressed(item.mute, mix.channels[i].muted)
       pressed(item.solo, mix.channels[i].solo)
       pressed(item.name, i === session.selected)

@@ -1,8 +1,8 @@
 import type { Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
 import {
-  deviceOf, devices, isOn, presetChanges, presetNames, presetOf, presetsOf, stepPreset, type Device, type DeviceId,
-  type Preset,
+  deviceOf, devices, isOn, presetChanges, presetNames, presetOf, presetsOf, spoken, stepPreset, type Device,
+  type DeviceId, type Preset,
 } from '../devices/devices.ts'
 import { defaultTarget, targetText } from '../project/orbits.ts'
 import type { Parameter, Span } from '../project/read.ts'
@@ -21,20 +21,20 @@ export interface DeviceActions {
   sounds(): void
 }
 
-
 const colors: Record<DeviceId, string[]> = {
   aura: ['#ff8046', '#ffb973', '#fa7559', '#e696ae', '#bc91ff'],
   prism: ['#917bd4', '#e1c0ff'],
   rust: ['#7acaff', '#5adaba', '#a9f3c1'],
   orbit: ['#508bff', '#91e6f4'],
   halo: ['#ff7ab8', '#ffc1e0', '#b58cff'],
+  sway: ['#6fbf3f', '#d6f59a', '#5fd0a0'],
   tide: ['#3fb6ff', '#8ff0ff'],
   press: ['#a5c34a', '#e5f29a'],
   pump: ['#ff5f6d', '#ffb199'],
   nova: ['#ffcf5a'],
 }
 
-function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e]: number[], phase: number) {
+function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e, g]: number[], phase: number) {
   const w = canvas.clientWidth
   const h = canvas.clientHeight
   if (!w || !h) return
@@ -59,8 +59,10 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e]: number[], 
       const x = i / w
       let v: number
       if (id === 'aura') {
-        v = (1 + a * 0.3) * Math.pow(Math.abs(sin(x * PI)), 0.68) * (1.23 - 0.67 * x)
-          * sin((5.6 + b * 1.6) * PI * x + f * 2.7 + phase) * sin(3.2 * PI * x + f * (0.92 + d) + 0.17)
+        // Space spreads the lines. Repeats and size decide how much is left towards the right.
+        const left = 1.23 - (1.15 - 0.42 * d - 0.42 * g) * x
+        v = (1 + a * 0.3) * Math.pow(Math.abs(sin(x * PI)), 0.68) * left
+          * sin((5.6 + b * 1.6) * PI * x + f * 2.7 + phase) * sin(3.2 * PI * x + f * (0.92 + e) + 0.17)
       } else if (id === 'prism') {
         const delta = x - (0.14 + a * 0.74) + f * 0.08
         v = 1.4 / (1 + Math.exp(-delta * 27)) - (0.4 + b) * Math.exp(-((delta + 0.04) ** 2) * 560)
@@ -74,6 +76,11 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e]: number[], 
         const center = 0.15 + d * 0.7 + 0.12 * sin(phase * (0.4 + a * 3))
         v = 0.55 * sin(14 * PI * x + f * 0.8) * (1 - (0.35 + b * 0.6) * Math.exp(-((x - center) ** 2) * 90))
           * (0.6 + f * 0.4)
+      } else if (id === 'sway') {
+        // A band passes and the rest is lost. The LFO moves it around its center.
+        const center = 0.12 + a * 0.76 + e * 0.16 * sin(phase * (0.5 + d * 4))
+        const band = Math.exp(-((x - center) ** 2) * (18 + b * 260))
+        v = 0.9 * band * sin(34 * PI * x + f * 1.1) * (0.5 + f * 0.5) - 0.05
       } else if (id === 'tide') {
         // Tremolo shapes the level of a steady tone.
         const swell = 1 - b * 0.5 * (1 + sin(2 * PI * x * (1 + a * 6) + phase))
@@ -131,7 +138,10 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   const active = (item: Device) => isOn(item, track().controls)
   function fallback(item: Device, i: number) {
     const key = item.controls[i].key
-    const start = key === 'duckorbit' ? defaultTarget(session.project.tracks, selected) : Object.values(item.presets)[0][key]!
+    // On a device that is on, a call the track leaves out plays at rest.
+    const { rest } = item.controls[i]
+    if (rest !== undefined && active(item)) return rest
+    const start = key === 'duckorbit' ? defaultTarget(session.project.tracks, selected) : Object.values(item.presets)[0][key] ?? rest!
     return memory.get(track().id)?.get(item.id)?.[i] ?? start
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
@@ -143,7 +153,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     savePreset: (item, values) => actions.savePreset(item, values),
     sounds: () => actions.sounds(),
   })
-  get('save-preset').onclick = () => actions.savePreset(current, named(current))
+  get('save-preset').onclick = () => actions.savePreset(current, spoken(current, named(current)))
 
   function redraw() {
     if (selected >= 0 && track() && current.id !== 'nova') {
@@ -172,8 +182,8 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       memory.set(voice.id, kept)
       attempt(() => session.setControls(selected, Object.fromEntries(item.owns.map(key => [key, null])), item.owns[0]))
     } else {
-      const next = values(item)
-      attempt(() => session.setControls(selected, Object.fromEntries(item.controls.map((c, i) => [c.key, next[i]])), item.owns[0]))
+      const next = spoken(item, named(item))
+      attempt(() => session.setControls(selected, next, item.owns[0]))
       if (active(item)) memory.get(voice.id)?.delete(item.id)
     }
     render()

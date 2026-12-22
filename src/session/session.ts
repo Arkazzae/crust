@@ -678,7 +678,7 @@ export function createSession(source: string, changed: (change: Change) => void 
         validate(item, next)
         // Always start from the applied pattern. A long drag never grows the chain.
         gesture.tracks[index] = next === original.controls[key]?.value ? original : {
-          ...original, pattern: original.pattern[key](next),
+          ...original, pattern: original.pattern[key](next), dial: key,
         }
         gesture.value = next
         changed('preview')

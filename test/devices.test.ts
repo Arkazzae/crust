@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { score } from '../src/audio/score.ts'
 import { control, format, fromFraction } from '../src/devices/controls.ts'
-import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
+import { devices, presetChanges, presetOf, spoken } from '../src/devices/devices.ts'
 import { identity } from '../src/project/identity.ts'
 import { createSession } from '../src/session/session.ts'
 
@@ -59,6 +59,23 @@ test('a new device follows the track indentation, or the line of a one-line trac
   assert.equal(single.project.source, 'note("c4 e4").s("sine").lpf(3400).lpq(2.2).hpf(90) // lead')
   single.setControls(0, { lpf: null, lpq: null, hpf: null })
   assert.equal(single.project.source, 'note("c4 e4").s("sine") // lead')
+})
+
+test('repeats and size stay out of the source until they differ from what SuperDough plays', () => {
+  const session = createSession(source)
+  const aura = devices.find(item => item.id === 'aura')!
+  const echo = { delay: 0.29, delaytime: 0.37, room: 0.49 }
+  // A project from before these dials, or one that writes the defaults out, still matches its preset.
+  assert.equal(presetOf(aura, echo), 'Night tunnel')
+  assert.equal(presetOf(aura, { ...echo, delayfeedback: 0.5, roomsize: 2 }), 'Night tunnel')
+  assert.equal(presetOf(aura, { ...echo, roomsize: 3 }), undefined)
+  assert.deepEqual(spoken(aura, { ...echo, delayfeedback: 0.5, roomsize: 2 }), echo)
+  assert.deepEqual(spoken(aura, { ...echo, delayfeedback: 0.8, roomsize: 2 }), { ...echo, delayfeedback: 0.8 })
+  session.setControls(keys, presetChanges(aura, 'Endless hall'), 'delay')
+  assert.match(session.project.source, /\.delay\(0\.1\)\.delaytime\(0\.6\)\.room\(0\.8\)[^,]*\.roomsize\(8\)/)
+  // The next preset takes the size out again.
+  session.setControls(keys, presetChanges(aura, 'Night tunnel'), 'delay')
+  assert.equal(session.project.source.includes('roomsize'), false)
 })
 
 test('a removal never moves punctuation into a comment', () => {

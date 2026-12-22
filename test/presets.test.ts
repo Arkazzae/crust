@@ -19,7 +19,7 @@ test('saved presets join the built-in ones, persist and leave again', () => {
   loadPresets([])
   savePreset(aura, 'My hall', hall)
   savePreset(nova, 'Fat saw', { sound: 'supersaw', unison: 9 })
-  assert.deepEqual(Object.keys(presetsOf(aura)).slice(-2), ['Ambient wash', 'My hall'])
+  assert.deepEqual(Object.keys(presetsOf(aura)).slice(-2), ['Long trail', 'My hall'])
   assert.equal(presetOf(aura, hall), 'My hall')
   assert.equal(presetOf(nova, { unison: 9 }, 'supersaw'), 'Fat saw')
   assert.equal(written.length, 2)
@@ -73,7 +73,7 @@ test('new instruments write their Nova calls on a third line', () => {
 test('every built-in preset fits its dials, is rounded as Studio writes it and differs from the others', () => {
   const firsts: Record<string, string> = {
     nova: 'Init', aura: 'Night tunnel', prism: 'Soft glass', rust: 'Warm tape', orbit: 'Slow drift',
-    halo: 'Slow swirl', tide: 'Gentle swell', press: 'Glue', pump: 'Classic pump',
+    halo: 'Slow swirl', sway: 'Slow wah', tide: 'Gentle swell', press: 'Glue', pump: 'Classic pump',
   }
   for (const item of devices) {
     const names = Object.keys(item.presets)

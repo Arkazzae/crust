@@ -1,6 +1,6 @@
 import { note as notePattern } from '@strudel/core'
 import { allNotesOff, audioTimeOf, forgetVoices, noteOff, noteOn, sounding } from '../audio/live.ts'
-import type { Voice } from '../audio/score.ts'
+import { atRest, type Voice } from '../audio/score.ts'
 import { control } from '../devices/controls.ts'
 import { deviceOf, isOn, sectionOn } from '../devices/devices.ts'
 import { connectMidi, hasMidi, midiProblem, type Connection, type Input } from '../live/access.ts'
@@ -11,6 +11,7 @@ import {
 import { addLink, linkValue, readLinks, type Link } from '../live/links.ts'
 import { noteName } from '../project/grid.ts'
 import { playedEnvelope } from '../project/instruments.ts'
+import { orbitOf, sizing } from '../project/orbits.ts'
 import type { Parameter } from '../project/read.ts'
 import { isOwnName } from '../project/samples.ts'
 import { isHit, sampleOf } from '../project/sounds.ts'
@@ -123,7 +124,8 @@ export function mountLive(session: Session, actions: LiveActions) {
       const value = session.controlAt(index, key)
       if (value !== undefined) pattern = pattern[key](value)
     }
-    return { ...pattern.queryArc(0, 1)[0].value } as Record<string, unknown>
+    const value = { ...pattern.queryArc(0, 1)[0].value }
+    return (sizing(session.audibleTracks, orbitOf(track)).length ? value : atRest(value)) as Record<string, unknown>
   }
 
   const sampled = (synth: string) => !!sampleOf(synth) || isOwnName(synth)

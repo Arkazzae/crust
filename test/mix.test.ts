@@ -3,10 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { duckCurve, ducksOf, type Duck } from '../src/audio/duck.ts'
 import { describeMaster, flatMaster, isFlat, readMaster } from '../src/audio/master.ts'
-import { stemPattern } from '../src/audio/score.ts'
+import { monitorMix, stemPattern } from '../src/audio/score.ts'
 import { devices, presetChanges, presetOf } from '../src/devices/devices.ts'
 import { readPresets } from '../src/devices/presets.ts'
-import { defaultTarget, delayClashes, targetText } from '../src/project/orbits.ts'
+import { busClashes, defaultTarget, targetText } from '../src/project/orbits.ts'
 import { createSession } from '../src/session/session.ts'
 
 const source = readFileSync('src/project/glass-prelude.strudel', 'utf8')
@@ -72,25 +72,59 @@ test('a stem keeps the dips from other tracks, silently, and drops its own dips 
   assert.equal(stemPattern(tracks, 2), tracks[2].pattern)
 })
 
-test('the bus writes .orbit(), and tracks sharing a bus with different echo times are flagged', () => {
+test('the bus writes .orbit(), and tracks sharing a bus with different echoes are flagged', () => {
   const session = createSession(source)
-  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+  const times = ['Echo times']
+  assert.deepEqual(busClashes(session.project.tracks), new Map())
   // Glass Keys joins Cloud Pad on bus 3. Both send to the echo, at 0.37 and 0.51 seconds.
   session.setControl(2, 'orbit', 3)
   assert.ok(session.project.source.includes('.gain(0.54).pan(0.5).orbit(3)'))
-  assert.deepEqual(delayClashes(session.project.tracks), new Set([3]))
+  assert.deepEqual(busClashes(session.project.tracks), new Map([[3, times]]))
   session.setControl(3, 'delaytime', 0.37)
-  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+  assert.deepEqual(busClashes(session.project.tracks), new Map())
   // A track that sends nothing to the echo cannot clash.
   session.setControl(3, 'delaytime', 0.51)
   session.setControl(3, 'delay', 0)
-  assert.deepEqual(delayClashes(session.project.tracks), new Set())
+  assert.deepEqual(busClashes(session.project.tracks), new Map())
 
   const bare = createSession('stack(note("c4").s("sine").delay(0.3), note("e4").s("sine").delay(0.2).delaytime(0.25))')
-  assert.deepEqual(delayClashes(bare.project.tracks), new Set([1]))
+  assert.deepEqual(busClashes(bare.project.tracks), new Map([[1, times]]))
   bare.setControl(0, 'orbit', 2)
   assert.equal(bare.project.source, 'stack(note("c4").s("sine").delay(0.3).orbit(2), note("e4").s("sine").delay(0.2).delaytime(0.25))')
-  assert.deepEqual(delayClashes(bare.project.tracks), new Set())
+  assert.deepEqual(busClashes(bare.project.tracks), new Map())
+})
+
+test('a bus has one amount of repeats and one size, so tracks that differ are flagged', () => {
+  const at = (first: string, second: string) =>
+    busClashes(createSession(`stack(note("c4").s("sine")${first}, note("e4").s("sine")${second})`).project.tracks).get(1)
+  // Without the call a track plays what SuperDough does on its own: half back and two seconds.
+  assert.equal(at('.delay(0.3).delaytime(0.2)', '.delay(0.2).delaytime(0.2).delayfeedback(0.5)'), undefined)
+  assert.deepEqual(at('.delay(0.3).delaytime(0.2)', '.delay(0.2).delaytime(0.2).delayfeedback(0.8)'), ['Echo repeats'])
+  assert.equal(at('.room(0.3)', '.room(0.5).roomsize(2)'), undefined)
+  assert.deepEqual(at('.room(0.3)', '.room(0.5).roomsize(6)'), ['Space sizes'])
+  assert.deepEqual(at('.delay(0.3).room(0.3)', '.delay(0.2).delaytime(0.2).room(0.5).roomsize(6)'), ['Echo times', 'Space sizes'])
+  // A size without a send is never heard.
+  assert.equal(at('.room(0.3)', '.roomsize(6)'), undefined)
+})
+
+test('playback names the default size of a reverb, so a bus lets go of one that was undone', () => {
+  const session = createSession('stack(note("c4").s("sine").room(0.4), note("e4").s("sine").room(0.2), note("g4").s("sine"))')
+  const mix = monitorMix(session.project)
+  const sizes = () => mix.pattern(session.audibleTracks).queryArc(0, 1).map(hap => hap.value.roomsize)
+  assert.deepEqual(sizes(), [2, 2, undefined])
+  // While a dial turns, the other track on the bus does not pull the size back.
+  const drag = session.beginControl(0, 'roomsize', 2)
+  drag.move(6)
+  assert.deepEqual(sizes(), [6, undefined, undefined])
+  drag.finish()
+  mix.update(session.project)
+  assert.deepEqual(sizes(), [6, undefined, undefined])
+  // A stem of the other track keeps the size it has in the mix.
+  assert.equal(stemPattern(session.project.tracks, 1).queryArc(0, 1)[0].value.roomsize, 6)
+  session.undo()
+  mix.update(session.project)
+  assert.deepEqual(sizes(), [2, 2, undefined])
+  assert.equal(session.project.source.includes('roomsize'), false)
 })
 
 test('the master reads back from storage value by value and describes itself', () => {
