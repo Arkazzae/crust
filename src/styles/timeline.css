@@ -30,7 +30,7 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 /* A phone keeps one button for each action and drops the ones another control repeats:
    the ruler cues any bar and the zoom buttons replace Fit. Buttons never shrink below a fingertip. */
 @media (max-width: 540px) {
-  .toolbar { height: 2.5rem; padding: 0 0.5rem }
+  .toolbar { height: 2.5rem; padding: 0 0.375rem }
   #follow span, #previous, #next, .toolbar #zoom-fit { display: none }
   .toolbar h1 { flex: none; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   .toolbar button { flex: 1 1 0; min-width: 1.875rem; max-width: 2.75rem; width: auto; height: 2.125rem; padding: 0 }
@@ -42,7 +42,6 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
   .toolbar .bar-count i { display: none }
 }
 @media (max-width: 374px) {
-  .toolbar { padding: 0 0.375rem }
   .toolbar button { min-width: 1.5rem }
   .toolbar .bar-count { margin: 0 0.125rem }
   .toolbar .bar-count select { padding: 0.375rem 0.1875rem }
