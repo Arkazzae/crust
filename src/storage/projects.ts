@@ -87,8 +87,9 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     try {
       active = saved?.id ?? newId()
       session.open(next, saved, name)
-      void actions.samples.open(saved?.samples)
       actions.activate(saved?.device ?? 'Prism', saved?.code ?? false, readMaster(saved?.master), saved?.links)
+      // The Studio and its mix know the new tracks by now, since the sound is built again for them right away.
+      void actions.samples.open(saved?.samples)
     } finally {
       switching = false
     }
