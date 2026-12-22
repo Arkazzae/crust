@@ -17,7 +17,7 @@
 
 Crust provides the interface. Strudel handles patterns, timing, instruments and effects. A project is ordinary Strudel source that you can read, edit and take back to the Strudel REPL.
 
-Try it at [arkazzae.github.io/crust](https://arkazzae.github.io/crust/) without installing anything. Projects stay in that browser.
+Try it at [arkazzae.github.io/crust](https://arkazzae.github.io/crust/) without installing anything. Projects stay in that browser. Crust runs in current versions of Chrome, Edge, Firefox and Safari. A MIDI keyboard works in all of them except Safari.
 
 ## Run Studio
 
@@ -257,7 +257,7 @@ Open the gear menu next to the project name.
 
 You can also drop a file on the page. A `.strudel` or MIDI file dropped anywhere opens as a new project, and an audio file becomes a track. A MIDI file dropped on the Arranger or the Browser joins the open project, as **Add MIDI as tracks** does. Dropped on a track, it replaces that track's notes and keeps its sound, devices and volume. Crust asks first, shows which part of the file it took and lets you pick another, and undo brings the old notes back. **Replace notes from MIDI…** in the Inspector does the same for the selected track. A hint names what the drop will do before you let go. Apply or revert a Code draft before a file changes the open project.
 
-**Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
+**Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. A private window forgets its projects and samples when you close it. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 
 ## Install and work offline
 
@@ -274,7 +274,7 @@ Open the gear menu and choose **Export audio or MIDI…**.
 1. Pick a **Format**: WAV, FLAC, MP3, Ogg Opus or MIDI. Opus appears when the browser can encode it.
 2. Choose the **Tracks**: the full mix, the selected track, or stems, one file per track in a .zip.
 3. Set the number of **Loops** of the project's bars and a **Tail** for releases, echoes and reverb. **Normalize** raises or lowers the loudest peak to −1 dBFS.
-4. Press **Export**. Playback stops while Crust renders, and **Cancel** stops the render.
+4. Press **Export**. Playback stops while Crust renders, and **Cancel** stops the render. Firefox and Safari take longer to render than Chrome.
 
 The file holds the applied source with every track, as the Strudel REPL would play it. Mute, solo and the volume next to the meters stay out. **Apply the master** adds the mixer's master and names its settings. Turn it off to render exactly what the Strudel file plays. A flat master changes no sample either way. Stems always skip the master, so they add up to the mix as Strudel plays it. A stem or the selected track keeps the dips that Pump on other tracks gives it. MIDI writes one track per Crust track with the tempo, and follows the pattern over every loop. Each note's MIDI velocity comes from its gain times its velocity, as SuperDough plays it. Strudel’s reverb is generated from noise, so two renders of the same project can differ slightly.
 

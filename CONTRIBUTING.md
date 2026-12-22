@@ -21,11 +21,13 @@ Use Node.js 24 or newer with npm at the repository root. Run `npm ci` once and `
 npm run check
 npm test
 npm run build
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
+npx playwright test --project=firefox
+npx playwright test --project=webkit
 ```
 
-The browser tests start a preview of the production build. Rebuild after a change. Use `npm run preview` to try it manually. Check the transport at desktop and phone widths, including pause, seeking and resuming after resize.
+The browser tests start a preview of the production build. Rebuild after a change. `npm run test:browser` runs them in Chromium. The other two lines run the same tests in the engines behind Firefox and Safari, which takes longer. Each PR runs all three. When a test passes in one engine only, fix Crust or state in the test what the engine cannot do. Use `npm run preview` to try it manually. Check the transport at desktop and phone widths, including pause, seeking and resuming after resize.
 
 For Code changes, open Studio with the network panel visible. Check that the first visit to **Code** requests Monaco and its worker, then try the [Cutoff round trip](docs/implementation-plan.md#start-with-one-knob). The editor is a large, separate dynamic import. Vite reports its size at build time.
 
