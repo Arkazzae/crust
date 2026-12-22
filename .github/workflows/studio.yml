@@ -50,4 +50,11 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # The runner has no sound card, and Firefox starts no playback without an output.
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install --yes pulseaudio pulseaudio-utils
+          pulseaudio --start
+          pactl load-module module-null-sink sink_name=speakers
+          pactl set-default-sink speakers
       - run: npx playwright test --project=${{ matrix.browser }}
