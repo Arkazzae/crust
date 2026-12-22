@@ -46,10 +46,25 @@ export const ranges = {
 /** Controls that take whole numbers. */
 export const integers: readonly Parameter[] = ['orbit', 'crush', 'unison', 'duckorbit']
 
+/** Controls that can change from bar to bar, as .lpf("<3400@4 1200@4>") does. Presets set these. */
+export const perBar: readonly Parameter[] = [
+  'delay', 'delaytime', 'delayfeedback', 'room', 'roomsize', 'lpf', 'lpq', 'hpf', 'distort', 'crush', 'postgain',
+  'vib', 'vibmod', 'release', 'phaser', 'phaserdepth', 'phasercenter', 'tremolo', 'tremolodepth',
+  'compressor', 'compressorRatio', 'compressorRelease', 'bpf', 'bpq', 'bprate', 'bpdepth',
+  'duckdepth', 'duckonset', 'duckattack',
+  'unison', 'detune', 'spread', 'pw', 'pwrate', 'pwsweep', 'fm', 'fmh', 'fmdecay',
+  'lpenv', 'lpattack', 'lpdecay', 'lprate', 'lpdepth', 'penv', 'pattack', 'pdecay',
+]
+/** Sounds that can take turns from bar to bar. The kick has a pitch of its own, and a sampled instrument stays for the song. */
+export const turns: readonly string[] = synths.filter(name => name !== 'sbd')
+
 export type Parameter = keyof typeof ranges
 export type Span = { start: number, end: number }
-/** A literal argument and its whole `.key(value)` call, from the dot to the closing parenthesis. */
-export type Argument = Span & { value: number, call: Span }
+/**
+ * A literal argument and its whole `.key(value)` call, from the dot to the closing parenthesis. One that changes from
+ * bar to bar has a value for each bar, played over and over, and `value` is the first.
+ */
+export type Argument = Span & { value: number, bars?: number[], call: Span }
 /** A quoted pattern argument and its whole call. */
 export type Quoted = { text: string, literal: Span, call: Span }
 export type Track = Span & {
@@ -61,6 +76,8 @@ export type Track = Span & {
   /** The .velocity() pattern right after note(), from 0 to 1 for each note. */
   velocity?: Quoted
   synth: string
+  /** The sound of each bar, played over and over, when it changes along the song. `synth` is the first. */
+  sounds?: string[]
   /** The quoted argument of .s(). */
   sound: Span
   controls: Partial<Record<Parameter, Argument>>
@@ -165,6 +182,34 @@ function checkVelocity(text: string, literal: Span) {
   check(!stack.length && filled, literal, 'Check the velocities and close all pattern brackets.')
 }
 
+// Values for whole bars, such as "<3400@4 1200@4>". Mini plays one step of <…> in each cycle, and @4 or !4 keeps a
+// step for four.
+function barSteps(text: string, literal: Span, whole: string, one: string, valid: (step: string) => boolean) {
+  const inner = /^\s*<([^<>]+)>\s*$/.exec(text)?.[1]
+  check(inner !== undefined && inner.trim(), literal, whole)
+  const from = literal.start + 1 + text.indexOf('<') + 1
+  const bars: string[] = []
+  for (const match of inner.matchAll(/\S+/g)) {
+    const here = { start: from + match.index, end: from + match.index + match[0].length }
+    const [, step, held] = /^([^@!]+)(?:[@!]([1-9]\d?))?$/.exec(match[0]) ?? []
+    check(step !== undefined && valid(step), here, one)
+    const count = Number(held ?? 1)
+    check(bars.length + count <= maxBars, here, `Use values for up to ${maxBars} bars.`)
+    for (let i = 0; i < count; i++) bars.push(step)
+  }
+  return bars
+}
+
+/** The sound a track plays in a bar, counted from 0. */
+export function soundAt(track: Pick<Track, 'synth' | 'sounds'>, bar: number) {
+  return track.sounds ? track.sounds[bar % track.sounds.length] : track.synth
+}
+
+/** What a control plays in a bar, counted from 0. */
+export function valueAt(arg: Pick<Argument, 'value' | 'bars'>, bar: number) {
+  return arg.bars ? arg.bars[bar % arg.bars.length] : arg.value
+}
+
 // The next token after any whitespace or comments, such as the dot of a member call.
 export function skipTrivia(source: string, from: number) {
   let i = from
@@ -180,6 +225,7 @@ export function skipTrivia(source: string, from: number) {
 function track(source: string, expr: Expression, name: string): Track {
   const controls: Track['controls'] = {}
   let synth = ''
+  let sounds: string[] | undefined
   let sound: Span = { start: 0, end: 0 }
   let velocity: Quoted | undefined
   let node = expr
@@ -195,7 +241,13 @@ function track(source: string, expr: Expression, name: string): Track {
     check(node.arguments.length === 1 && (arg.type === 'Literal' || negative), arg ?? member.property,
       `Use a single literal value in .${key}().`)
     const value = negative ? -(arg.argument as { value: number }).value : (arg as { value: unknown }).value
-    if (key === 's') {
+    if (key === 's' && !synth && typeof value === 'string' && value.includes('<') && arg.type === 'Literal' && !arg.raw?.includes('\\')) {
+      sounds = barSteps(value, arg, 'Use one sound in .s(), or a sound for each bar such as "<sine@4 square@4>".',
+        `Use a local synth for each bar: ${turns.join(', ')}. The kick and sampled instruments play the whole song.`,
+        name => turns.includes(name))
+      synth = sounds[0]
+      sound = { start: arg.start, end: arg.end }
+    } else if (key === 's') {
       check(!synth && typeof value === 'string' && isSound(value), arg,
         `Choose one sound with .s(): a local synth such as ${synths.join(', ')}, a sampled instrument such as piano or bassdrum1, or a name for your own sample.`)
       synth = value
@@ -214,9 +266,17 @@ function track(source: string, expr: Expression, name: string): Track {
       check(!controls[key], member.property, `Use .${key}() only once per track.`)
       const [min, max] = ranges[key]
       const integer = integers.includes(key)
-      check(typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value)),
+      const literal = arg.type === 'Literal' && typeof arg.value === 'string' && !arg.raw?.includes('\\') ? arg.value : undefined
+      const bars = literal !== undefined && perBar.includes(key) ? barSteps(literal, arg,
+        `Use a number in .${key}(), or a value for each bar such as "<1@4 2@4>".`,
+        'Use a number for each bar, or a number held for several bars such as 1200@4.',
+        step => /^-?(\d+(\.\d+)?|\.\d+)$/.test(step)).map(Number) : undefined
+      check((bars ?? [value]).every(value => typeof value === 'number' && value >= min && value <= max && (!integer || Number.isInteger(value))),
         arg, `.${key}() needs ${integer ? 'a whole number' : 'a number'} between ${min} and ${max}.`)
-      controls[key] = { value, start: arg.start, end: arg.end, call: { start: skipTrivia(source, member.object.end), end: node.end } }
+      controls[key] = {
+        value: bars ? bars[0] : value as number, ...bars && { bars },
+        start: arg.start, end: arg.end, call: { start: skipTrivia(source, member.object.end), end: node.end },
+      }
     }
     node = member.object
   }
@@ -227,12 +287,17 @@ function track(source: string, expr: Expression, name: string): Track {
     'Use a plain quoted note pattern.')
   const literal = { start: arg.start, end: arg.end }
   checkNotes(arg.value, literal)
+  // .fast() and .slow() would change the speed of the values along with the notes.
+  const paced = controls.fast ?? controls.slow
+  check(!paced || !sounds, sound, 'Use one sound in .s() on a track with .fast() or .slow().')
+  const patterned = paced && Object.entries(controls).find(([, arg]) => arg.bars)
+  check(!patterned, patterned?.[1] ?? node, `Use one number in .${patterned?.[0]}() on a track with .fast() or .slow().`)
   // SuperDough stops with an error on a sample that ends before it starts.
   check(!controls.begin || !controls.end || controls.begin.value < controls.end.value, controls.end?.call ?? node,
     'Use a .begin() smaller than .end(), so the sample starts before it ends.')
   // The calls were traversed from the outside in. Replay them in source order.
   return {
-    name, notes: arg.value, literal, head: node.end, velocity, synth, sound, start: expr.start, end: expr.end,
+    name, notes: arg.value, literal, head: node.end, velocity, synth, ...sounds && { sounds }, sound, start: expr.start, end: expr.end,
     controls: Object.fromEntries(Object.entries(controls).reverse()),
   }
 }

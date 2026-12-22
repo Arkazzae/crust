@@ -18,6 +18,8 @@ export interface Control {
    * leaves the call out at this value.
    */
   rest?: number
+  /** The value that leaves its device or Nova's module out of the sound while the call stays, for bars where it is off. */
+  off?: number
 }
 
 const table: Control[] = [
@@ -25,19 +27,19 @@ const table: Control[] = [
   { key: 'begin', label: 'Start', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent' },
   { key: 'end', label: 'End', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent' },
   { key: 'speed', label: 'Speed', min: 0.01, max: 16, digits: 6, scale: 'log', unit: 'times' },
-  { key: 'delay', label: 'Echo', min: 0, max: 0.8, digits: 3, scale: 'linear', unit: 'percent' },
+  { key: 'delay', label: 'Echo', min: 0, max: 0.8, digits: 3, scale: 'linear', unit: 'percent', off: 0 },
   { key: 'delaytime', label: 'Time', min: 0.05, max: 0.8, digits: 3, scale: 'linear', unit: 'ms' },
   // SuperDough drops the whole echo at no feedback, so the dial ends just above it.
   { key: 'delayfeedback', label: 'Repeats', min: 0.05, max: 0.95, digits: 2, scale: 'linear', unit: 'percent', rest: 0.5 },
-  { key: 'room', label: 'Space', min: 0, max: 0.95, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'room', label: 'Space', min: 0, max: 0.95, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
   { key: 'roomsize', label: 'Size', min: 0.2, max: 10, digits: 1, scale: 'log', unit: 'ms', rest: roomRest },
-  { key: 'lpf', label: 'Cutoff', min: 160, max: 16000, digits: 0, scale: 'log', unit: 'hz' },
-  { key: 'lpq', label: 'Resonance', min: 0, max: 12, digits: 1, scale: 'linear', unit: 'q' },
-  { key: 'hpf', label: 'Low cut', min: 20, max: 1200, digits: 0, scale: 'log', unit: 'hz' },
-  { key: 'distort', label: 'Drive', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent' },
-  { key: 'crush', label: 'Bits', min: 3, max: 16, digits: 0, scale: 'linear', unit: 'bit' },
-  { key: 'postgain', label: 'Level', min: 0, max: 1.3, digits: 2, scale: 'linear', unit: 'percent' },
-  { key: 'vib', label: 'Rate', min: 0, max: 12, digits: 2, scale: 'linear', unit: 'hz' },
+  { key: 'lpf', label: 'Cutoff', min: 160, max: 16000, digits: 0, scale: 'log', unit: 'hz', off: 20000 },
+  { key: 'lpq', label: 'Resonance', min: 0, max: 12, digits: 1, scale: 'linear', unit: 'q', off: 0 },
+  { key: 'hpf', label: 'Low cut', min: 20, max: 1200, digits: 0, scale: 'log', unit: 'hz', off: 10 },
+  { key: 'distort', label: 'Drive', min: 0, max: 1, digits: 3, scale: 'linear', unit: 'percent', off: 0 },
+  { key: 'crush', label: 'Bits', min: 3, max: 16, digits: 0, scale: 'linear', unit: 'bit', off: 16 },
+  { key: 'postgain', label: 'Level', min: 0, max: 1.3, digits: 2, scale: 'linear', unit: 'percent', off: 1 },
+  { key: 'vib', label: 'Rate', min: 0, max: 12, digits: 2, scale: 'linear', unit: 'hz', off: 0 },
   { key: 'vibmod', label: 'Depth', min: 0, max: 0.8, digits: 2, scale: 'linear', unit: 'st' },
   { key: 'gain', label: 'Volume', min: 0, max: 1.5, digits: 2, scale: 'linear', unit: 'db' },
   { key: 'pan', label: 'Pan', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'pan' },
@@ -48,40 +50,40 @@ const table: Control[] = [
   { key: 'sustain', label: 'Sustain', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
   { key: 'release', label: 'Release', min: 0.001, max: 3, digits: 3, scale: 'log', unit: 'ms' },
   // Nova
-  { key: 'unison', label: 'Voices', min: 1, max: 16, digits: 0, scale: 'linear', unit: 'voices' },
-  { key: 'detune', label: 'Detune', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'st' },
-  { key: 'spread', label: 'Spread', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
-  { key: 'pw', label: 'Width', min: 0.02, max: 0.98, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'unison', label: 'Voices', min: 1, max: 16, digits: 0, scale: 'linear', unit: 'voices', off: 5 },
+  { key: 'detune', label: 'Detune', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'st', off: 0.18 },
+  { key: 'spread', label: 'Spread', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0.6 },
+  { key: 'pw', label: 'Width', min: 0.02, max: 0.98, digits: 2, scale: 'linear', unit: 'percent', off: 0.5 },
   { key: 'pwrate', label: 'Rate', min: 0, max: 10, digits: 2, scale: 'linear', unit: 'hz' },
-  { key: 'pwsweep', label: 'Sweep', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
-  { key: 'fm', label: 'Amount', min: 0, max: 16, digits: 2, scale: 'linear', unit: 'times' },
+  { key: 'pwsweep', label: 'Sweep', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
+  { key: 'fm', label: 'Amount', min: 0, max: 16, digits: 2, scale: 'linear', unit: 'times', off: 0 },
   { key: 'fmh', label: 'Ratio', min: 0.25, max: 8, digits: 2, scale: 'log', unit: 'times' },
   { key: 'fmdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
-  { key: 'lpenv', label: 'Amount', min: 0, max: 8, digits: 1, scale: 'linear', unit: 'oct' },
+  { key: 'lpenv', label: 'Amount', min: 0, max: 8, digits: 1, scale: 'linear', unit: 'oct', off: 0 },
   { key: 'lpattack', label: 'Attack', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
   { key: 'lpdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
   { key: 'lprate', label: 'Rate', min: 0.05, max: 20, digits: 2, scale: 'log', unit: 'hz' },
-  { key: 'lpdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
-  { key: 'penv', label: 'Amount', min: -24, max: 24, digits: 1, scale: 'linear', unit: 'st' },
+  { key: 'lpdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
+  { key: 'penv', label: 'Amount', min: -24, max: 24, digits: 1, scale: 'linear', unit: 'st', off: 0 },
   { key: 'pattack', label: 'Attack', min: 0.001, max: 1, digits: 3, scale: 'log', unit: 'ms' },
   { key: 'pdecay', label: 'Decay', min: 0.001, max: 2, digits: 3, scale: 'log', unit: 'ms' },
   // Halo, Tide and Press
   { key: 'phaser', label: 'Rate', min: 0.05, max: 8, digits: 2, scale: 'log', unit: 'hz' },
-  { key: 'phaserdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'phaserdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
   { key: 'phasercenter', label: 'Center', min: 200, max: 6000, digits: 0, scale: 'log', unit: 'hz' },
   { key: 'tremolo', label: 'Rate', min: 0.1, max: 16, digits: 2, scale: 'log', unit: 'hz' },
-  { key: 'tremolodepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
-  { key: 'compressor', label: 'Threshold', min: -48, max: 0, digits: 1, scale: 'linear', unit: 'threshold' },
-  { key: 'compressorRatio', label: 'Ratio', min: 1, max: 20, digits: 1, scale: 'log', unit: 'ratio' },
+  { key: 'tremolodepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
+  { key: 'compressor', label: 'Threshold', min: -48, max: 0, digits: 1, scale: 'linear', unit: 'threshold', off: 0 },
+  { key: 'compressorRatio', label: 'Ratio', min: 1, max: 20, digits: 1, scale: 'log', unit: 'ratio', off: 1 },
   { key: 'compressorRelease', label: 'Release', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
   // Sway. The LFO moves the center by half the depth each way.
   { key: 'bpf', label: 'Center', min: 160, max: 8000, digits: 0, scale: 'log', unit: 'hz' },
-  { key: 'bpq', label: 'Focus', min: 0.5, max: 12, digits: 1, scale: 'log', unit: 'q' },
+  { key: 'bpq', label: 'Focus', min: 0.5, max: 12, digits: 1, scale: 'log', unit: 'q', off: 0 },
   { key: 'bprate', label: 'Rate', min: 0.05, max: 12, digits: 2, scale: 'log', unit: 'hz' },
   { key: 'bpdepth', label: 'Depth', min: 0, max: 1.6, digits: 2, scale: 'linear', unit: 'percent' },
   // Pump
   { key: 'duckorbit', label: 'Target', min: 0, max: 15, digits: 0, scale: 'linear', unit: 'orbit' },
-  { key: 'duckdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent' },
+  { key: 'duckdepth', label: 'Depth', min: 0, max: 1, digits: 2, scale: 'linear', unit: 'percent', off: 0 },
   { key: 'duckonset', label: 'Dip', min: 0, max: 0.1, digits: 3, scale: 'linear', unit: 'ms' },
   { key: 'duckattack', label: 'Recover', min: 0.01, max: 1, digits: 3, scale: 'log', unit: 'ms' },
 ]
@@ -126,6 +128,7 @@ export function format(item: Control, value: number) {
 
 export function validate(item: Control, value: number) {
   const whole = item.digits === 0
+  if (value === item.off) return
   if (!Number.isFinite(value) || value < item.min || value > item.max || (whole && !Number.isInteger(value))) {
     throw new RangeError(`Use ${whole ? 'a whole number' : 'a number'} from ${item.min} to ${item.max} for ${item.label}.`)
   }

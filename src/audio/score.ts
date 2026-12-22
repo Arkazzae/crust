@@ -3,10 +3,28 @@ import { mini } from '@strudel/mini'
 import { full, notesIn, readGrid, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { orbitOf, roomRest, sizing } from '../project/orbits.ts'
-import { defaultBars, limits, maxBars, readProject, SourceError, type Parameter, type Track } from '../project/read.ts'
+import {
+  defaultBars, limits, maxBars, readProject, soundAt, SourceError, valueAt, type Argument, type Parameter, type Track,
+} from '../project/read.ts'
 
-type Sound = Pick<Track, 'notes' | 'synth' | 'controls'> & {
+type Sound = Pick<Track, 'notes' | 'synth' | 'sounds' | 'controls'> & {
   velocity?: Pick<NonNullable<Track['velocity']>, 'text' | 'literal'>
+}
+
+/** Values for whole bars as mini reads them, such as <3400@4 1200@4>. */
+export function barText(bars: readonly (number | string)[]) {
+  const runs: { value: number | string, count: number }[] = []
+  for (const value of bars) {
+    const last = runs.at(-1)
+    if (last?.value === value) last.count++
+    else runs.push({ value, count: 1 })
+  }
+  return `<${runs.map(({ value, count }) => count > 1 ? `${value}@${count}` : value).join(' ')}>`
+}
+
+/** What a control call plays: a number, or a pattern of one value per bar. */
+export function argument({ value, bars }: Pick<Argument, 'value' | 'bars'>) {
+  return bars ? mini(barText(bars)) : value
 }
 
 function toPattern(track: Sound) {
@@ -20,9 +38,9 @@ function toPattern(track: Sound) {
     }
     pattern = pattern.velocity(levels)
   }
-  pattern = pattern.s(track.synth)
+  pattern = pattern.s(track.sounds ? mini(barText(track.sounds)) : track.synth)
   for (const key of Object.keys(track.controls) as Parameter[]) {
-    pattern = pattern[key](track.controls[key]!.value)
+    pattern = pattern[key](argument(track.controls[key]!))
   }
   return pattern
 }
@@ -64,6 +82,13 @@ export type Score = Omit<ReturnType<typeof readProject>, 'tracks'> & {
 
 function voice(track: Track & Identity, length: number, previous?: Voice, same = false): Voice {
   try {
+    const calls: Record<string, { bars?: readonly unknown[], start: number, end: number }> = { ...track.controls, s: { ...track.sound, bars: track.sounds } }
+    for (const [key, { bars, start, end }] of Object.entries(calls)) {
+      // The values start over with every pass of the project, or a bar would sound different the next time round.
+      if (bars && length % bars.length) {
+        throw new SourceError(`.${key}() has values for ${bars.length} bars, and the project has ${length}. Give each bar a value.`, { start, end })
+      }
+    }
     const pattern = toPattern(track)
     const sameNotes = same && previous?.notes === track.notes && previous.velocity?.text === track.velocity?.text &&
       previous.controls.fast?.value === track.controls.fast?.value &&
@@ -164,13 +189,15 @@ export function alongRoute(mix: (cycle: number) => Pattern, route: (cycle: numbe
 }
 
 /**
- * A track that plays one bar of steps in every cycle, with its own sound. A dial that is turning is heard at the value
+ * A track that plays one bar of steps in every cycle, with the sound it has in that bar of the project. A dial that is turning is heard at the value
  * it shows, as in the rest of the mix.
  */
-export function barPattern(track: Voice, bar: { tokens: readonly string[], values: readonly number[] },
+export function barPattern(track: Voice, at: number, bar: { tokens: readonly string[], values: readonly number[] },
   dial?: { control: Parameter, value: number }) {
+  const controls = Object.fromEntries(Object.entries(track.controls).map(([key, arg]) =>
+    [key, arg.bars ? { ...arg, value: valueAt(arg, at), bars: undefined } : arg]))
   const pattern = toPattern({
-    synth: track.synth, controls: track.controls, notes: `[${bar.tokens.join(' ')}]`,
+    synth: soundAt(track, at), controls, notes: `[${bar.tokens.join(' ')}]`,
     velocity: full([bar]) ? undefined : { text: velocityBar(bar), literal: track.literal },
   })
   return dial ? pattern[dial.control](dial.value) : pattern
@@ -218,8 +245,8 @@ export function stemPattern(tracks: readonly Voice[], index: number) {
     delete copy.duckorbit
     return copy
   }) : track.pattern
-  const size = track.controls.roomsize ? undefined : sizing(tracks, orbit).at(-1)?.controls.roomsize?.value
-  const own = size === undefined ? alone : alone.withValue(value => ({ ...value, roomsize: size }))
+  const size = track.controls.roomsize ? undefined : sizing(tracks, orbit).at(-1)?.controls.roomsize
+  const own = size ? alone.roomsize(argument(size)) : alone
   const triggers = tracks.filter((other, i) => i !== index && other.controls.duckorbit?.value === orbit)
   return triggers.length ? stack(own, ...triggers.map(other => other.pattern.gain(0).delay(0).room(0))) : own
 }

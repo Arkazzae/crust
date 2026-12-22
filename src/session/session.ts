@@ -1,5 +1,7 @@
-import { score, type Score, type Voice } from '../audio/score.ts'
-import { control, format, quantize, validate } from '../devices/controls.ts'
+import { argument, barText, score, type Score, type Voice } from '../audio/score.ts'
+import { control, quantize, validate } from '../devices/controls.ts'
+import { nova } from '../devices/devices.ts'
+import { resized, scoped, stretchAt, type Value } from '../devices/stretches.ts'
 import {
   applyPatches, barPatches, checkNotes, full, isOnset, lengthPatches, noteName, resample, resampleLevels, resolution, resolutions,
   roundLevel, velocitiesOf, velocityCall, velocityPatches, velocityTokens, type Patch,
@@ -8,7 +10,9 @@ import { identity, newId, type Identity } from '../project/identity.ts'
 import { instrument, sampleTrackName, sampleTrackText, trackText } from '../project/instruments.ts'
 import { drumNote, speedFor } from '../project/samples.ts'
 import { reorder } from '../project/reorder.ts'
-import { isSound, maxBars, skipTrivia, synths, tempoRange, ticks, type Parameter, type Span, type Track } from '../project/read.ts'
+import {
+  isSound, maxBars, perBar, skipTrivia, soundAt, synths, tempoRange, ticks, turns, valueAt, type Argument, type Parameter, type Span, type Track,
+} from '../project/read.ts'
 
 export interface SessionData {
   source: string
@@ -26,8 +30,8 @@ type Edit = { kind: 'control' | 'code' | 'notes' | 'tempo', control?: Parameter,
 // A gesture auditions temporary voices. Only its release changes the applied source.
 type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[], velocities?: readonly number[] }
 export type Slot = { track: number, bar: number }
-/** New values for a track's controls. Null removes the call. */
-export type Controls = Partial<Record<Parameter, number | null>>
+/** New values for a track's controls, one for the whole song or one for each bar. Null removes the call. */
+export type Controls = Partial<Record<Parameter, Value | null>>
 export type Restored = { index: number, bar: number, kind: Edit['kind'], control?: Parameter }
 export type Change = Edit['kind'] | 'preview' | 'draft' | 'view'
 const historyLimit = 80
@@ -327,27 +331,29 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   // Every control edit replaces, adds or removes literal calls in one track.
-  function controlText(index: number, changes: Controls, tidy: boolean, sound?: string) {
-    const source = project.source
+  function controlText(index: number, changes: Controls, tidy: boolean, sound?: string | readonly string[]) {
+    const { source } = project
     const voice = track(index)
     const patches: Patch[] = []
     // The sound keeps its quote style. Only the name between the quotes changes.
-    if (sound !== undefined && sound !== voice.synth) {
-      patches.push({ start: voice.sound.start + 1, end: voice.sound.end - 1, text: sound })
+    const named = sound === undefined ? undefined : soundText(sound)
+    if (named !== undefined && named !== soundText(played(voice))) {
+      patches.push({ start: voice.sound.start + 1, end: voice.sound.end - 1, text: named })
     }
     const removed: Span[] = []
     let added = ''
-    for (const [key, value] of Object.entries(changes) as [Parameter, number | null][]) {
+    for (const [key, value] of Object.entries(changes) as [Parameter, Value | null][]) {
       const arg = voice.controls[key]
       if (value === null) {
         if (arg) removed.push(arg.call)
         continue
       }
-      const item = control(key)
-      validate(item, value)
-      if (arg?.value === quantize(item, value)) continue
-      if (arg) patches.push({ start: arg.start, end: arg.end, text: format(item, value) })
-      else added += `.${key}(${format(item, value)})`
+      const before = arg && heard(arg)
+      const bars = rounded(key, value, before)
+      if (before && same(before, bars)) continue
+      const text = written(bars, source[voice.literal.start])
+      if (arg) patches.push({ start: arg.start, end: arg.end, text })
+      else added += `.${key}(${text})`
     }
     // Calls side by side leave together, so a device on its own line disappears with the line.
     removed.sort((a, b) => a.start - b.start)
@@ -367,19 +373,56 @@ export function createSession(source: string, changed: (change: Change) => void 
     return patches.length ? applyPatches(source, patches) : undefined
   }
 
+  /** What a control plays in each bar of the project. */
+  function heard(arg: Pick<Argument, 'value' | 'bars'>) {
+    return Array.from({ length: project.length }, (_, bar) => valueAt(arg, bar))
+  }
+
+  function same(a: readonly number[], b: readonly number[]) {
+    return a.length === b.length && a.every((value, i) => value === b[i])
+  }
+
+  /** The sound of each bar of the project. */
+  function played(voice: Pick<Track, 'synth' | 'sounds'>) {
+    return Array.from({ length: project.length }, (_, bar) => soundAt(voice, bar))
+  }
+
+  function soundText(sound: string | readonly string[]) {
+    return typeof sound === 'string' ? sound : sound.every(name => name === sound[0]) ? sound[0] : barText(sound)
+  }
+
+  /** New values for each bar, as the dial writes them. A value typed in Code stays as it is in bars that keep it. */
+  function rounded(key: Parameter, value: Value, before?: readonly number[]) {
+    if (typeof value !== 'number' && (value.length !== project.length || !perBar.includes(key))) {
+      throw new RangeError(`Give .${key}() one value for the whole song.`)
+    }
+    const item = control(key)
+    return Array.from({ length: project.length }, (_, bar) => {
+      const next = typeof value === 'number' ? value : value[bar]
+      if (typeof value !== 'number' && before?.[bar] === next) return next
+      validate(item, next)
+      return quantize(item, next)
+    })
+  }
+
+  /** The text of a control's argument: a number, or a quoted pattern when it changes from bar to bar. */
+  function written(bars: readonly number[], quote: string) {
+    return bars.every(value => value === bars[0]) ? String(bars[0]) : quote + barText(bars) + quote
+  }
+
   // The edited track must end up with exactly the expected calls and values, and nothing else may move.
-  function expected(next: Score, index: number, changes: Controls, sound?: string) {
+  function expected(next: Score, index: number, changes: Controls, sound?: string | readonly string[]) {
     const before = project.tracks[index].controls
     const after = next.tracks[index]?.controls
     if (!after || next.tracks.length !== project.tracks.length) return false
-    if (next.tracks[index].synth !== (sound ?? project.tracks[index].synth)) return false
-    const want = new Map(Object.entries(before).map(([key, arg]) => [key, arg.value]))
+    if (soundText(played(next.tracks[index])) !== soundText(sound ?? played(project.tracks[index]))) return false
+    const want = new Map(Object.entries(before).map(([key, arg]) => [key, heard(arg)]))
     for (const [key, value] of Object.entries(changes)) {
       if (value === null) want.delete(key)
-      else want.set(key, quantize(control(key as Parameter), value))
+      else want.set(key, rounded(key as Parameter, value, want.get(key)))
     }
     const keys = Object.keys(after)
-    return keys.length === want.size && keys.every(key => want.get(key) === after[key as Parameter]!.value)
+    return keys.length === want.size && keys.every(key => want.has(key) && same(want.get(key)!, heard(after[key as Parameter]!)))
       && next.tracks.every((track, i) => i === index || next.source.slice(track.start, track.end)
         === project.source.slice(project.tracks[i].start, project.tracks[i].end))
   }
@@ -388,9 +431,13 @@ export function createSession(source: string, changed: (change: Change) => void 
    * Replace, add or remove calls in one track as one revision. A sound changes `.s()` in the same revision.
    * Consecutive changes with the same group join one undo step.
    */
-  function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string, group?: string) {
+  function setControls(index: number, changes: Controls, focus?: Parameter, sound?: string | readonly string[], group?: string) {
     requireClean()
-    if (sound !== undefined && !isSound(sound)) {
+    const names = sound === undefined ? [] : [sound].flat()
+    if (names.length > 1 && (names.length !== project.length || soundText(names) !== names[0] && names.some(name => !turns.includes(name)))) {
+      throw new RangeError('The kick and sampled instruments play the whole song. Another sound can take turns only with a local synth.')
+    }
+    if (!names.every(isSound)) {
       throw new RangeError(`Choose one of ${synths.join(', ')}, a sampled instrument or one of your samples.`)
     }
     const ids = project.tracks.map(identity)
@@ -413,8 +460,12 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next!, index, 'control', { control: focus ?? Object.keys(changes)[0] as Parameter, group })
   }
 
+  // A track whose synth changes along the song takes the sound in the stretch of the bar on show.
   function setSound(index: number, synth: string) {
-    setControls(index, {}, undefined, synth)
+    const voice = track(index)
+    const { from, to } = stretchAt(nova, voice, project.length, bar)
+    const all = to - from >= project.length
+    setControls(index, {}, undefined, all ? synth : played(voice).map((name, i) => i >= from && i < to ? synth : name))
   }
 
   // A structural edit keeps every other track byte for byte, in order, with its ID and name.
@@ -579,9 +630,13 @@ export function createSession(source: string, changed: (change: Change) => void 
     if (!Number.isInteger(count) || count < 1 || count > maxBars) throw new RangeError(`Use 1 to ${maxBars} bars.`)
     const { tracks, source, length } = project
     if (count === length) return
-    const patches = tracks.flatMap(track => !track.grid ? [] : [
-      ...lengthPatches(track.grid, count),
-      ...track.velocity ? lengthPatches(track.grid.map(bar => bar.velocity!), count) : [],
+    const patches = tracks.flatMap(track => [
+      ...track.grid ? lengthPatches(track.grid, count) : [],
+      ...track.grid && track.velocity ? lengthPatches(track.grid.map(bar => bar.velocity!), count) : [],
+      // Sounds that change along the song keep their places, and new bars go on with the last one.
+      ...Object.values(track.controls).flatMap(({ bars, start, end }) =>
+        bars ? [{ start, end, text: written(resized(bars, length, count), source[track.literal.start]) }] : []),
+      ...track.sounds ? [{ start: track.sound.start + 1, end: track.sound.end - 1, text: soundText(resized(track.sounds, length, count)) }] : [],
     ])
     const ids = tracks.map(track => ({ ...identity(track), clips: Array.from({ length: count }, (_, i) => track.clips[i] ?? newId()) }))
     const next = attempt(applyPatches(source, patches), ids)
@@ -668,8 +723,9 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next!, index, 'notes', { from: { track: index, bar: at }, at })
   }
 
-  function setControl(index: number, key: Parameter, value: number) {
-    setControls(index, { [key]: bound(project.tracks[index], key, value) }, key)
+  // A device that changes along the song keeps its other sounds. The dial moves the one in the bar on show.
+  function setControl(index: number, key: Parameter, value: number, at = bar) {
+    setControls(index, { [key]: scoped(key, bound(track(index), key, value), track(index), project, at) }, key)
   }
 
   // A sample's start stays before its end, since SuperDough cannot play one that ends first. Each moves the other's limit.
@@ -681,7 +737,9 @@ export function createSession(source: string, changed: (change: Change) => void 
   }
 
   function controlAt(index: number, key: Parameter) {
-    return preview?.index === index && preview.control === key ? preview.value : project.tracks[index]?.controls[key]?.value
+    if (preview?.index === index && preview.control === key) return preview.value
+    const arg = project.tracks[index]?.controls[key]
+    return arg && valueAt(arg, bar)
   }
 
   // A missing control starts from the given value. Release writes the call if the dial moved.
@@ -690,7 +748,10 @@ export function createSession(source: string, changed: (change: Change) => void 
     cancel()
     const item = control(key)
     const original = track(index)
-    const initial = original.controls[key]?.value ?? start
+    const written = original.controls[key]
+    // Playback can move the bar on show while the dial turns.
+    const at = bar
+    const initial = written ? valueAt(written, at) : start
     if (initial === undefined) throw new RangeError(`This track has no .${key}() call.`)
     const gesture: Preview = { index, control: key, value: initial, tracks: [...project.tracks] }
     preview = gesture
@@ -701,8 +762,10 @@ export function createSession(source: string, changed: (change: Change) => void 
         if (preview !== gesture || gesture.value === next) return
         validate(item, next)
         // Always start from the applied pattern. A long drag never grows the chain.
-        gesture.tracks[index] = next === original.controls[key]?.value ? original : {
-          ...original, pattern: original.pattern[key](next), dial: key,
+        const all = scoped(key, next, original, project, at)
+        gesture.tracks[index] = written && next === initial ? original : {
+          ...original, dial: key,
+          pattern: original.pattern[key](argument({ value: next, bars: typeof all === 'number' ? undefined : [...all] })),
         }
         gesture.value = next
         changed('preview')
@@ -710,7 +773,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       finish() {
         if (preview !== gesture) return
         try {
-          if (gesture.value !== initial) setControl(index, key, gesture.value!)
+          if (gesture.value !== initial) setControl(index, key, gesture.value!, at)
         } finally {
           if (preview === gesture) cancel()
         }
@@ -747,8 +810,10 @@ export function createSession(source: string, changed: (change: Change) => void 
     get audibleTracks() { return preview?.tracks ?? project.tracks },
     get canUndo() { return !dirty() && past.length > 0 },
     get canRedo() { return !dirty() && future.length > 0 },
-    /** A control's applied value, or the value a gesture is auditioning. */
+    /** A control's applied value in the bar on show, or the value a gesture is auditioning. */
     controlAt,
+    /** The sound a track plays in the bar on show. */
+    soundOf: (index: number) => project.tracks[index] ? soundAt(project.tracks[index], bar) : '',
     /** The control a gesture is auditioning on a track, if any. */
     dialAt(index: number) {
       return preview?.index === index && preview.control && preview.value !== undefined

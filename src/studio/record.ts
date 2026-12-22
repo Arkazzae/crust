@@ -161,7 +161,7 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     const key = [cycle, transport.barAt(cycle), take.notes.length, track, dial?.value]
     if (!layer || !same(key, layer.key)) {
       const bar = takeBar(take.notes, written(track), cycle, { ...take, route: transport.barAt })
-      layer = { key, voice: { ...track, pattern: barPattern(track, bar, dial) } }
+      layer = { key, voice: { ...track, pattern: barPattern(track, transport.barAt(cycle), bar, dial) } }
     }
     const { voice } = layer
     return tracks.map((item, i) => i === index ? voice : item)

@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import { devices } from '../../src/devices/devices.ts'
+import { silence } from '../../src/devices/stretches.ts'
 
 async function open(page: Page) {
   const errors: string[] = []
@@ -155,6 +157,72 @@ test('a short export has its reverb from the first note, and a larger space ring
   expect(small[0][1]).toBeLessThan(1e-4)
   expect(usual[0][1]).toBeGreaterThan(1e-3)
   expect(large[3][1]).toBeGreaterThan(usual[3][1] * 10)
+  check()
+})
+
+/** The level between two beats of each bar, where only echo and space are heard. A bar lasts two seconds. */
+function rings(page: Page, bytes: Buffer, from: number, to: number) {
+  return page.evaluate(async ({ data, from, to }) => {
+    const raw = Uint8Array.from(atob(data), c => c.charCodeAt(0))
+    const samples = (await new OfflineAudioContext(2, 1, 48000).decodeAudioData(raw.buffer)).getChannelData(0)
+    return Array.from({ length: Math.floor(samples.length / 96000) }, (_, bar) => {
+      const part = samples.slice((bar * 2 + from) * 48000, (bar * 2 + to) * 48000)
+      return Math.sqrt(part.reduce((sum, value) => sum + value ** 2, 0) / part.length)
+    })
+  }, { data: bytes.toString('base64'), from, to })
+}
+
+test('an export changes the space and the echo in their own bars, and changes them back', async ({ page }) => {
+  const check = await open(page)
+  const bars = `"<${Array(4).fill('[c4 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]').join(' ')}>"`
+  await importSource(page, 'Space', spacious('.roomsize("<0.2 8 0.2@2>")').replace('"<[c4 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]>"', bars))
+  const space = await rings(page, await exportDuck(page, 'mix'), 0.6, 0.9)
+  expect(space[0]).toBeLessThan(1e-4)
+  expect(space[1]).toBeGreaterThan(1e-3)
+  // Three bars of echo at 0.25, 0.6 and 0.25 seconds. The first repeat is where each of them says.
+  await importSource(page, 'Echo', `// Echo
+setcpm(30)
+note(${bars}).s("sine").decay(0.05).sustain(0).release(0.02).delay(0.6).delaytime("<0.25 0.6 0.25 0.6>").delayfeedback(0.05)
+`)
+  const echo = await exportDuck(page, 'mix')
+  const soon = await rings(page, echo, 0.26, 0.31)
+  const late = await rings(page, echo, 0.61, 0.66)
+  for (const bar of [0, 2]) expect(soon[bar], `bar ${bar + 1}`).toBeGreaterThan(late[bar] * 5)
+  for (const bar of [1, 3]) expect(late[bar], `bar ${bar + 1}`).toBeGreaterThan(soon[bar] * 5)
+  check()
+})
+
+test('a bar where the effects are off sounds like a track without them', async ({ page }) => {
+  const check = await open(page)
+  // Every effect but Press, whose compressor delays the sound by 6 ms, and the modules of Nova that shape a sawtooth.
+  const calls = devices.filter(item => !['press', 'pump'].includes(item.id)).flatMap(item => {
+    const heard = item.sections ? { fm: 3, fmh: 2, penv: 12, pdecay: 0.1, lpenv: 3, lpdecay: 0.3, lprate: 2, lpdepth: 0.5 } : Object.values(item.presets)[0]
+    const quiet = item.sections ? { fm: 0, penv: 0, lpenv: 0, lpdepth: 0 } : silence(item)
+    // Release belongs to the envelope of the track.
+    return Object.entries(heard).filter(([key]) => key !== 'release').map(([key, value]) => `.${key}("<${{ ...quiet }[key] ?? value} ${value}>")`)
+  }).join('')
+  const bar = '[c3 _ _ _ e3 _ _ _ g3 _ _ _ [c4,e4] _ _ _]'
+  const files: string[] = []
+  for (const effects of [calls, '']) {
+    await importSource(page, 'Off', `// Off
+setcpm(30)
+note("<${bar} ${bar}>").s("sawtooth").attack(0.005).sustain(0.6).release(0.05)${effects}
+`)
+    files.push((await exportDuck(page, 'mix')).toString('base64'))
+  }
+  // The level of the difference in each bar, against the plain track.
+  const [off, on] = await page.evaluate(async files => {
+    const [a, b] = await Promise.all(files.map(async data =>
+      (await new OfflineAudioContext(2, 1, 48000).decodeAudioData(Uint8Array.from(atob(data), c => c.charCodeAt(0)).buffer)).getChannelData(0)))
+    const power = (from: number, value: (i: number) => number) => {
+      let sum = 0
+      for (let i = from; i < from + 95000; i++) sum += value(i) ** 2
+      return sum
+    }
+    return [0, 96000].map(from => 10 * Math.log10(power(from, i => a[i] - b[i]) / power(from, i => b[i])))
+  }, files)
+  expect(off).toBeLessThan(-15)
+  expect(on).toBeGreaterThan(-6)
   check()
 })
 

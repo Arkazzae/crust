@@ -56,7 +56,7 @@ The floppy disk next to the project name turns while a change is being saved. Po
 
 While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
 
-Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, an optional `.velocity("…")` right after `note(…)`, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth`, `square`, `supersaw`, `pulse` and the `white`, `pink` and `brown` noises. Studio can play note groups, chords, holds, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, an optional `.velocity("…")` right after `note(…)`, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth`, `square`, `supersaw`, `pulse` and the `white`, `pink` and `brown` noises. A control of a device can take one value for each bar, such as `.lpf("<3400@4 1200@4>")`, and so can a local synth in `.s()`. Studio can play note groups, chords, holds, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
 
 The tempo goes from 45 to 200 BPM, with up to two decimals. Hold Shift while dragging or pressing an arrow key for steps of 0.1. Playback changes speed without stopping, and the new tempo goes into the project as `setcpm(26)`, where Strudel counts four beats to a cycle, so 26 is 104 BPM. Undo takes it back. Notes keep their places in the bars. A recorded sample keeps its own speed, so it can run shorter or longer than its bars at another tempo. You cannot change the tempo while recording or with an unapplied Code draft.
 
@@ -141,6 +141,20 @@ In **Aura**, **Repeats** sets how much of the echo comes back each time and **Si
 
 Every device has at least eight presets, and Nova's sit under headings such as **Bass**, **Pads** and **Drums and effects**. The arrows beside a preset menu, or <kbd>[</kbd> and <kbd>]</kbd>, step to the previous or next preset while the music plays. A run of preset changes on one device is one undo step, so <kbd>Ctrl</kbd> + <kbd>Z</kbd> returns to the sound you started from. Stepping onto a sampled instrument loads it only if you already allowed it.
 
+### Change a sound along the song
+
+The strip under a device shows the bars of the project and the preset each stretch of them plays. At first one stretch covers them all.
+
+1. Choose **Glass Keys → Aura** and click its clip in bar 5.
+2. Open **From bar 5** at the end of the strip and choose **Wide hall**. Bars 1–4 keep **Night tunnel** and bars 5–8 play the new space.
+3. Cue bar 7 and choose **Off** the same way. The code now says `.delay("<0.29@4 0.13@2 0@2>")`, Strudel’s own notation for one value over four bars, another over two and none after that.
+
+The dials, the preset menu and the graph show the bar on show, and an edit changes the stretch that bar is in. While the project plays with **Follow** on, the panel goes along with the sound. As soon as you touch a dial it stays on that bar. A stretch that plays the same as the one beside it joins it. A device that is off can come in for a chorus only: choose a preset from its first bar on, then **Off** from the bar after it. The power button still takes the whole device out of the project.
+
+**Nova** changes the same way, with its oscillator and modules, for example `.s("<supersaw@4 sine@4>")`. It is the sound itself, so it has no **Off**. The kick drum, the sampled instruments and your own samples play one sound for the whole project.
+
+A change belongs to its bars. When you move a clip, its notes take the sound of the bar they land in. A longer project goes on with its last sound. The bus, volume, pan and envelope of a track, and Pump’s **Target**, keep one value for the whole project.
+
 The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. A switched-off device saves the values its power button would restore. **Manage presets…** in the gear menu deletes them or exports and imports them as a JSON file.
 
 Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
@@ -153,6 +167,9 @@ Each change is one undo step. **Remove track** in the Inspector asks first, and 
 | Apply a preset | The menu on the device or **Browser** |
 | Step to the previous or next preset | The arrows beside the menu, or <kbd>[</kbd> / <kbd>]</kbd> |
 | Save your own preset | **+** next to the preset menu |
+| Change the sound from a bar on | Cue the bar, then **From bar 5** at the end of the strip |
+| Move a change to another bar | Drag the line between two stretches, or focus it and press ← / → |
+| Remove a change | Click its stretch, then the bin beside the strip |
 | Search the Browser | <kbd>/</kbd> |
 | Close a side panel | × in its header, or Esc when it covers the Studio |
 | Resize a side panel | Drag its inner edge |

@@ -1,4 +1,4 @@
-import type { Parameter, Track } from './read.ts'
+import { maxBars, valueAt, type Parameter, type Track } from './read.ts'
 import { isHit } from './sounds.ts'
 
 type Voice = Pick<Track, 'name' | 'controls'>
@@ -41,7 +41,10 @@ const shared = [
   { key: 'roomsize', send: 'room', rest: roomRest, name: 'Space sizes' },
 ] as const
 
-const sends = (track: Mapped, send: 'delay' | 'room') => (track.controls[send]?.value ?? 0) > 0
+const sends = (track: Mapped, send: 'delay' | 'room') => {
+  const arg = track.controls[send]
+  return !!arg && (arg.bars ?? [arg.value]).some(value => value > 0)
+}
 
 /**
  * Buses whose tracks ask for different echoes or spaces, with the names of what differs. SuperDough keeps one echo
@@ -50,13 +53,14 @@ const sends = (track: Mapped, send: 'delay' | 'room') => (track.controls[send]?.
 export function busClashes(tracks: readonly Mapped[]) {
   const clashes = new Map<number, string[]>()
   for (const { key, send, rest, name } of shared) {
-    const seen = new Map<number, Set<number | string>>()
-    for (const track of tracks) {
-      if (!sends(track, send)) continue
-      const orbit = orbitOf(track)
-      seen.set(orbit, (seen.get(orbit) ?? new Set()).add(track.controls[key]?.value ?? rest))
+    const used = tracks.filter(track => sends(track, send))
+    for (const orbit of new Set(used.map(orbitOf))) {
+      // Tracks that take turns can ask for different sizes. Only a bar where two of them ask at once is a clash.
+      const differ = Array.from({ length: maxBars }, (_, bar) => new Set(onOrbit(used, orbit)
+        .filter(track => valueAt(track.controls[send]!, bar) > 0)
+        .map(track => track.controls[key] ? valueAt(track.controls[key], bar) : rest)).size > 1)
+      if (differ.includes(true)) clashes.set(orbit, [...clashes.get(orbit) ?? [], name])
     }
-    for (const [orbit, values] of seen) if (values.size > 1) clashes.set(orbit, [...clashes.get(orbit) ?? [], name])
   }
   return clashes
 }

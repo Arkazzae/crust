@@ -436,6 +436,13 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     if (index === selected) showNotes()
   }
 
+  // Choosing a clip while the project plays shows its notes and leaves the playhead alone.
+  function choose(to: Slot) {
+    const playing = actions.playing()
+    pick(to)
+    if (!playing) actions.seek(to.bar)
+  }
+
   // A right-click chooses a clip like a click does, without moving the cue.
   function pick(to: Slot) {
     editor.engage()
@@ -607,13 +614,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
           swallow = false
           return
         }
-        // Choosing a clip while the project plays shows its notes and leaves the playhead alone.
-        const playing = actions.playing()
-        editor.engage()
-        if (i !== selected) select(i)
-        session.focusBar(bar)
-        showBar()
-        if (!playing) actions.seek(bar)
+        choose({ track: i, bar })
       }
       clip.onkeydown = event => {
         const delta = moves[event.key]
@@ -800,6 +801,10 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
 
   return {
     select, moveTrack, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick, notesAt, settle, showTake,
+    /** Show a bar of the selected track, as a click on its clip does. */
+    choose: (bar: number) => choose({ track: selected, bar }),
+    /** An edit that belongs to the bar on show stops Follow from moving on while it is made. */
+    hold: () => editor.engage(),
     canPaste: () => !!clipboard,
     channel(index: number, key: 'muted' | 'solo') {
       mix.channels[index][key] = !mix.channels[index][key]

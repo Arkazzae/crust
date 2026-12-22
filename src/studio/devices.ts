@@ -1,15 +1,17 @@
-import type { Session } from '../session/session.ts'
+import type { Controls, Session } from '../session/session.ts'
 import { fraction } from '../devices/controls.ts'
 import {
   deviceOf, devices, isOn, presetChanges, presetNames, presetOf, presetsOf, spoken, stepPreset, type Device,
   type DeviceId, type Preset,
 } from '../devices/devices.ts'
+import { inBars, isOffAt, likeBar, stretchAt, stretches, type Stretch, type Value } from '../devices/stretches.ts'
 import { defaultTarget, targetText } from '../project/orbits.ts'
-import type { Parameter, Span } from '../project/read.ts'
+import { valueAt, type Parameter, type Span } from '../project/read.ts'
+import { mountChanges } from './changes.ts'
 import { bindDial } from './dial.ts'
 import { create, get, icon, pressed } from './dom.ts'
 import { scale } from './scale.ts'
-import { presetOptions } from './preset-menu.ts'
+import { offPreset, presetOptions } from './preset-menu.ts'
 import { mountSynth } from './synth.ts'
 
 export interface DeviceActions {
@@ -19,6 +21,10 @@ export interface DeviceActions {
   report(error: unknown): void
   savePreset(item: Device, values: Preset): void
   sounds(): void
+  /** Show a bar of this track, as a click on its clip does. */
+  choose(bar: number): void
+  /** Keep the bar on show while its sound is edited, though the project plays on. */
+  hold(): void
 }
 
 const colors: Record<DeviceId, string[]> = {
@@ -46,6 +52,8 @@ function graph(canvas: HTMLCanvasElement, id: DeviceId, [a, b, d, e, g]: number[
   const c = canvas.getContext('2d')!
   c.setTransform(density, 0, 0, density, 0, 0)
   c.clearRect(0, 0, w, h)
+  // A low panel on a phone can leave no room between the presets and the song.
+  if (h < 16 * scale()) return
   c.lineWidth = scale()
   const gradient = c.createLinearGradient(0, 0, w, 0)
   colors[id].forEach((value, i, all) => gradient.addColorStop(i / (all.length - 1), value))
@@ -118,7 +126,7 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   let shape = ''
   let bindings: ReturnType<typeof bindDial>[] = []
   // Values of a switched-off device, by track ID, so switching it on again restores the sound.
-  const memory = new Map<string, Map<DeviceId, number[]>>()
+  const memory = new Map<string, Map<DeviceId, Value[]>>()
   // The preset applied last, by track and device, so twins with equal values keep their place when stepping.
   const applied = new Map<string, string>()
   const appliedKey = () => track().id + ':' + current.id
@@ -142,17 +150,55 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     const { rest } = item.controls[i]
     if (rest !== undefined && active(item)) return rest
     const start = key === 'duckorbit' ? defaultTarget(session.project.tracks, selected) : Object.values(item.presets)[0][key] ?? rest!
-    return memory.get(track().id)?.get(item.id)?.[i] ?? start
+    const kept = memory.get(track().id)?.get(item.id)?.[i]
+    return (typeof kept === 'object' ? kept[session.bar] : kept) ?? start
   }
   const values = (item: Device) => item.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(item, i))
+  /** The bars that sound like the one on show. A device plays the same all along until a change is made. */
+  const here = () => stretchAt(current, track(), session.project.length, session.bar)
+  const changing = () => stretches(current, track(), session.project.length).length > 1
   const named = (item: Device) => Object.fromEntries(item.controls.map((c, i) => [c.key, values(item)[i]]))
   const shownPreset = () => presetOf(current, named(current), undefined, applied.get(appliedKey()))
+  /** The preset one stretch of the song plays. */
+  function nameIn({ from, to }: Stretch) {
+    if (!active(current) || isOffAt(current, track(), from)) return offPreset.label
+    if (session.bar >= from && session.bar < to) return shownPreset() ?? 'Custom'
+    const heard = Object.fromEntries(current.controls.map((c, i) => {
+      const arg = track().controls[c.key]
+      return [c.key, arg ? valueAt(arg, from) : fallback(current, i)]
+    }))
+    return presetOf(current, heard, undefined, applied.get(appliedKey())) ?? 'Custom'
+  }
   const synth = mountSynth(session, {
     code: range => actions.code(range),
     report: error => actions.report(error),
     savePreset: (item, values) => actions.savePreset(item, values),
     sounds: () => actions.sounds(),
+    choose: bar => actions.choose(bar),
   })
+  const changes = mountChanges(get('changes'), {
+    choose: bar => actions.choose(bar),
+    start(name, bar) {
+      const before = session.project
+      if (!soundIn(name, { from: bar, to: here().to })) return
+      if (session.project !== before) actions.choose(bar)
+      else actions.report(new Error(`${name === offPreset.value ? current.name + ' is off' : name + ' already plays'} from bar ${bar + 1} on.`))
+    },
+    move(from, to) {
+      const [range, like] = to < from ? [{ from: to, to: from }, from] : [{ from, to }, from - 1]
+      copyBar(range, like)
+    },
+    remove({ from, to }) {
+      copyBar({ from, to }, from > 0 ? from - 1 : to)
+    },
+  })
+  // An edit of one stretch holds its bar, so Follow does not move the dial on to the next sound.
+  for (const type of ['pointerdown', 'keydown'] as const) {
+    root.addEventListener(type, event => {
+      const at = (event.target as Element).closest('.changes, .presets, .oscillator, #readings, #modules')
+      if (at && selected >= 0 && (at.classList.contains('changes') || changing())) actions.hold()
+    }, true)
+  }
   get('save-preset').onclick = () => actions.savePreset(current, spoken(current, named(current)))
 
   function redraw() {
@@ -163,11 +209,14 @@ export function mountDevices(session: Session, preference: string, actions: Devi
   new ResizeObserver(redraw).observe(canvas)
   reduce.addEventListener('change', redraw)
 
+  /** Make a change, or say why it cannot be made. */
   function attempt(change: () => void) {
     try {
       change()
+      return true
     } catch (error) {
       actions.report(error)
+      return false
     }
   }
 
@@ -177,12 +226,19 @@ export function mountDevices(session: Session, preference: string, actions: Devi
     current = item
     focus = item.owns[0]
     if (active(item)) {
-      const kept = memory.get(voice.id) ?? new Map<DeviceId, number[]>()
-      kept.set(item.id, values(item))
+      const kept = memory.get(voice.id) ?? new Map<DeviceId, Value[]>()
+      const shown = values(item)
+      kept.set(item.id, item.controls.map((c, i) => {
+        const arg = voice.controls[c.key]
+        return arg?.bars ? Array.from({ length: session.project.length }, (_, bar) => valueAt(arg, bar)) : shown[i]
+      }))
       memory.set(voice.id, kept)
       attempt(() => session.setControls(selected, Object.fromEntries(item.owns.map(key => [key, null])), item.owns[0]))
     } else {
-      const next = spoken(item, named(item))
+      const next: Controls = spoken(item, named(item))
+      memory.get(voice.id)?.get(item.id)?.forEach((value, i) => {
+        if (typeof value === 'object' && value.length === session.project.length) next[item.controls[i].key] = value
+      })
       attempt(() => session.setControls(selected, next, item.owns[0]))
       if (active(item)) memory.get(voice.id)?.delete(item.id)
     }
@@ -246,12 +302,14 @@ export function mountDevices(session: Session, preference: string, actions: Devi
 
   // Consecutive presets on one device and track are one undo step, so undo returns to the sound before browsing.
   // Stepping onto a sampled instrument leaves loading to the note bar rather than opening a question mid-browse.
+  // A device that changes along the song takes the preset where the bar on show is.
   function usePreset(name: string, stepping = false) {
-    if (!presetsOf(current)[name]) return
+    if (!presetsOf(current)[name] && name !== offPreset.value) return
     if (current.id === 'nova') {
       synth.usePreset(name, stepping)
       return render()
     }
+    if (changing()) return void soundIn(name, here())
     focus = current.owns[0]
     // A preset leaves a kept control such as Pump's target alone, so one that switches the device on writes it first.
     const changes = presetChanges(current, name)
@@ -264,6 +322,30 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       session.setControls(selected, changes, focus, undefined, 'preset:' + key)
       applied.set(key, name)
     })
+    render()
+  }
+
+  /** Give the shown device a preset, or Off, in some bars of the song. */
+  function soundIn(name: string, range: Stretch) {
+    focus = current.owns[0]
+    const chosen = name === offPreset.value ? undefined : presetsOf(current)[name]
+    const next: Controls = inBars(current, track(), session.project, range, chosen)
+    current.controls.forEach((c, i) => {
+      if (chosen && current.keeps?.includes(c.key) && !track().controls[c.key]) next[c.key] = fallback(current, i)
+    })
+    const key = appliedKey()
+    const done = attempt(() => {
+      session.setControls(selected, next, focus, undefined, `preset:${key}:${range.from}`)
+      memory.get(track().id)?.delete(current.id)
+      if (chosen) applied.set(key, name)
+    })
+    render()
+    return done
+  }
+
+  /** Make some bars sound as another bar does, to move or remove a change. */
+  function copyBar(range: Stretch, like: number) {
+    attempt(() => session.setControls(selected, likeBar(current, track(), session.project.length, range, like), focus))
     render()
   }
 
@@ -292,18 +374,24 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       const arg = voice.controls[c.key]
       if (!arg) continue
       const now = session.controlAt(selected, c.key)
-      const text = now !== arg.value ? String(now) : session.project.source.slice(arg.start, arg.end)
+      const text = now !== valueAt(arg, session.bar) ? String(now) : session.project.source.slice(arg.start, arg.end)
       expression.append(`.${c.key}(`, create('b', c.key === chosen ? 'chosen' : '', text), ')')
     }
   }
 
   function writePreset() {
-    presetOptions(preset, current)
+    const { length } = session.project
+    const all = stretches(current, track(), length)
+    presetOptions(preset, current, all.length > 1 ? 'bars' : 'song')
     preset.ariaLabel = current.name + ' preset'
     get('save-preset').ariaLabel = `Save ${current.name} preset`
     get('preset-prev').ariaLabel = `Previous ${current.name} preset`
     get('preset-next').ariaLabel = `Next ${current.name} preset`
-    preset.value = shownPreset() ?? 'Custom'
+    preset.value = all.length > 1 && isOffAt(current, track(), session.bar) ? offPreset.value : shownPreset() ?? 'Custom'
+    // A rule outside the bars, such as one with .fast(), has no place for a change.
+    const { fast, slow } = track().controls
+    changes.show(length < 2 || fast || slow ? undefined
+      : { item: current, length, bar: session.bar, stretches: all, names: all.map(nameIn) })
   }
 
   function buildKnobs() {
@@ -408,8 +496,12 @@ export function mountDevices(session: Session, preference: string, actions: Devi
       }
       render()
     },
-    render(time: number, position: number) {
-      if (selected < 0 || reduce.matches || current.id === 'prism' || current.id === 'nova' || !active(current)
+    /** Move the drawing along with playback. Without a position nothing plays. */
+    render(time: number, position?: number) {
+      const bar = position === undefined ? -1 : Math.floor(position)
+      changes.play(bar)
+      synth.play(bar)
+      if (position === undefined || selected < 0 || reduce.matches || current.id === 'prism' || current.id === 'nova' || !active(current)
         || time - lastFrame < 50 || root.hidden) return
       phase = position * Math.PI / 2
       lastFrame = time

@@ -80,7 +80,8 @@ export const novaSections: Section[] = [
   section('lfo', 'Filter LFO', ['lprate', 'lpdepth'], [2, 0.5], [...synths, ...sampled], ['lpf']),
 ]
 
-const nova: Device = {
+/** The track's sound itself. */
+export const nova: Device = {
   id: 'nova', name: 'Nova', kind: 'Synth', color: '#ffcf5a',
   mark: '<circle cx="17" cy="12" r="4"/><path d="M17 1v6M17 17v6M5 12h6M23 12h6M9 4l4 4M25 20l-4-4M9 20l4-4M25 4l-4 4"/>',
   controls: novaSections.flatMap(item => item.controls),

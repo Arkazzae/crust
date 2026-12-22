@@ -247,7 +247,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     root.style.setProperty('--tint', palette[index % palette.length])
     get('inspector-number').textContent = pad(index + 1)
     get('inspector-name').textContent = track.name
-    sound.value = track.synth
+    sound.value = session.soundOf(index)
     sound.ariaLabel = track.name + ' sound'
     drawEnvelope()
     const bar = session.bar

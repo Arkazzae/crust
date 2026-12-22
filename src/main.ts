@@ -112,6 +112,8 @@ async function openStudio() {
     report: warn,
     savePreset: (item, values) => presets.open(item, values),
     sounds: () => void sounds?.ensure(),
+    choose: bar => timeline.choose(bar),
+    hold: () => timeline.hold(),
   })
   // The timeline reports mute and solo before the mixer below exists.
   let mixer: ReturnType<typeof mountMixer> | undefined
@@ -162,7 +164,13 @@ async function openStudio() {
     notes: { at: timeline.notesAt, settle: timeline.settle },
   })
   // The Inspector's bar tools follow the bar on the keys.
-  barShown = () => inspector.render()
+  // A device can sound different from one bar to the next.
+  barShown = () => {
+    devices.refresh()
+    mixer?.render()
+    browser.render()
+    inspector.render()
+  }
   const added = (name: string) => { get('arrange-status').textContent = `Added ${name}` }
   const trackMenu = mountTrackMenu(session, { report: warn, added, sounds: () => void sounds?.ensure() })
   const browser = mountBrowser(session, {
@@ -386,7 +394,7 @@ async function openStudio() {
       bar.style.transform = `scaleX(${heard ? audio.level(i) : 0})`
     })
     mixer?.meter(channel => heard ? audio.level(channel) : 0)
-    if (playing && !code.open) devices.render(now, at)
+    if (!code.open) devices.render(now, playing ? at : undefined)
     if (heard) invalidate()
   }
 
