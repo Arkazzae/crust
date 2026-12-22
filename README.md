@@ -37,7 +37,7 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 | Action | Control |
 | --- | --- |
 | Play or pause / stop and rewind | Space / Shift + Space |
-| Seek | Drag the ruler, click a clip or focus the ruler and press ← / → |
+| Seek | Drag the ruler, click a clip while stopped, or focus the ruler and press ← / → |
 | Loop over a few bars | Hold Shift and drag across them on the ruler. [More ways](#loop-over-a-few-bars) |
 | Switch the metronome on or off | **Metronome** next to **Rec**, or M |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
@@ -61,7 +61,7 @@ The metronome clicks on every beat while the project plays, higher on the first 
 
 ## Arrange and edit bars
 
-Each track shows the bars of the project, eight in the demo. Click a clip to cue it. Its steps appear on the keys below the arrangement: sixteen per bar, or thirty-two when you set the track's **Grid** in the Inspector.
+Each track shows the bars of the project, eight in the demo. Click a clip to cue it. While the project plays, a click shows the clip and leaves the playhead alone. Its steps appear on the keys below the arrangement: sixteen per bar, or thirty-two when you set the track's **Grid** in the Inspector.
 
 1. Press **Play** and click **Glass Keys** in bar 4. This bar repeats bar 1 note for note. **Follow** turns off, so the keys stay on bar 4 while the loop plays on.
 2. Drag the first key up slightly, or give it focus and press ↑. The step rises from c4 to c#4 on the next pass. Open **Piano roll** to see the same bar as notes.
@@ -73,6 +73,7 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | --- | --- |
 | Choose a clip | Click it or press an arrow key on a focused clip |
 | Swap two bars / copy one over another | Drag a clip / hold Alt while dragging. Alt + arrow / Alt + Shift + arrow |
+| Move a track to another place | Drag its header, press Alt + ↑ / ↓ on its name, or right-click it |
 | Copy, paste or clear a bar | Arranger buttons, Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
 | Switch a step on or off | Click a key or a piano roll cell, or press Enter |
 | Tune a step | Drag a key up or down, or press ↑ / ↓. Shift or Page Up / Page Down moves an octave |

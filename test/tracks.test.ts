@@ -100,9 +100,75 @@ test('removing keeps the right twin, skips commas in comments and keeps one trac
   assert.throws(() => createSession('note("c4").s("sine")').removeTrack(0), RangeError)
 })
 
+const names = (session: ReturnType<typeof createSession>) => session.project.tracks.map(t => t.name)
+const texts = (session: ReturnType<typeof createSession>) => session.project.tracks.map(t => session.project.source.slice(t.start, t.end))
+function placed<T>(items: T[], from: number, to: number) {
+  const next = items.filter((_, i) => i !== from)
+  next.splice(to, 0, items[from])
+  return next
+}
+
+test('a track moves to every place with its name, text, bus and ID, and back to the same bytes', () => {
+  const sources = {
+    demo: source,
+    windows: 'stack(\r\n  // Low\r\n  note("c2").s("sine"),\r\n\r\n  // Mid\r\n  note("c4").s("sine"),\r\n\r\n  // High\r\n  note("c6").s("sine"),\r\n)\r\n',
+    tight: 'stack(note("c4").s("sine").orbit(3),note("e4").s("triangle"),note("g4").s("sine"))',
+    notes: 'stack( // the band\n  // Low\n  note("c2").s("sine"), // stays low\n\n  // Two lines\n  // Mid\n  note("c4").s("sine"),\n  /* c, d */\n'
+      + '  // High\n  note("c6").s("sine") // the end\n)\n',
+  }
+  for (const [kind, text] of Object.entries(sources)) {
+    const count = createSession(text).project.tracks.length
+    for (let from = 0; from < count; from++) for (let to = 0; to < count; to++) {
+      const session = createSession(text)
+      const before = { ids: ids(session), names: names(session), texts: texts(session) }
+      const orbits = session.project.tracks.map(t => t.controls.orbit?.value)
+      session.moveTrack(from, to)
+      const at = `${kind} ${from} to ${to}`
+      assert.deepEqual(ids(session), placed(before.ids, from, to), at)
+      assert.deepEqual(texts(session), placed(before.texts, from, to), at)
+      assert.deepEqual(session.project.tracks.map(t => t.controls.orbit?.value), placed(orbits, from, to), at)
+      if (kind !== 'tight') assert.deepEqual(names(session), placed(before.names, from, to), at)
+      assert.equal(session.project.source.length, text.length, at)
+      if (from === to) {
+        assert.equal(session.canUndo, false)
+        continue
+      }
+      assert.equal(session.selected, to)
+      session.moveTrack(to, from)
+      assert.equal(session.project.source, text, at + ' and back')
+      session.undo()
+      session.undo()
+      assert.equal(session.project.source, text, at + ' undone')
+      assert.deepEqual(ids(session), before.ids)
+      session.redo()
+      assert.deepEqual(ids(session), placed(before.ids, from, to))
+    }
+  }
+})
+
+test('a moved track takes its own comments, and a heading stays unless it would name another track', () => {
+  const notes = createSession('stack(\n  // Low\n  note("c2").s("sine"), // stays low\n  // Mid\n  note("c4").s("sine")\n)\n')
+  notes.moveTrack(0, 1)
+  assert.equal(notes.project.source, 'stack(\n  // Mid\n  note("c4").s("sine"),\n  // Low\n  note("c2").s("sine") // stays low\n)\n')
+
+  const heading = createSession('stack(\n  // --- Drums ---\n\n  // Kick\n  note("c2").s("sbd"),\n\n  // Snare\n  note("c3").s("sbd")\n)\n')
+  heading.moveTrack(1, 0)
+  assert.equal(heading.project.source, 'stack(\n  // --- Drums ---\n\n  // Snare\n  note("c3").s("sbd"),\n\n  // Kick\n  note("c2").s("sbd")\n)\n')
+
+  const plain = createSession('stack(\n  // --- Drums ---\n\n  // Kick\n  note("c2").s("sbd"),\n  note("c3").s("sine")\n)\n')
+  plain.moveTrack(1, 0)
+  assert.deepEqual(names(plain), ['Track 1', 'Kick'])
+
+  const odd = createSession('stack(\n  note("c2").s("sbd") /* a */,\n  note("c3").s("sine")\n)\n')
+  assert.throws(() => odd.moveTrack(0, 1), /could not make this change safely/)
+  assert.equal(odd.canUndo, false)
+  assert.throws(() => odd.moveTrack(0, 2), RangeError)
+})
+
 test('track edits wait for an applied Code draft', () => {
   const session = createSession(source)
   session.setDraft(source + '\n')
   assert.throws(() => session.addTrack('keys'), /Apply or revert/)
   assert.throws(() => session.removeTrack(1), /Apply or revert/)
+  assert.throws(() => session.moveTrack(0, 1), /Apply or revert/)
 })

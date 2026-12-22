@@ -37,7 +37,9 @@ const rem = () => 16 * scale()
 const height = (element: Element) => element.getBoundingClientRect().height / rem()
 const width = (element: Element) => element.getBoundingClientRect().width / rem()
 const within = (size: number, [min, max]: [number, number]) => Math.min(Math.max(min, max), Math.max(min, size))
-const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
+const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+const shortcut = mac ? '⌘' : 'Ctrl'
+const alt = mac ? '⌥' : 'Alt'
 // A mixer strip's fader, as its label names it.
 const name = (input: HTMLInputElement) => (input.closest('.prop')?.querySelector('span')?.textContent ?? 'fader').toLowerCase()
 
@@ -268,6 +270,9 @@ export function mountDirect(studio: Studio) {
     return [
       { label: 'Mute', checked: channel.muted, run: () => timeline.channel(index, 'muted') },
       { label: 'Solo', checked: channel.solo, run: () => timeline.channel(index, 'solo') },
+      { label: 'Move up', keys: alt + ' ↑', run: () => timeline.moveTrack(index, index - 1), disabled: index === 0 },
+      { label: 'Move down', keys: alt + ' ↓', run: () => timeline.moveTrack(index, index + 1), disabled: index === session.project.tracks.length - 1 },
+      'line',
       { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
       learnItem(headers()[index]?.querySelector('input[type=range]'), 'Link volume to MIDI control…'),
       'line',

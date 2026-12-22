@@ -7,6 +7,7 @@ import {
 import { identity, newId, type Identity } from '../project/identity.ts'
 import { instrument, sampleTrackName, sampleTrackText, trackText } from '../project/instruments.ts'
 import { drumNote, speedFor } from '../project/samples.ts'
+import { reorder } from '../project/reorder.ts'
 import { isSound, maxBars, skipTrivia, synths, ticks, type Parameter, type Span, type Track } from '../project/read.ts'
 
 export interface SessionData {
@@ -583,6 +584,29 @@ export function createSession(source: string, changed: (change: Change) => void 
     commit(next, Math.min(index, kept.length - 1), 'code')
   }
 
+  /** A track moves to another place among the tracks, with its name. Every track keeps its text, its bus and its ID. */
+  function moveTrack(from: number, to: number) {
+    requireClean()
+    track(from)
+    track(to)
+    if (from === to) return
+    const { tracks, source, root } = project
+    const order = tracks.map((_, i) => i).filter(i => i !== from)
+    order.splice(to, 0, from)
+    let next: Score | undefined
+    // A heading above several tracks stays where it is, unless it would then name another track.
+    for (const whole of [false, true]) {
+      const text = reorder(source, tracks, root.open!, order, whole)
+      if (text === undefined) return unsafe('tracks')
+      const moved = attempt(text, order.map(i => identity(tracks[i])))
+      if (!structural(moved, order)) continue
+      next = moved
+      break
+    }
+    if (!next) return unsafe('tracks')
+    commit(next, to, 'code')
+  }
+
   // A velocity edit writes numbers into the .velocity() call. The call appears with the
   // first softer note and leaves again when every note of the track plays at 1.
   function setVelocity(index: number, at: number, values: readonly number[]) {
@@ -716,7 +740,7 @@ export function createSession(source: string, changed: (change: Change) => void 
       if (Number.isInteger(at) && at >= 0 && at < project.length) bar = at
     },
     open, snapshot, rename, select, setCue, setDraft, applyDraft, revert: () => setDraft(project.source),
-    setControl, setControls, setSound, renameSound, addTrack, addSampleTrack, appendTracks, replaceNotes, layout, removeTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
+    setControl, setControls, setSound, renameSound, addTrack, addSampleTrack, appendTracks, replaceNotes, layout, removeTrack, moveTrack, setLength, setResolution, beginControl, setNotes, setVelocity, moveBar, beginNotes, cancel,
     undo: () => restore(past, future, 'before'),
     redo: () => restore(future, past, 'after'),
   }
