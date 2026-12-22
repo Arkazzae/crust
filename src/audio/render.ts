@@ -6,6 +6,7 @@ import {
 import type { Audio } from '../export/wav.ts'
 import { duckCurve, ducksOf, openDuckTarget, type Duck } from './duck.ts'
 import { flatMaster, masterChain, type Master } from './master.ts'
+import { reverbsReady } from './room.ts'
 
 export type RenderOptions = {
   cps: number
@@ -82,6 +83,7 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
           delete value.duckorbit
         }
         await superdough(value, time, Number(hap.duration) / cps, cps, begin)
+        await reverbsReady()
         if (chunked && value.duckorbit !== undefined) pause(time - 0.01, false)
       }
       if (!chunked) continue
