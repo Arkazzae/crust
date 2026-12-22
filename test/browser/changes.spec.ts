@@ -143,6 +143,8 @@ test('while the project plays the panel follows the sound, and an edit holds its
   await expect(follow).toHaveAttribute('aria-pressed', 'false')
   await expect(echo).toHaveAttribute('aria-valuetext', '13%')
   // Playback goes on to the first bar again, and the dial stays with the bars it edits.
+  // The position comes first, so a failure tells a clock that stopped from a strip that does not follow it.
+  await expect(page.locator('#position')).toHaveText(/^0[12]\./, { timeout: 15_000 })
   await expect(page.locator('.stretch.sounding')).toHaveText('Night tunnel', { timeout: 15_000 })
   await expect(stretch(page, 'Bars 3–8, Custom')).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Space')
