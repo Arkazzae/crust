@@ -32,7 +32,7 @@ Open the local URL and press **Play**. On your first visit, Studio opens **Glass
 
 ![Studio with the Prism Cutoff control at 1200 Hz on Glass Keys](docs/assets/studio-tabs.png)
 
-Look for **Saved locally** under the project name. Refresh the page to pick up where you left off. The gear menu’s **Export .strudel** command and Ctrl+S (⌘S on Mac) download the applied Strudel source.
+The floppy disk next to the project name turns while a change is being saved. Point at it to read **Saved locally**, and refresh the page to pick up where you left off. A crossed-out disk with **Session only** means that this browser cannot save the project, so export it before you close the tab. The gear menu’s **Export .strudel** command and Ctrl+S (⌘S on Mac) download the applied Strudel source.
 
 | Action | Control |
 | --- | --- |

@@ -3,6 +3,7 @@ import { score, type Score } from '../audio/score.ts'
 import { identity, newId } from '../project/identity.ts'
 import { limits, ticks } from '../project/read.ts'
 import type { Session } from '../session/session.ts'
+import { mountDisk } from '../studio/disk.ts'
 import { button, create, get } from '../studio/dom.ts'
 import { arrangeInto, arrangeMidi, arrangeTrack } from '../import/arrange.ts'
 import { midiLimits, parseMidi } from '../import/midi.ts'
@@ -32,12 +33,19 @@ interface Actions {
   }
 }
 
-export function reportStorage(state: State) {
+let disk: ReturnType<typeof mountDisk> | undefined
+
+export function reportStorage(state: State, content = false) {
   const label = get('save-state')
+  const mark = get('save-disk')
+  disk ??= mountDisk(mark)
+  // Moving the cue is saved too, but only a change to the project turns the disk.
+  if (content) disk.save()
+  else if (state !== 'Saving…') disk.done()
   if (label.textContent === state) return
   const temporary = state === 'Session only'
-  label.textContent = state
-  label.dataset.state = temporary ? 'temporary' : state === 'Saving…' ? 'busy' : 'saved'
+  label.textContent = mark.title = state
+  label.dataset.state = mark.dataset.state = temporary ? 'temporary' : 'saved'
   get('session-note').hidden = !temporary
   if (temporary) get('library-hint').textContent = 'Available in this tab. Export your work before closing it.'
 }

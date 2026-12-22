@@ -57,6 +57,8 @@ export type Sizes = Partial<Record<Sized, number>>
 
 type Write = (project: LocalProject, preferences: Preferences, previous?: string) => Promise<void>
 export type State = 'Saving…' | 'Saved locally' | 'Session only'
+/** Content is true when the project itself is being saved, and not only what is on show. */
+export type Report = (state: State, content?: boolean) => void
 
 // Keep applied text, the optional draft and the active project pointer atomic.
 // Compare revisions in the same transaction so a stale tab cannot erase a newer edit.
@@ -105,7 +107,7 @@ function connect() {
   })
 }
 
-export async function openLibrary(report: (state: State) => void) {
+export async function openLibrary(report: Report) {
   try {
     const db = await connect()
     const tx = db.transaction(['projects', 'workspace'])
@@ -188,7 +190,7 @@ function presetWriter(db: IDBDatabase) {
   })
 }
 
-export function library(report: (state: State) => void, write?: Write, records: LocalProject[] = [], prefs?: Preferences) {
+export function library(report: Report, write?: Write, records: LocalProject[] = [], prefs?: Preferences) {
   const projects = new Map(records.map(project => [project.id, project]))
   // Records from earlier versions lack newer fields. Default each one on its own.
   const preferences: Preferences = {
@@ -209,7 +211,7 @@ export function library(report: (state: State) => void, write?: Write, records: 
     if (!write) return report('Session only')
     const workspace = { ...preferences }
     const token = ++latest
-    report('Saving…')
+    report('Saving…', !unchanged || previous.modified !== data.modified)
     // A single queue also orders the active project pointer across rapid switches.
     tail = tail.then(async () => {
       if (!write) return

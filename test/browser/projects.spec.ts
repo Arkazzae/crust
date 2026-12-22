@@ -150,12 +150,79 @@ test('invalid file is inert, inspectable and exportable without disturbing playb
   expect(await download(page, 'export-draft')).toBe(invalid)
 })
 
+// Every shape and angle the save icon has had, and whether it was lit.
+async function watchDisk(page: Page) {
+  await page.evaluate(() => {
+    const disk = document.querySelector('#save-disk')!
+    const seen = { shapes: new Set<string>(), lit: 0 }
+    let on = false
+    Object.assign(window, { seen })
+    new MutationObserver(() => {
+      seen.shapes.add(disk.querySelector('path')!.getAttribute('d')!)
+      if (!on && disk.classList.contains('busy')) seen.lit++
+      on = disk.classList.contains('busy')
+    }).observe(disk, { attributes: true, subtree: true })
+  })
+  return () => page.evaluate(() => {
+    const { seen } = window as unknown as { seen: { shapes: Set<string>, lit: number } }
+    return { shapes: seen.shapes.size, lit: seen.lit }
+  })
+}
+
+test('the disk next to the name turns once for a change, and not for moving the cue', async ({ page }) => {
+  await page.goto('./')
+  await saved(page)
+  const disk = page.locator('#save-disk')
+  await expect(disk).toHaveAttribute('title', 'Saved locally')
+  await expect(disk).not.toHaveClass(/busy/)
+  const floppy = await disk.locator('path').first().getAttribute('d')
+  const seen = await watchDisk(page)
+  await page.getByRole('button', { name: 'Cue Glass Keys, bar 3' }).click()
+  await saved(page)
+  expect(await seen()).toEqual({ shapes: 1, lit: 0 })
+
+  await cutoff(page).fill('740')
+  await cutoff(page).press('Enter')
+  await saved(page)
+  await expect(disk).toHaveClass(/busy/)
+  await expect(disk).not.toHaveClass(/busy/)
+  const { shapes, lit } = await seen()
+  expect(shapes).toBeGreaterThan(3)
+  expect(lit).toBe(1)
+  await expect(disk.locator('path').first()).toHaveAttribute('d', floppy!)
+  await expect(disk.locator('g')).toHaveAttribute('transform', 'rotate(0.0 12 12)')
+})
+
+test('with reduced motion the disk lights up without moving, also when that changes in the middle of a turn', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  await saved(page)
+  const disk = page.locator('#save-disk')
+  await expect(disk).not.toHaveClass(/busy/)
+  const seen = await watchDisk(page)
+  await cutoff(page).fill('740')
+  await cutoff(page).press('Enter')
+  await expect(disk).toHaveClass(/busy/)
+  await expect(disk).not.toHaveClass(/busy/)
+  expect(await seen()).toEqual({ shapes: 1, lit: 1 })
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await cutoff(page).fill('900')
+  await cutoff(page).press('Enter')
+  await expect(disk.locator('g')).not.toHaveAttribute('transform', 'rotate(0.0 12 12)')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(disk.locator('g')).toHaveAttribute('transform', 'rotate(0.0 12 12)')
+  await expect(disk).not.toHaveClass(/busy/)
+})
+
 test('blocked storage keeps imports, exports and project switching usable for this tab', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', {
     get() { throw new DOMException('Storage blocked', 'SecurityError') },
   }))
   await page.goto('./')
   await expect(page.locator('#save-state')).toHaveText('Session only')
+  await expect(page.locator('#save-state')).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('#save-disk .slash')).toBeVisible()
   const file = '\uFEFF' + demo.replace('// Glass Prelude\n', '// Header\r\n').replace(/(?<!\r)\n/g, '\r\n')
   await importFile(page, file)
   await expect(page.locator('#title')).toHaveText('Header')

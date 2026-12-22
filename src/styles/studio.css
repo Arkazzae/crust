@@ -269,7 +269,6 @@ dialog a { color: #ffa36d }
   .views .dirty::after { right: 1px }
   summary { padding-right: 0; gap: 0.25rem }
   summary [data-icon=down] { display: none }
-  #save-state { font-size: 0.625rem }
   footer { height: 2.5rem }
   /* Nine buttons share the footer. */
   footer button { padding: 0 0.6875rem }
