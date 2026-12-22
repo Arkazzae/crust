@@ -246,6 +246,8 @@ export function mountRecorder(session: Session, actions: RecordActions) {
     toggle, finish, cancel, render, heard,
     /** Whether a take of notes or audio is recording. */
     get active() { return !!take || actions.voice.active },
+    /** Whether the take has yet to begin, because audio is starting or the count-in plays. */
+    get waiting() { return (!!take || actions.voice.active) && (transport.state === 'starting' || transport.counting() > 0) },
     /** The count-in beat for the position display, or 0. */
     get beat() { return take || actions.voice.active ? transport.counting() : 0 },
   }
