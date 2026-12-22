@@ -45,7 +45,8 @@ test('a dragged height holds for every lower panel', async ({ page }) => {
   for (const panel of panels) expect((await box(await show(page, panel))).height).toBeCloseTo(before + 32, 0)
   await expect(page.locator('#save-state')).toHaveText('Saved locally')
   await page.reload()
-  expect((await box(page.locator('#mixer'))).height).toBeCloseTo(before + 32, 0)
+  // The panel shows once the project is open again.
+  await expect.poll(async () => (await page.locator('#mixer').boundingBox())?.height).toBeCloseTo(before + 32, 0)
   check()
 })
 
