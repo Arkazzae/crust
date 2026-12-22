@@ -418,6 +418,11 @@ export function mountLive(session: Session, actions: LiveActions) {
     actions.savePrefs()
     render()
   }
+  /** Switch the computer keys and say which note they start from, since the dialog that shows it is closed. */
+  function toggleKeys() {
+    keyboard.click()
+    say(keyboard.checked ? 'The computer keys play notes. ' + keysText() : 'The computer keys no longer play notes.')
+  }
   open.onclick = () => {
     render()
     dialog.showModal()
@@ -577,6 +582,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     /** Show a short message where the live hints appear. */
     say,
     offer,
+    toggleKeys,
     /** Whether anything can play: the computer keys, or a MIDI input that is plugged in. */
     get armed() { return prefs.keyboard || (connection?.heard().length ?? 0) > 0 },
     /** Hear about each note played, for recording. Returns a function that stops listening. */

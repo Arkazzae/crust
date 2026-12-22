@@ -124,7 +124,8 @@ summary [data-icon=down] svg { width: 0.75rem; color: var(--soft) }
 .menu, dialog { color: var(--ink); background: #28292c; box-shadow: 0 0.75rem 2rem #0008, inset 0 1px #ffffff22; border: 1px solid #111; border-radius: 0.4375rem }
 .menu { position: absolute; top: calc(100% + 0.375rem); left: 0; width: 15.25rem; padding: 0.375rem; max-height: calc(100dvh - var(--header) - 1rem); overflow-y: auto }
 #restore { border-bottom: 1px solid #ffffff20; border-radius: 0 }
-#export kbd { font: 0.6875rem var(--mono); color: var(--soft); margin-left: auto }
+#settings .menu { width: 19rem }
+#settings kbd { font: 0.6875rem var(--mono); color: var(--soft); margin-left: auto; white-space: nowrap }
 .menu strong { display: block; color: var(--soft); padding: 0.5rem; font-size: 0.75rem }
 .menu label, .menu button { width: 100%; display: flex; justify-content: flex-start; align-items: center; padding: 0.625rem; gap: 0.5625rem; font-weight: 450 }
 .menu label:hover { background: #ffffff10 }
@@ -195,12 +196,15 @@ dialog form { display: flex; align-items: center; justify-content: space-between
 dialog h2 { font-size: 1.125rem; font-weight: 620 }
 dialog button { width: 2rem; height: 2rem }
 dialog a { color: #ffa36d }
-#shortcut-list { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 0.75rem; margin-top: 1rem }
+#info:has(#shortcut-list:not([hidden])) { width: min(58rem, 92vw) }
+#shortcut-list { columns: 25rem; column-gap: 2.5rem; margin-top: 1rem; font-size: 0.8125rem }
+#shortcut-list section { break-inside: avoid; margin-bottom: 1.25rem }
+#shortcut-list h3 { margin-bottom: 0.5rem; padding-bottom: 0.375rem; border-bottom: 1px solid #ffffff18; font-size: 0.8125rem; font-weight: 620 }
+#shortcut-list dl { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 0.4375rem 0.75rem }
 #shortcut-list dd { font: 0.75rem var(--mono); text-align: right }
-@media (max-width: 430px) {
-  #shortcut-list { font-size: 0.8125rem; gap: 0.625rem 0.375rem }
-  #shortcut-list dd { font-size: 0.6875rem }
-}
+#shortcut-list p { column-span: all; color: var(--soft) }
+#shortcut-list p + p { margin-top: 0.5rem }
+@media (max-width: 430px) { #shortcut-list dd { font-size: 0.6875rem } }
 #drop-hint {
   position: fixed; bottom: 3.75rem; left: 50%; transform: translateX(-50%); z-index: 7; max-width: min(32rem, 92vw);
   padding: 0.625rem 0.875rem; border-radius: 0.5rem; background: #26211c; color: #ffe2cf; border: 1px dashed #ff8044;
@@ -244,6 +248,9 @@ dialog a { color: #ffa36d }
   #about { padding: 0 0.5rem 0 0 }
   #about img { width: 5.1875rem }
   .menu { left: -3.125rem; max-height: calc(100dvh - 3.375rem) }
+  /* A phone has no keys to name, and a wider menu would reach under the volume. */
+  #settings .menu { width: 15.25rem }
+  #settings kbd { display: none }
 }
 /* Five switches, the display and the volume need about 580px at full size. */
 @media (max-width: 600px) {

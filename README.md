@@ -39,7 +39,7 @@ The floppy disk next to the project name turns while a change is being saved. Po
 | Play or pause / stop and rewind | Space / Shift + Space |
 | Seek | Drag the ruler, click a clip while stopped, or focus the ruler and press ← / → |
 | Loop over a few bars | Hold Shift and drag across them on the ruler. [More ways](#loop-over-a-few-bars) |
-| Switch the metronome on or off | **Metronome** next to **Rec**, or M |
+| Switch the metronome on or off | **Metronome** next to **Rec**, or O |
 | Change the tempo | Click the BPM in the display and type, drag it up or right to go faster, or focus it and press ↑ / ↓ |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
 | Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
@@ -77,14 +77,17 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | Choose a clip | Click it or press an arrow key on a focused clip |
 | Swap two bars / copy one over another | Drag a clip / hold Alt while dragging. Alt + arrow / Alt + Shift + arrow |
 | Move a track to another place | Drag its header, press Alt + ↑ / ↓ on its name, or right-click it |
-| Copy, paste or clear a bar | Arranger buttons, Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
+| Cut, copy, paste or clear a bar | Arranger buttons, Ctrl+X / Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
+| Duplicate a bar to the next one | Ctrl+D (⌘D on Mac), or right-click its clip |
 | Switch a step on or off | Click a key, or press Enter on a key or a piano roll cell |
 | Tune a step | Drag a key up or down, or press ↑ / ↓. Shift or Page Up / Page Down moves an octave |
 | Hold a note longer | Drag its right end in the piano roll, or press Shift + ← / → on a key or cell |
 | Stack a chord | Click more pitches on the first step of a note in the piano roll, up to four |
 | Set how hard a note plays | Drag across the **VEL** lane under the piano roll, or press ↑ / ↓ on a handle. Page Up / Page Down moves 25%, Home and End go to 0% and 100% |
 | Change the project length | Choose 1 to 32 bars in the menu next to the time. Removing bars with notes asks first |
-| Keep the playhead in view / zoom | **Follow** and the zoom buttons in the Arranger |
+| Keep the playhead in view / zoom | **Follow** and the zoom buttons in the Arranger, or + / − |
+| Mute / solo a track | **M** / **S** on its header, F1 to F8 for the eight tracks / S for the selected one |
+| Remove a track | Press Delete on its name, or right-click it. Crust asks first |
 | Open a bar in the piano roll | Double-click its clip. A rule opens in Code |
 | Bar tools for one clip | Right-click it, or press Shift + F10 on a focused clip |
 | Resize the track headers, the rows or the lower panel | Drag the edge, or focus it and press the arrows. Double-click an edge to fit the window again |
@@ -123,6 +126,29 @@ The range belongs to this tab, like mute and solo. It is not in the Strudel sour
 On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to place a note or take it away. The Arranger buttons copy, paste and clear bars.
 
 Studio edits steps only in tracks written like the demo: bracketed bars inside `<…>`, one for each bar of the project, each with 16 or 32 steps. A step is a pitch, a chord of up to four pitches such as `[c4,e4,g4]`, a hold (`_`) that continues the note before it in the same bar, or a rest (`~`). A `.velocity("<…>")` call right after `note(…)` has the same bars and steps, with a number from 0 to 1 where each note starts. Studio writes it with the first softer note and takes it out when every note is back at 1. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
+
+## Keyboard shortcuts
+
+Where Crust and Ableton Live do the same thing, they use the same keys. Press **?** in Crust for the whole list. On a Mac, ⌘ takes the place of Ctrl and ⌥ that of Alt.
+
+| Keys | What they do |
+| --- | --- |
+| Space / F9 / O | Play or pause / record / metronome |
+| Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y | Undo / redo |
+| Ctrl+X, Ctrl+C, Ctrl+V / Ctrl+D | Cut, copy, paste / duplicate the chosen bar |
+| Ctrl+L | Loop over the chosen bar. Again, and the whole project loops |
+| F1 to F8 / S | Mute that track / solo the selected one |
+| M | Play notes from the computer keys. Letters then play and do nothing else, and M switches it off |
+| + / − | Zoom the arrangement in / out |
+| Ctrl+F | Search the Browser |
+| Ctrl+Alt+B / 3 / 4 / M | Show or hide the Browser / piano roll / devices / mixer |
+| Ctrl+Shift+T / Ctrl+T | Add an instrument track / record audio onto a new track |
+| Ctrl+N / Ctrl+O / Ctrl+S | New project / open a project / export the `.strudel` file |
+| Ctrl+Shift+R / Ctrl+, | Export audio or MIDI / open the gear menu |
+
+Tab moves the focus, as everywhere on the web, so it does not switch views. Ctrl+R still reloads the page.
+
+**Ctrl+W does not throw you out.** In Chrome and Edge it does nothing once Crust is [installed as an app](#install-and-work-offline) or on the **Full screen** you choose in the gear menu. In an ordinary tab the browser keeps Ctrl+W, Ctrl+T and Ctrl+N for itself and never tells the page about them, so there Crust has the browser ask before a shortcut closes the tab. It also asks while a take is recording or an export runs. The project itself is saved as you work.
 
 ## Shape the sound
 
@@ -253,7 +279,7 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 
 ## Record notes
 
-Press **Rec** in the transport, or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. The notes show in red on the clip, the step keys and the piano roll as you play them, on the steps where they will be written. A chord that a new note joins turns red as a whole. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
+Press **Rec** in the transport, F9 or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. The notes show in red on the clip, the step keys and the piano roll as you play them, on the steps where they will be written. A chord that a new note joins turns red as a whole. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
 
 With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. **Live** chooses what happens to notes already there:
 

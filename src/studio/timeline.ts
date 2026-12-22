@@ -6,6 +6,7 @@ import type { LoopRange } from '../audio/route.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { scale } from './scale.ts'
+import { label as keysOf } from './shortcuts.ts'
 import { noteBoxes } from './clip.ts'
 import { mountKeys, type BarEditor } from './keys.ts'
 import { mountRoll } from './roll.ts'
@@ -216,6 +217,8 @@ interface Actions {
   shown?(): void
   /** Write the take that is recording, before an edit of the track it shows on. */
   settle(): void
+  /** Ask whether to remove the selected track. */
+  remove(): void
 }
 
 type Row = ReturnType<typeof row>
@@ -237,6 +240,7 @@ function row(track: Voice, i: number) {
   name.prepend(create('span', '', pad(i + 1)))
   const mute = button('M', 'Mute ' + track.name, () => {})
   const solo = button('S', 'Solo ' + track.name, () => {})
+  mute.title += ` (${keysOf('mute', i)})`
   const slider = create('input')
   slider.type = 'range'
   slider.setAttribute('aria-label', track.name + ' volume')
@@ -539,6 +543,12 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       else select(i)
     }
     name.onkeydown = event => {
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault()
+        select(i)
+        actions.remove()
+        return
+      }
       const delta = moves[event.key]?.[0]
       if (!delta || !event.altKey || event.metaKey || event.ctrlKey) return
       event.preventDefault()
@@ -755,6 +765,30 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     say(`Cleared ${current().name} bar ${session.bar + 1}`)
   }
 
+  function cut() {
+    if (!current().grid) return
+    copy()
+    if (notesAt(selected, session.bar).every(note => note === rest)) return
+    clear()
+    say(`Cut ${clipboard!.label}`)
+  }
+
+  /** Copy the bar over the next one and choose that, so pressing the keys again goes on. The clipboard keeps its bar. */
+  function duplicate() {
+    if (!current().grid) return
+    const from = { track: selected, bar: session.bar }
+    const to = { ...from, bar: from.bar + 1 }
+    if (to.bar < session.project.length) move(from, to, true)
+    else actions.report(new Error(`Bar ${to.bar} is the last one. Make the project longer to duplicate it.`))
+  }
+
+  /** Loop over the bar on show, or over the whole project again. */
+  function loopBar() {
+    const { range, on } = actions.loop
+    const { bar } = session
+    setLoop(on && range?.from === bar && range.to === bar + 1 ? undefined : { from: bar, to: bar + 1 })
+  }
+
   // Keep the playhead in view while zoomed. Jump a page at a time, like a score.
   function reveal(position: number) {
     if (zoom === 1 || !rows.length) return
@@ -800,7 +834,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   rebuild()
 
   return {
-    select, moveTrack, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick, notesAt, settle, showTake,
+    select, moveTrack, rebuild, refresh, copy, cut, paste, duplicate, clear, loopBar, paintMix, updateMix, pick, notesAt, settle, showTake,
     /** Show a bar of the selected track, as a click on its clip does. */
     choose: (bar: number) => choose({ track: selected, bar }),
     /** An edit that belongs to the bar on show stops Follow from moving on while it is made. */
