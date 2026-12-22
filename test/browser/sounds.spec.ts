@@ -147,6 +147,8 @@ test('allowed sounds load from the sample host without cookies, play and export'
     expect(headers.referer).toBeUndefined()
   }
   await page.locator('#settings summary').click()
+  await page.locator('#open-settings').click()
+  await page.locator('#sounds-tab').click()
   await expect(page.locator('#network-option')).toBeChecked()
   await page.keyboard.press('Escape')
 

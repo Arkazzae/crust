@@ -144,11 +144,28 @@ Where Crust and Ableton Live do the same thing, they use the same keys. Press **
 | Ctrl+Alt+B / 3 / 4 / M | Show or hide the Browser / piano roll / devices / mixer |
 | Ctrl+Shift+T / Ctrl+T | Add an instrument track / record audio onto a new track |
 | Ctrl+N / Ctrl+O / Ctrl+S | New project / open a project / export the `.strudel` file |
-| Ctrl+Shift+R / Ctrl+, | Export audio or MIDI / open the gear menu |
+| Ctrl+Shift+R / Ctrl+, | Export audio or MIDI / open the [settings](#settings) |
 
 Tab moves the focus, as everywhere on the web, so it does not switch views. Ctrl+R still reloads the page.
 
-**Ctrl+W does not throw you out.** In Chrome and Edge it does nothing once Crust is [installed as an app](#install-and-work-offline) or on the **Full screen** you choose in the gear menu. In an ordinary tab the browser keeps Ctrl+W, Ctrl+T and Ctrl+N for itself and never tells the page about them, so there Crust has the browser ask before a shortcut closes the tab. It also asks while a take is recording or an export runs. The project itself is saved as you work.
+**Ctrl+W does not throw you out.** In Chrome and Edge it does nothing once Crust is [installed as an app](#install-and-work-offline) or on the **Full screen** you choose under **Settings → Display**. In an ordinary tab the browser keeps Ctrl+W, Ctrl+T and Ctrl+N for itself and never tells the page about them, so there Crust has the browser ask before a shortcut closes the tab. It also asks while a take is recording or an export runs. The project itself is saved as you work.
+
+## Settings
+
+Choose **Settings…** in the gear menu or press Ctrl+, (⌘, on Mac). It opens on the page you last looked at.
+
+![Settings window on the Recording page](docs/assets/studio-settings.png)
+
+| Page | What is there |
+| --- | --- |
+| Playback | The metronome, and a reset for mute, solo and the master volume |
+| Recording | Whether a take of notes replaces or overdubs, its click, and the input and latency for audio |
+| MIDI and keys | MIDI devices, the computer keys and linked controls. **Live** in the footer opens this page |
+| Sounds | Whether sampled instruments may load, and your saved presets |
+| Display | Which panels show, bars or elapsed time, and the full screen |
+| Shortcuts | Every key. **?** opens this page |
+
+This browser remembers them. They are never part of a project or an export, apart from linked controls, which each project keeps in this browser.
 
 ## Shape the sound
 
@@ -183,7 +200,7 @@ The dials, the preset menu and the graph show the bar on show, and an edit chang
 
 A change belongs to its bars. When you move a clip, its notes take the sound of the bar they land in. A longer project goes on with its last sound. The bus, volume, pan and envelope of a track, and Pump’s **Target**, keep one value for the whole project.
 
-The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. A switched-off device saves the values its power button would restore. **Manage presets…** in the gear menu deletes them or exports and imports them as a JSON file.
+The **+** next to a preset menu saves the device’s current values under a new name. Saved presets appear under **Saved** in that menu and in the **Browser**. They stay in this browser and do not change the project until you apply one. A switched-off device saves the values its power button would restore. **Manage presets…** under **Settings → Sounds** deletes them or exports and imports them as a JSON file.
 
 Each change is one undo step. **Remove track** in the Inspector asks first, and Undo brings the track back. The **+** next to **Arranger** adds a track too, up to eight.
 
@@ -233,7 +250,7 @@ The **Master** strip shows the output level and adds **Gain**, a three-band EQ a
 
 **Sampled** in the Browser and the **+** menu adds recorded instruments: **Grand Piano**, **Marimba**, **Vibraphone**, **Kalimba**, **Bass Drum**, **Snare Drum**, **Hi-hat** and **Clap**. **Sound** in the Inspector and Nova's oscillator menu list more, such as harp, tenor sax and cowbell. The track gains `.s("piano")` or `.s("bassdrum1")`, the names the Strudel REPL loads by default, so the `.strudel` file plays there as it is.
 
-The recordings are not part of Crust. They load from `strudel.b-cdn.net`, the server the Strudel REPL uses, and only after you allow it. Crust asks before the first request, when a track gets a sampled sound or when you press **Play**, **Load sounds** or **Export**. The question lists where the recordings come from. Until you allow it, its track stays silent and a note says so. Once you allow it, a project's recordings load as soon as it opens or changes, and **Play** does not wait for them. Only the recordings your notes use load, as in the Strudel REPL, so a piano part needs a few files rather than one per key. **Load sampled instruments** in the gear menu changes your choice for this browser. Crust sends no cookies and no referrer with these requests, and the server sees your IP address.
+The recordings are not part of Crust. They load from `strudel.b-cdn.net`, the server the Strudel REPL uses, and only after you allow it. Crust asks before the first request, when a track gets a sampled sound or when you press **Play**, **Load sounds** or **Export**. The question lists where the recordings come from. Until you allow it, its track stays silent and a note says so. Once you allow it, a project's recordings load as soon as it opens or changes, and **Play** does not wait for them. Only the recordings your notes use load, as in the Strudel REPL, so a piano part needs a few files rather than one per key. **Load sampled instruments** under **Settings → Sounds** changes your choice for this browser. Crust sends no cookies and no referrer with these requests, and the server sees your IP address.
 
 A drum plays its recording as is on `c2`, where a new step on a drum track starts. Other notes play it higher or lower. Nova's filter envelope, pitch envelope and filter LFO shape samples too. An export loads the recordings first and fails with a message when they cannot load.
 
@@ -244,7 +261,7 @@ A drum plays its recording as is on `c2`, where a new step on a drum track start
 
 ## Your own samples
 
-Drop a WAV, FLAC, MP3 or Ogg file on the page, or choose **Add sample…** in the gear menu, to add it as a new track. Dropped on a track, or chosen with **Play a sample on this track…** in the Inspector, it becomes that track's sound and the notes stay. Before anything changes, Crust shows the file's length and asks for a name and how it plays:
+Drop a WAV, FLAC, MP3 or Ogg file on the page, or choose **Add MIDI or a sample…** in the gear menu, to add it as a new track. Dropped on a track, or chosen with **Play a sample on this track…** in the Inspector, it becomes that track's sound and the notes stay. Before anything changes, Crust shows the file's length and asks for a name and how it plays:
 
 - **As recorded, on c2** plays the file at its own pitch on `c2`, like a drum.
 - **In tune, from a base note** treats the file as that note, so other notes play it higher or lower. The base note becomes `.speed()`, which plays the same in the Strudel REPL.
@@ -257,17 +274,17 @@ The files stay in this browser with the project and are never uploaded. A file c
 
 | Action | Pointer | Keyboard |
 | --- | --- | --- |
-| Add a sample as a track | Drop an audio file on the page | Gear menu → **Add sample…** |
+| Add a sample as a track | Drop an audio file on the page | Gear menu → **Add MIDI or a sample…** |
 | Play a sample on a track | Drop an audio file on its row or clips | Inspector → **Play a sample on this track…** |
 
 ## Play live
 
-Open **Live** in the footer to play the selected track from a MIDI keyboard or the computer keys. Notes go through the track's sound, devices, orbit and the master, as in playback, also while the transport is stopped. Playing writes nothing to the project.
+Open **Live** in the footer, which is **MIDI and keys** in the [settings](#settings), to play the selected track from a MIDI keyboard or the computer keys. Notes go through the track's sound, devices, orbit and the master, as in playback, also while the transport is stopped. Playing writes nothing to the project.
 
 - **Connect MIDI devices** asks the browser for access and then listens to every input and channel. With more than one device plugged in, **Play from** chooses one input, and this browser remembers it. A chosen device that comes back on another port is found again by its name. Crust asks without system exclusive messages and never sends a device anything. Velocity sets how hard each note plays, the sustain pedal holds notes, and All notes off silences them. Once the browser allows it, Crust connects again on the next visit.
 - **Computer keys** play a piano on two rows: A S D F G H J K L ; ' are the white keys and W E T Y U O P the black ones, by position on any layout. A starts at `c4`, or `c2` on a drum track. Z and X change the octave and C and V the velocity. The keys rest while you type in a field, use Code or open a menu or dialog.
 - **A program change** chooses that preset of the device on show for the selected track, as stepping through presets does, and can be switched off.
-- **Linked controls**: right-click a dial or fader, or focus it and press Shift F10, choose **Link to MIDI control…**, then move a knob or fader on your device. A mixer strip's menu links each of its faders. Turning it previews the control and writes one undo step once the knob rests. A link belongs to the project and to its track, and the **Live** dialog lists and forgets links.
+- **Linked controls**: right-click a dial or fader, or focus it and press Shift F10, choose **Link to MIDI control…**, then move a knob or fader on your device. A mixer strip's menu links each of its faders. Turning it previews the control and writes one undo step once the knob rests. A link belongs to the project and to its track, and **MIDI and keys** lists and forgets links.
 
 Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks to install a site permission the first time. Notes outside `c1` to `b7`, the range of the step grid, stay silent. A sample without a release plays to its end, as it does in the arrangement, and a held note fades after 30 seconds. Knobs and program changes rest while Code or a dialog is open.
 
@@ -281,12 +298,12 @@ Safari has no Web MIDI, so on Safari only the computer keys play. Firefox asks t
 
 Press **Rec** in the transport, F9 or R, to record the selected track. A bar of clicks counts in, then the project plays from the cue, and every note you play on a MIDI keyboard or the computer keys is kept with its length and velocity. Notes that start on one step form a chord of up to four. The notes show in red on the clip, the step keys and the piano roll as you play them, on the steps where they will be written. A chord that a new note joins turns red as a whole. Press **Rec** again, Space or Stop to end the take: Crust writes it to the track's step grid as one undo step, each note on its nearest step, and says what it had to change. Escape during the count-in stops without recording.
 
-With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. **Live** chooses what happens to notes already there:
+With **Loop** on, a take goes round the project, or round [the bars you chose](#loop-over-a-few-bars), until you stop it. A take over chosen bars starts at the first of them unless the cue is already inside, so while you leave the loop alone, the others stay as they are. **Settings → Recording** chooses what happens to notes already there:
 
 - **Replace what the playhead passes** clears each step as the playhead gets to it and keeps the take's notes there. The track's old notes stay silent while you record. Going round again, the last pass over a step wins, so you hear only what you play now.
 - **Overdub** keeps every note and adds the take. A note on a step that already has one joins it as a chord, and a note ends where the next one starts. On every later pass you hear what the earlier ones added, on the steps where it will be written, so you can build a part up layer by layer. A key you still hold joins in after you let it go.
 
-The click plays on every beat while recording, unless you switch it off in **Live** and the metronome is off too. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Until it ends, the project and a download of it keep the notes as they were. Seeking, stopping, or opening Code or **Export audio or MIDI** ends it, and so does editing the notes of a track that shows one: Crust writes the take, then makes your edit, as two undo steps. Opening another project drops it.
+The click plays on every beat while recording, unless you switch it off under **Settings → Recording** and the metronome is off too. It is never part of the project or an export. A take needs a track on the step grid, Studio on show and no Code draft. Until it ends, the project and a download of it keep the notes as they were. Seeking, stopping, or opening Code or **Export audio or MIDI** ends it, and so does editing the notes of a track that shows one: Crust writes the take, then makes your edit, as two undo steps. Opening another project drops it.
 
 | Action | Pointer | Keyboard |
 | --- | --- | --- |
@@ -320,13 +337,13 @@ Open the gear menu next to the project name.
 - **New project** starts with a single silent track. Open **Code** to edit it.
 - **Open local project** lists this browser’s projects and marks those with a draft.
 - **Rename project** updates the first title comment in the file. Apply or revert any draft first.
-- **Import .strudel** opens a UTF-8 text file as a separate project. Try a [Crust 03](docs/mockup/) export. If Studio cannot read the pattern, you can inspect the issue and keep the original file. **Open as draft** is available for text within the editor limit when you have no pending draft.
-- **Import MIDI** turns a Standard MIDI File into a new project with its tempo. Each channel of each track becomes a track on the step grid, up to eight. Before it opens, Crust lists the tracks with their instruments and grids, how many notes play exactly as written, and what changed to fit: notes moved to the nearest step or cut at a bar line, chords of more than four notes, tempo changes, other meters, pitch bends and controllers. A program change picks the instrument, or the track name does when there is none, so a MIDI file exported from Crust comes back with the same sounds. Drums play on the Pulse Drum synth for now.
-- **Add sample…** adds an audio file as a track. [Your own samples](#your-own-samples) covers what it writes.
-- **Add MIDI as tracks** adds a MIDI file's parts to the open project as new tracks, up to eight in all. The project keeps its tempo and length, and notes after its last bar are left out. The summary says what changed before anything is written, and one undo removes every added track.
-- **Restore demo** opens a fresh Glass Prelude and keeps earlier versions in the list.
+- **Import .strudel or MIDI** opens a file as a separate project. A `.strudel` file is UTF-8 text. Try a [Crust 03](docs/mockup/) export. If Studio cannot read the pattern, you can inspect the issue and keep the original file. **Open as draft** is available for text within the editor limit when you have no pending draft.
+- A Standard MIDI File becomes a new project with its tempo. Each channel of each track becomes a track on the step grid, up to eight. Before it opens, Crust lists the tracks with their instruments and grids, how many notes play exactly as written, and what changed to fit: notes moved to the nearest step or cut at a bar line, chords of more than four notes, tempo changes, other meters, pitch bends and controllers. A program change picks the instrument, or the track name does when there is none, so a MIDI file exported from Crust comes back with the same sounds. Drums play on the Pulse Drum synth for now.
+- **Add MIDI or a sample** adds to the open project. An audio file becomes a track, and [Your own samples](#your-own-samples) covers what that writes. A MIDI file's parts become new tracks, up to eight in all. The project keeps its tempo and length, and notes after its last bar are left out. The summary says what changed before anything is written, and one undo removes every added track.
+- **Open the demo**, at the end of the project list, opens a fresh Glass Prelude and keeps earlier versions in the list.
+- **Export with samples (.zip)** appears once the project has samples of its own.
 
-You can also drop a file on the page. A `.strudel` or MIDI file dropped anywhere opens as a new project, and an audio file becomes a track. A MIDI file dropped on the Arranger or the Browser joins the open project, as **Add MIDI as tracks** does. Dropped on a track, it replaces that track's notes and keeps its sound, devices and volume. Crust asks first, shows which part of the file it took and lets you pick another, and undo brings the old notes back. **Replace notes from MIDI…** in the Inspector does the same for the selected track. A hint names what the drop will do before you let go. Apply or revert a Code draft before a file changes the open project.
+You can also drop a file on the page. A `.strudel` or MIDI file dropped anywhere opens as a new project, and an audio file becomes a track. A MIDI file dropped on the Arranger or the Browser joins the open project, as **Add MIDI or a sample** does. Dropped on a track, it replaces that track's notes and keeps its sound, devices and volume. Crust asks first, shows which part of the file it took and lets you pick another, and undo brings the old notes back. **Replace notes from MIDI…** in the Inspector does the same for the selected track. A hint names what the drop will do before you let go. Apply or revert a Code draft before a file changes the open project.
 
 **Session only** means changes are available in this tab until you leave. This can happen when browser storage is blocked, full or another tab has saved a newer revision. Use **Export .strudel** and **Export draft** to keep both versions. A private window forgets its projects and samples when you close it. Always export before clearing site data or moving to another browser, device or local server port. Undo history and monitor settings reset when you reopen a project.
 

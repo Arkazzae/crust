@@ -75,7 +75,8 @@ test('a saved preset joins the menu and the Browser, stays after a reload and tr
   expect(withPreset).not.toBe(demo)
 
   // Export, delete and import again.
-  await page.locator('#settings summary').click()
+  await page.keyboard.press('ControlOrMeta+,')
+  await page.locator('#sounds-tab').click()
   await page.getByRole('button', { name: 'Manage presets…' }).click()
   const manage = page.getByRole('dialog', { name: 'Your presets' })
   const pending = page.waitForEvent('download')
@@ -184,7 +185,8 @@ test('without storage, saved presets say they last only for this tab', async ({ 
   await page.getByLabel('Preset name').fill('Tab only')
   await page.getByLabel('Preset name').press('Enter')
   await expect(preset).toHaveValue('Tab only')
-  await page.locator('#settings summary').click()
+  await page.keyboard.press('ControlOrMeta+,')
+  await page.locator('#sounds-tab').click()
   await page.getByRole('button', { name: 'Manage presets…' }).click()
   await expect(page.locator('#presets-hint')).toContainText('last until you close this tab')
   await expect(page.getByRole('button', { name: 'Delete Aura preset Tab only' })).toBeVisible()

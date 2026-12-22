@@ -139,7 +139,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     activate(score(blankProject(name)))
   }
   get('restore').onclick = () => {
-    actions.closeMenu()
+    list.close()
     activate(score(demo))
   }
   get('open').onclick = () => {
@@ -161,6 +161,7 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     list.showModal()
   }
 
+  // Both items do what a drop of the same file would: anywhere on the page, or onto the Arranger.
   get('import').onclick = () => {
     actions.closeMenu()
     picker.click()
@@ -168,7 +169,18 @@ export function mountProjects(session: Session, library: Library, demo: string, 
   picker.onchange = () => {
     const file = picker.files?.[0]
     picker.value = ''
-    if (file) void openText(file)
+    // A text file opens whatever its name ends with.
+    if (file) isMidiFile(file) ? void openMidi(file, { kind: 'open' }) : void openText(file)
+  }
+  const addition = get<HTMLInputElement>('addition')
+  get('add-file').onclick = () => {
+    actions.closeMenu()
+    addition.click()
+  }
+  addition.onchange = () => {
+    const file = addition.files?.[0]
+    addition.value = ''
+    if (file) drop([file], { kind: 'add' })
   }
   async function openText(file: File) {
     const current = ++request
@@ -186,31 +198,23 @@ export function mountProjects(session: Session, library: Library, demo: string, 
     activate(candidate, undefined, title)
   }
 
-  // A MIDI file becomes a new project after the user has seen what the step grid changes.
-  // Its bytes are never offered as a .strudel file.
+  // The Inspector gives a track the notes of a MIDI file. The track is remembered by its ID, since tracks can move while
+  // the picker is open.
   const midi = get<HTMLInputElement>('midi-file')
-  // The picker does what a drop on the same place would do. The target is kept until a file arrives.
-  // A track is remembered by its ID, since tracks can move while the picker is open.
-  let midiTarget: DropTarget = { kind: 'open' }
   let midiTrack = ''
-  function chooseMidi(target: DropTarget) {
-    actions.closeMenu()
-    midiTarget = target
-    midiTrack = target.kind === 'track' ? session.project.tracks[target.index]?.id ?? '' : ''
+  function chooseMidi(index: number) {
+    midiTrack = session.project.tracks[index]?.id ?? ''
     midi.click()
   }
-  get('import-midi').onclick = () => chooseMidi({ kind: 'open' })
-  get('add-midi').onclick = () => chooseMidi({ kind: 'add' })
   midi.onchange = () => {
     const file = midi.files?.[0]
     midi.value = ''
-    if (!file) return
-    if (midiTarget.kind !== 'track') return void openMidi(file, midiTarget)
     const index = session.project.tracks.findIndex(track => track.id === midiTrack)
-    if (index >= 0) void openMidi(file, { kind: 'track', index })
+    if (file && index >= 0) void openMidi(file, { kind: 'track', index })
   }
 
-  // The same file opens as a new project, joins this one as new tracks, or gives one track its notes.
+  // A MIDI file changes something only after the user has seen what the step grid does to it. Its bytes are never offered
+  // as a .strudel file. The same file opens as a new project, joins this one as new tracks, or gives one track its notes.
   async function openMidi(file: File, target: DropTarget) {
     const current = ++request
     const title = file.name.replace(/\.midi?$/i, '').trim().slice(0, 80) || 'Untitled'

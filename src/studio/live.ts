@@ -43,6 +43,8 @@ export interface LiveActions {
   program(number: number): string | undefined
   prefs: LivePreferences
   savePrefs(): void
+  /** Show the MIDI settings. */
+  open(): void
   /** The project's links changed, so it saves. */
   linksChanged(): void
   /** A live note started, so the meters move while the transport is stopped. */
@@ -59,7 +61,6 @@ const settle = 350
 /** Play the selected track from MIDI devices or the computer keys, and link device controls to dials and faders. */
 export function mountLive(session: Session, actions: LiveActions) {
   const { prefs } = actions
-  const dialog = get<HTMLDialogElement>('live-dialog')
   const open = get<HTMLButtonElement>('live-open')
   const connect = get<HTMLButtonElement>('midi-connect')
   const state = get('midi-state')
@@ -418,15 +419,12 @@ export function mountLive(session: Session, actions: LiveActions) {
     actions.savePrefs()
     render()
   }
-  /** Switch the computer keys and say which note they start from, since the dialog that shows it is closed. */
+  /** Switch the computer keys and say which note they start from, since the settings that show it are closed. */
   function toggleKeys() {
     keyboard.click()
     say(keyboard.checked ? 'The computer keys play notes. ' + keysText() : 'The computer keys no longer play notes.')
   }
-  open.onclick = () => {
-    render()
-    dialog.showModal()
-  }
+  open.onclick = actions.open
 
   function octave() {
     const track = session.project.tracks[session.selected]

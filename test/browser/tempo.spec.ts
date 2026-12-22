@@ -144,7 +144,7 @@ test('dragging changes the tempo of what plays, without a jump, and release writ
 test('a Code draft and a take keep the tempo, and an applied change shows in Code', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()
-  const live = page.getByRole('dialog', { name: 'Play live' })
+  const live = page.getByRole('dialog', { name: 'Settings' })
   await live.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
   await live.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('r')

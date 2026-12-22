@@ -125,8 +125,9 @@ test('the metronome keeps the beat round a loop and after a seek', async ({ page
 test('the metronome clicks through a take, whatever the take asks for, and stays on after it', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()
-  const live = page.getByRole('dialog', { name: 'Play live' })
+  const live = page.getByRole('dialog', { name: 'Settings' })
   await live.getByRole('checkbox', { name: /computer keys/i }).check()
+  await live.getByRole('tab', { name: 'Recording' }).click()
   await live.getByRole('checkbox', { name: 'Click on every beat while recording' }).uncheck()
   await live.getByRole('button', { name: 'Close' }).click()
   // O plays a note while the computer keys do, so the button switches it on.

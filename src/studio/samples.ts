@@ -300,7 +300,7 @@ export function mountSamples(session: Session, blobs: BlobStore | undefined, act
     save(title + '.zip', new Blob([archive], { type: 'application/zip' }))
   }
 
-  // The gear menu and the Inspector choose files the way a drop would.
+  // The Inspector chooses files the way a drop would.
   const picker = get<HTMLInputElement>('sample-file')
   let pending: SampleTarget = { kind: 'add' }
   let pendingTrack = ''
@@ -318,7 +318,6 @@ export function mountSamples(session: Session, blobs: BlobStore | undefined, act
     const index = session.project.tracks.findIndex(track => track.id === pendingTrack)
     if (index >= 0) void receive(file, { kind: 'track', index })
   }
-  get('add-sample').onclick = () => choose({ kind: 'add' })
   get('export-zip').onclick = () => {
     actions.closeMenu()
     exportZip().catch(actions.report)

@@ -100,7 +100,7 @@ test('the full screen keeps Ctrl W and Escape for Crust', async ({}, info) => {
     press('ctrl+w')
     await expect.poll(() => evaluate(`document.getElementById('live-hint-text').textContent`))
       .toBe('Crust stays open. To close it, use the window’s own button.')
-    const open = `document.getElementById('settings').open`
+    const open = `document.getElementById('settings-dialog').open`
     press('ctrl+comma')
     await expect.poll(() => evaluate(open)).toBe(true)
     press('Escape')
