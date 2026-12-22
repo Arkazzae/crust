@@ -15,7 +15,7 @@ export function mountCode(session: Session, actions: Actions) {
   const studio = get('studio')
   const panel = get('code')
   const studioTab = get('studio-tab')
-  const codeTab = get('code-tab')
+  const codeTab = get<HTMLButtonElement>('code-tab')
   const tracks = get('source-tracks')
   const message = get('diagnostic')
   const loading = get('loading')
@@ -182,7 +182,9 @@ export function mountCode(session: Session, actions: Actions) {
   }
 
   studioTab.onclick = leave
+  // Like Play, the tab waits until the project is open. Before that a click on it would do nothing.
   codeTab.onclick = () => enter()
+  codeTab.disabled = false
   apply.onclick = () => resolve(true)
   revert.onclick = () => resolve(false)
   download.onclick = () => actions.download(true)

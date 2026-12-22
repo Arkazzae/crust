@@ -60,6 +60,25 @@ test('Studio to Monaco and back keeps a single clock and two undoable revisions'
   expect(errors).toEqual([])
 })
 
+test('Code waits for a project that is slow to open, and the click is not lost', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { open } = IDBFactory.prototype
+    const { set } = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess')!
+    IDBFactory.prototype.open = function (...args) {
+      const request = open.apply(this, args)
+      Object.defineProperty(request, 'onsuccess', {
+        set(handler: (event: Event) => void) {
+          set!.call(request, (event: Event) => setTimeout(() => handler.call(request, event), 1000))
+        },
+      })
+      return request
+    }
+  })
+  await page.goto('./')
+  await expect(page.locator('#code-tab')).toBeDisabled()
+  await openCode(page)
+})
+
 test('diagnostics keep invalid drafts separate from playback and applied export', async ({ page }) => {
   await page.goto('./')
   await page.locator('#play').click()
