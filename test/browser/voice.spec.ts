@@ -102,7 +102,7 @@ function onset(samples: Float32Array, at: number, rate: number) {
   return { frame: -1, peak }
 }
 
-test('an audio take measures the latency, records two bars on the beat and becomes one track that undo removes', async ({ page }) => {
+test('an audio take measures the latency, records two bars on the beat and becomes one track that undo removes', async ({ page, browserName }) => {
   test.slow()
   const check = await open(page)
   // On a page that stalls for a moment, Strudel's scheduler leaves out what is already late, and says so.
@@ -131,6 +131,7 @@ test('an audio take measures the latency, records two bars on the beat and becom
   await dialog.getByLabel('Bars').fill('2')
   await dialog.getByLabel('Bars').press('Tab')
   await dialog.getByRole('checkbox', { name: 'Click on every beat while recording' }).check()
+  late = 0
   await dialog.getByRole('button', { name: 'Record 2 bars' }).click()
   await expect(dialog).toBeHidden()
   await expect(page.locator('#position')).toHaveText(/^Count [1-4]$/)
@@ -168,7 +169,7 @@ test('an audio take measures the latency, records two bars on the beat and becom
   for (let beat = 1; beat < 8; beat++) {
     const at = beat * bar / 4 * wav.rate
     const found = onset(wav.samples, at, wav.rate)
-    if (late && found.peak < 0.05) continue
+    if (browserName !== 'chromium' && late && found.peak < 0.05) continue
     expect(found.peak).toBeGreaterThan(0.05)
     offsets.push((found.frame - at) / wav.rate * 1000)
   }
