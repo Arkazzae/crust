@@ -115,6 +115,25 @@ test('a selected-track export keeps the dips from Pump on another track, without
   check()
 })
 
+// SuperDough plays 48 voices at once and ends the oldest one to start another. The hats play 64 notes, four at a time.
+const held = `// Held
+setcpm(30)
+stack(
+  // Pad
+  note("<[c3 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _]>").s("sawtooth").attack(0.001).sustain(1).release(0.01).gain(0.5).orbit(1),
+  // Hats
+  note("<[${Array(16).fill('[c5,e5,g5,b5]').join(' ')}]>").s("sine").decay(0.02).sustain(0).gain(0.001).orbit(2)
+)
+`
+
+test('an export holds a long note while more notes than the voice limit come and go', async ({ page }) => {
+  const check = await open(page)
+  await importSource(page, 'Held', held)
+  const levels = (await beats(page, await exportDuck(page, 'mix'))).flat()
+  for (const level of levels) expect(level).toBeGreaterThan(0.05)
+  check()
+})
+
 test('a strip moves a track to another bus, sends to space and flags clashing echo times', async ({ page }) => {
   const check = await open(page)
   await page.locator('#mixer-toggle').click()
