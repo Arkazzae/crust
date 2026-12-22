@@ -128,9 +128,9 @@ test('volume and pan are source edits while mute and solo stay local', async ({ 
 
   // A drag auditions and writes one revision on release.
   const box = (await strip.getByRole('slider', { name: 'Sub Bass volume' }).boundingBox())!
-  await page.mouse.move(box.x + box.width * 0.45, box.y + box.height / 2)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.55)
   await page.mouse.down()
-  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, { steps: 6 })
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.8, { steps: 6 })
   await page.mouse.up()
   const dragged = await download(page)
   expect(dragged).not.toBe(demo.replace('.gain(0.77).pan(0.5)', '.gain(0.73).pan(0.49)'))

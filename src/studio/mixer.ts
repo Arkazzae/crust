@@ -1,5 +1,6 @@
 import { decibels, masterLevels, masterRange, type Master, type MasterLevel } from '../audio/master.ts'
 import type { monitorMix } from '../audio/score.ts'
+import { control, fraction } from '../devices/controls.ts'
 import { delayClashes, onOrbit, orbitOf } from '../project/orbits.ts'
 import type { Session } from '../session/session.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
@@ -16,9 +17,13 @@ export interface MixerActions {
   setMaster(master: Master, save: boolean): void
 }
 
+// A fader's own column shows its reading without the unit, which its label names.
+const unitless = (text: string) => text.replace(' dB', '')
+
 const buses = Array.from({ length: 16 }, (_, i) => i)
 
-// One strip per track. Bus, pan, volume and sends are Strudel calls. Mute and solo only change what this tab plays.
+// The master first and always in view, then one strip per track. Bus, pan, volume and sends are Strudel calls.
+// Mute and solo only change what this tab plays.
 export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>, actions: MixerActions) {
   const root = get('strips')
   let shape = ''
@@ -28,13 +33,15 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
   }[] = []
 
   function fader(index: number, key: 'pan' | 'gain' | 'room' | 'delay', label: string, fallback: number) {
-    const row = create('label', 'prop')
+    const tall = key === 'gain'
+    const row = create('label', tall ? 'prop fader' : 'prop')
     const input = create('input')
     const output = create('output')
     const name = session.project.tracks[index].name
     input.setAttribute('aria-label', `${name} ${label.toLowerCase()}`)
+    if (tall) row.style.setProperty('--zero', String(fraction(control('gain'), 1)))
     row.append(create('span', '', label), input, output)
-    return { row, binding: bindFader(input, { session, index, key, fallback, output, report: actions.report }) }
+    return { row, binding: bindFader(input, { session, index, key, fallback, output, brief: tall ? unitless : undefined, report: actions.report }) }
   }
 
   // The master strip shapes playback and, by default, exports. It is not part of the Strudel source.
@@ -47,9 +54,10 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
   })
   limiter.title = 'Holds peaks under -0.3 dBFS'
   const masterHead = create('div', 'head')
-  masterHead.append(create('strong', '', 'Master'), limiter)
+  masterHead.append(create('strong', '', 'Master'))
   const levels = masterLevels.map(key => {
-    const row = create('label', 'prop')
+    const row = create('label', key === 'gain' ? 'prop fader' : 'prop')
+    row.style.setProperty('--zero', '0.5')
     const input = create('input')
     const output = create('output')
     Object.assign(input, { type: 'range', min: String(-masterRange), max: String(masterRange), step: '0.5' })
@@ -70,8 +78,18 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
   })
   const eq = create('div', 'eq')
   eq.append(...levels.slice(1).map(level => level.row))
-  const note = create('p', 'note', 'Saved with this project in this browser. The .strudel file plays without it.')
-  master.append(masterHead, levels[0].row, eq, note)
+  master.title = 'Saved with this project in this browser. The .strudel file plays without it.'
+  // The level the master puts out, left and right, beside its fader.
+  const meter = create('div', 'level-meter')
+  meter.setAttribute('aria-hidden', 'true')
+  const channels = [create('i'), create('i')]
+  meter.append(...channels)
+  const side = create('div', 'side')
+  side.append(eq, limiter)
+  const body = create('div', 'body')
+  body.append(side, meter, levels[0].row)
+  master.append(masterHead, body)
+  get('mixer').prepend(master)
 
   function paintMaster() {
     const now = actions.master()
@@ -80,8 +98,7 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
       if (document.activeElement !== input) input.valueAsNumber = now[key]
       input.ariaValueText = decibels(now[key])
       input.style.setProperty('--fill', (now[key] + masterRange) / (2 * masterRange) * 100 + '%')
-      // The three EQ columns are narrow, so their readings leave out the unit.
-      output.textContent = key === 'gain' ? decibels(now[key]) : decibels(now[key]).replace(' dB', '')
+      output.textContent = unitless(decibels(now[key]))
     }
   }
 
@@ -128,11 +145,14 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
         actions.changed()
       })
       ms.append(mute, solo)
-      strip.append(head, pan.row, gain.row, sends, ms, clash)
+      const side = create('div', 'side')
+      side.append(pan.row, sends, ms, clash)
+      const body = create('div', 'body')
+      body.append(side, gain.row)
+      strip.append(head, body)
       root.append(strip)
       return { strip, name, mute, solo, bus, clash, faders: [pan.binding, gain.binding, space.binding, echo.binding] }
     })
-    root.append(master)
   }
 
   function render() {
@@ -167,6 +187,11 @@ export function mountMixer(session: Session, mix: ReturnType<typeof monitorMix>,
 
   return {
     render,
+    /** Shows what the output plays now, from 0 to 1 for each channel. */
+    meter(level: (channel: number) => number) {
+      if (get('mixer').hidden) return
+      channels.forEach((bar, i) => bar.style.setProperty('--level', String(level(i))))
+    },
     cancel() { strips.forEach(item => item.faders.forEach(f => f.cancel())) },
     rebuild() {
       shape = ''

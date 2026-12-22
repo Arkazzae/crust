@@ -52,7 +52,7 @@ export interface Preferences {
   voiceClick: boolean
 }
 
-export type Sized = 'rail' | 'row' | 'devices' | 'roll' | 'mixer' | 'inspector' | 'browser'
+export type Sized = 'rail' | 'row' | 'lower' | 'inspector' | 'browser'
 export type Sizes = Partial<Record<Sized, number>>
 
 type Write = (project: LocalProject, preferences: Preferences, previous?: string) => Promise<void>

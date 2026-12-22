@@ -142,7 +142,7 @@ On a narrow screen the side panels open one at a time over the Studio. Tap outsi
 
 ## Mix
 
-The **Mixer** has a strip for each track. Every strip control writes a Strudel call, so it is one undo step and the Strudel REPL plays it the same way.
+The **Mixer** has the master on the left, always in view, and a strip with a tall volume fader for each track. The mark beside a fader is 0 dB. Every strip control writes a Strudel call, so it is one undo step and the Strudel REPL plays it the same way.
 
 - **Bus** writes `.orbit()`. Tracks on one bus share its echo and space. The menu lists the tracks already on each bus.
 - **Pan** and **Volume** write `.pan()` and `.gain()`. **Space** and **Echo** send the track to its bus reverb and echo with `.room()` and `.delay()`, the same calls Aura makes.
@@ -160,7 +160,7 @@ A bus has one echo, and its latest note sets the echo time for every track on it
 
 A Pump preset changes the dip and keeps the target. A target with no track on it reads **Empty bus**.
 
-The **Master** strip at the end adds **Gain**, a three-band EQ and a **Limiter** that holds peaks under −0.3 dBFS. **Low** shelves at 120 Hz, **Mid** peaks at 1 kHz and **High** shelves at 8 kHz, each by up to ±12 dB. Double-click a master fader to return it to 0 dB. The master is not part of the source, because SuperDough has no EQ or master chain. Crust keeps it with the project in this browser, outside undo, and the `.strudel` file plays without it.
+The **Master** strip shows the output level and adds **Gain**, a three-band EQ and a **Limiter** that holds peaks under −0.3 dBFS. **Low** shelves at 120 Hz, **Mid** peaks at 1 kHz and **High** shelves at 8 kHz, each by up to ±12 dB. Double-click a master fader to return it to 0 dB. The master is not part of the source, because SuperDough has no EQ or master chain. Crust keeps it with the project in this browser, outside undo, and the `.strudel` file plays without it.
 
 ## Sampled instruments
 

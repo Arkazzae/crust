@@ -1,6 +1,6 @@
 #devices {
   flex: none; display: grid; grid-template-columns: var(--rail) 1.03fr 1fr;
-  height: clamp(11.375rem, 25.5vh, 14.3438rem);
+  height: var(--lower);
   background: var(--deck); box-shadow: var(--edge);
 }
 .rack { background: #222325; border-right: 1px solid #131416 }
