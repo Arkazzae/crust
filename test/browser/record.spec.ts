@@ -153,7 +153,8 @@ test('a take goes round the chosen bars, starts in them and writes only there, i
   await expect(page.locator('#position')).toHaveText('01.1.1')
   await page.keyboard.press('r')
   expect((await countIn(page)).after).toMatch(/^03\.1\./)
-  await page.keyboard.press('s')
+  // Neither key plays a note this bar already has, so each one changes the step it lands on.
+  await page.keyboard.press('a')
   // Checked on every frame, because the next key has to go down early in its beat.
   await reach(page, '03.4.')
   // The second pass over the same bar.
@@ -165,11 +166,11 @@ test('a take goes round the chosen bars, starts in them and writes only there, i
   const text = await download(page)
   const steps = bar(text, 'Glass Keys', 2)
   const original = bar(demo, 'Glass Keys', 2)
-  // The keys play in the octave the Live panel shows, so a chord names the added d and f.
+  // The keys play in the octave the Live panel shows, so a chord names the added c and f.
   original.forEach((token, i) => expect(steps[i]).toContain(token))
   const added = steps.flatMap((step, i) => step === original[i] ? [] : [[Math.floor(i / 4), step]])
   expect(added).toHaveLength(2)
-  expect(added[0]).toEqual([0, expect.stringContaining('d4')])
+  expect(added[0]).toEqual([0, expect.stringContaining('c4')])
   expect(added[1]).toEqual([1, expect.stringContaining('f4')])
   for (const i of [0, 1, 3, 4, 5, 6, 7]) expect(bar(text, 'Glass Keys', i)).toEqual(bar(demo, 'Glass Keys', i))
   await page.locator('#undo').click()
