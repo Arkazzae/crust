@@ -288,7 +288,8 @@ test('the master stays with the project, outside undo, and the export dialog say
 
   await page.reload()
   await expect(page.locator('#play')).toBeEnabled()
-  if (await page.locator('#mixer').isHidden()) await page.locator('#mixer-toggle').click()
+  // The mixer was open, so it opens with the project.
+  await expect(page.locator('#mixer')).toBeVisible()
   await expect(limiter).toHaveAttribute('aria-pressed', 'true')
   await expect(low).toHaveValue('3.5')
 
