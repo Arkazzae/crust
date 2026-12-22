@@ -96,3 +96,46 @@ test('invalid edits leave the running project intact and monitoring stays local'
   assert.equal(session.project.source, source)
   assert.equal(mix.audible(keys), false)
 })
+
+test('a tempo change writes setcpm, joins one undo step and keeps every track', () => {
+  const session = createSession(source)
+  const before = session.project
+  session.setTempo(120.5)
+  assert.equal(session.project.source, source.replace('setcpm(26)', 'setcpm(30.125)'))
+  assert.equal(session.project.bpm, 120.5)
+  assert.deepEqual(session.project.tracks.map(track => track.id), before.tracks.map(track => track.id))
+  session.setTempo(121)
+  session.setTempo(122)
+  assert.equal(session.undo()?.kind, 'tempo')
+  assert.equal(session.project.source, source)
+  assert.equal(session.canUndo, false)
+  session.redo()
+  assert.equal(session.project.bpm, 122)
+  // The tempo it already has writes nothing.
+  const applied = session.project.source
+  session.setTempo(122)
+  assert.equal(session.project.source, applied)
+  for (const bpm of [44.9, 200.1, NaN, Infinity]) assert.throws(() => session.setTempo(bpm), /45 to 200/)
+  session.setDraft('note(')
+  assert.throws(() => session.setTempo(100), /draft/)
+})
+
+test('a project without a tempo gets one under its name, or on top', () => {
+  const track = 'note("c4").s("sine")'
+  for (const [text, expected] of [
+    [`// Song\n${track}\n`, `// Song\nsetcpm(25)\n${track}\n`],
+    [`// Song\r\n${track}\r\n`, `// Song\r\nsetcpm(25)\r\n${track}\r\n`],
+    [track, `setcpm(25)\n${track}`],
+    ['\uFEFF' + track, `\uFEFFsetcpm(25)\n${track}`],
+    [`/* Notes */ stack(\n  // Lead\n  ${track}\n)`, `setcpm(25)\n/* Notes */ stack(\n  // Lead\n  ${track}\n)`],
+  ]) {
+    const session = createSession(text)
+    const { title } = session.project
+    session.setTempo(100)
+    assert.equal(session.project.source, expected)
+    assert.equal(session.project.bpm, 100)
+    assert.equal(session.project.title, title)
+    session.undo()
+    assert.equal(session.project.source, text)
+  }
+})

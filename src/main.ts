@@ -27,6 +27,7 @@ import { mountDirect } from './studio/direct.ts'
 import { mountOffline } from './pwa/offline.ts'
 import { mountLive } from './studio/live.ts'
 import { mountVoice } from './studio/voice.ts'
+import { mountTempo } from './studio/tempo.ts'
 import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
 import { get, initIcons, keyTarget, pressed } from './studio/dom.ts'
@@ -319,7 +320,12 @@ async function openStudio() {
       mixer?.render()
       inspector.render()
       browser.render()
-      if (change === 'notes' || change === 'control') timeline.refresh()
+      if (change === 'notes' || change === 'control' || change === 'tempo') timeline.refresh()
+      if (change === 'tempo') {
+        labelProject()
+        audio.setTempo(session.project.cps)
+        code.refresh()
+      }
     }
     undo.disabled = !session.canUndo
     redo.disabled = !session.canRedo
@@ -336,11 +342,16 @@ async function openStudio() {
   undo.onclick = () => history(false)
   redo.onclick = () => history(true)
 
+  const tempo = mountTempo(session, {
+    audition: bpm => audio.setTempo(bpm / 240),
+    blocked: () => recorder.active ? 'Stop recording before you change the tempo.' : undefined,
+    report: warn,
+  })
   function labelProject() {
     const { title, bpm, length: bars } = session.project
     document.title = title + ' · Crust Studio'
     get('title').textContent = title
-    get('bpm').textContent = String(Number(bpm.toFixed(2)))
+    tempo.render()
     get('length').textContent = timeLabel(bars, bpm, true)
     length.render()
   }

@@ -40,6 +40,7 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 | Seek | Drag the ruler, click a clip while stopped, or focus the ruler and press ← / → |
 | Loop over a few bars | Hold Shift and drag across them on the ruler. [More ways](#loop-over-a-few-bars) |
 | Switch the metronome on or off | **Metronome** next to **Rec**, or M |
+| Change the tempo | Click the BPM in the display and type, drag it up or right to go faster, or focus it and press ↑ / ↓ |
 | Adjust Cutoff | Drag vertically or focus the dial and press an arrow key |
 | Fine adjustment | Hold Shift while dragging or use Shift + ↑ / ↓ for 1 Hz steps |
 | Cancel a drag / restore the track’s starting cutoff | Escape / double-click the dial |
@@ -56,6 +57,8 @@ Look for **Saved locally** under the project name. Refresh the page to pick up w
 While you type, playback follows the applied source. The status bar shows errors with a line and column. **Revert** restores the last applied text. **Export draft** downloads your unfinished work as a separate `.draft.strudel` file, even if it has a syntax error. Apply or revert before switching back to Studio. Press Esc to move focus from Monaco to the Code tab.
 
 Crust supports an optional `setcpm`, a single `note(…).s(…)` track or a `stack` of up to eight tracks, an optional `.velocity("…")` right after `note(…)`, and [literal controls](src/project/read.ts). The local synths are `sbd`, `sine`, `triangle`, `sawtooth`, `square`, `supersaw`, `pulse` and the `white`, `pink` and `brown` noises. Studio can play note groups, chords, holds, rests and small repeats. Unsupported expressions stay in the draft. Crust never runs arbitrary JavaScript from the editor.
+
+The tempo goes from 45 to 200 BPM, with up to two decimals. Hold Shift while dragging or pressing an arrow key for steps of 0.1. Playback changes speed without stopping, and the new tempo goes into the project as `setcpm(26)`, where Strudel counts four beats to a cycle, so 26 is 104 BPM. Undo takes it back. Notes keep their places in the bars. A recorded sample keeps its own speed, so it can run shorter or longer than its bars at another tempo. You cannot change the tempo while recording or with an unapplied Code draft.
 
 The metronome clicks on every beat while the project plays, higher on the first beat of a bar. You can switch it at any time without stopping playback, and this browser remembers it. It is never part of the project or an export.
 
