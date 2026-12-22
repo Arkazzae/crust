@@ -135,6 +135,23 @@ test('clips move by drag, copy with Alt and answer to arrows, Delete and the cli
   await check()
 })
 
+test('a clip keeps the colour of its track under the pointer', async ({ page }) => {
+  const check = await open(page)
+  const [, second, third] = [1, 2, 3].map(bar => clip(page, 'Glass Keys', bar))
+  const colour = (item: typeof second) => item.evaluate(element => getComputedStyle(element).backgroundColor)
+  const rest = await colour(second)
+  // The chosen clip away from the pointer shows the stronger tint a pointer brings.
+  await third.click()
+  await page.mouse.move(0, 0)
+  await expect.poll(() => colour(third)).not.toBe(rest)
+  const strong = await colour(third)
+  await third.hover()
+  await expect.poll(() => colour(third)).toBe(strong)
+  await second.hover()
+  await expect.poll(() => colour(second)).toBe(strong)
+  await check()
+})
+
 test('Follow keeps the keys on the playing bar and zoom scrolls with it', async ({ page }) => {
   const check = await open(page)
   const arrangement = page.locator('#arrangement')

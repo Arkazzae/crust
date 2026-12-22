@@ -48,6 +48,11 @@ test('a device plays another preset from the chosen bar, and none in some bars',
   }
   await stretch(page, 'Bars 5–6, Wide hall').click()
   await expect(page.locator('#bar')).toHaveText(/0[56]/)
+  // The chosen stretch keeps its colour under the pointer.
+  const colour = () => stretch(page, 'Bars 5–6, Wide hall').evaluate(element => getComputedStyle(element).backgroundColor)
+  const hovered = await colour()
+  await page.mouse.move(0, 0)
+  expect(await colour()).toBe(hovered)
 
   // The preset menu and the dials change this stretch alone.
   await page.locator('#preset').selectOption('Dub echo')
