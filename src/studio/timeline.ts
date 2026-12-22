@@ -207,6 +207,8 @@ interface Actions {
   invalidate(): void
   playing(): boolean
   code(range: Span): void
+  /** Hear a note of the selected track, from 0 to 1 loud. */
+  hear(pitch: number, level: number): void
   report(error: unknown): void
   /** Mute or solo changed here, so other views can show it. */
   mixed?(): void
@@ -333,6 +335,18 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     velocity(values) {
       settle(selected)
       attempt(() => session.setVelocity(selected, session.bar, values))
+    },
+    gesture(bar) {
+      editor.engage()
+      settle(selected)
+      try {
+        return session.beginNotes(selected, bar)
+      } catch (error) {
+        actions.report(error)
+      }
+    },
+    hear(pitch, level, alone = false) {
+      if (alone || !actions.playing()) actions.hear(pitch, level)
     },
     focus: bar => navigate({ track: selected, bar }),
     engage() {
@@ -658,6 +672,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     endDrag()
     endHaul()
     keys.cancel()
+    roll.cancel()
     // A take that still fits these tracks shows itself again on the next frame.
     take = undefined
     resize.disconnect()
@@ -792,6 +807,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     },
     resetVolume: (index: number) => rows[index]?.fader?.reset(),
     openRoll: () => roll.open(),
+    escapeRoll: () => roll.escape(),
     setLoop,
     // Undo and redo show the changed track. A note edit also holds its bar while playing.
     restored(index: number, kind: Restored['kind'], control?: Parameter) {
@@ -802,6 +818,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       endDrag()
       endHaul()
       keys.cancel()
+      roll.cancel()
     },
     reset() {
       mix.reset()

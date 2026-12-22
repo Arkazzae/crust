@@ -61,6 +61,7 @@ test('the roll stretches a note by dragging and stacks a chord that the keys tra
   await page.locator('#clear-bar').click()
   await expect(key(page, 1)).toHaveAccessibleName('Step 1, rest')
 
+  await cell(page, 'C4', 1).scrollIntoViewIfNeeded()
   const from = await cell(page, 'C4', 1).boundingBox()
   const to = await cell(page, 'C4', 4).boundingBox()
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2)
@@ -81,11 +82,12 @@ test('the roll stretches a note by dragging and stacks a chord that the keys tra
   const rest = Array(12).fill('~').join(' ')
   expect(firstBar(await download(page), keys)).toBe(`[[c#4,f4,g#4] _ _ _ ${rest}]`)
 
-  // A click inside the held part ends the chord there and starts a new note.
+  // A click inside the held part ends the chord there and starts a note as long as the last one.
   await cell(page, 'A4', 3).click()
   await expect(key(page, 2)).toHaveAccessibleName('Step 2, holds c#4 f4 g#4')
   await expect(key(page, 3)).toHaveAccessibleName('Step 3, a4')
-  await expect(key(page, 4)).toHaveAccessibleName('Step 4, rest')
+  await expect(key(page, 6)).toHaveAccessibleName('Step 6, holds a4')
+  await expect(key(page, 7)).toHaveAccessibleName('Step 7, rest')
   for (let i = 0; i < 6; i++) await page.locator('#undo').click()
   expect(await download(page)).toBe(demo)
   await check()

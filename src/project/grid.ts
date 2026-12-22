@@ -237,6 +237,29 @@ export function moveNotes(tokens: readonly string[], values: readonly number[], 
   return { tokens: tokensFor(notes.map(item => item.note), tokens.length), values: moved }
 }
 
+/**
+ * One note of a bar, dragged to another step and pitch. A chord starts and ends together, so the whole chord changes
+ * step while only the dragged pitch, a MIDI number, changes height. The note keeps its length up to the next one and
+ * takes its velocity along. A copy leaves the original in place. Undefined where the note cannot land: on a pitch that
+ * is already there or on a chord that is full.
+ */
+export function carried(tokens: readonly string[], values: readonly number[], from: { step: number, pitch: number },
+  to: { step: number, pitch: number }, copy = false) {
+  const notes = notesIn(tokens)
+  const own = notes.find(note => note.step === from.step)
+  if (!own || (copy && from.step === to.step && from.pitch === to.pitch)) return
+  const moved = copy ? [noteName(to.pitch)] : own.pitches.map(name => midi(name) === from.pitch ? noteName(to.pitch) : name)
+  const others = copy ? notes : notes.filter(note => note !== own)
+  const met = others.find(note => note.step === to.step)
+  const pitches = [...met?.pitches ?? [], ...moved]
+  if (new Set(pitches.map(midi)).size < pitches.length || pitches.length > chordLimit) return
+  const levels = [...values]
+  if (!met) levels[to.step] = values[from.step]
+  const kept = others.filter(note => note !== met)
+    .map(note => note.step < to.step && note.step + note.length > to.step ? { ...note, length: to.step - note.step } : note)
+  return { tokens: tokensFor([...kept, { step: to.step, length: met?.length ?? own.length, pitches }], tokens.length), values: levels }
+}
+
 // The velocity bars of a track, lined up with its note bars. A note needs a number at its start,
 // because mini drops a note whose velocity is a rest. A number on another step is ignored.
 function velocityBars(velocity: NonNullable<Track['velocity']>, grid: readonly Bar[]) {

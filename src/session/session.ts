@@ -24,7 +24,7 @@ type Revision = { source: string, index: number, bar: number, ids: Identity[] }
 // A run of edits with the same group, such as stepping through one device's presets, is one undo step.
 type Edit = { kind: 'control' | 'code' | 'notes', control?: Parameter, group?: string, before: Revision, after: Revision }
 // A gesture auditions temporary voices. Only its release changes the applied source.
-type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[] }
+type Preview = { index: number, tracks: Voice[], control?: Parameter, value?: number, bar?: number, notes?: string[], velocities?: readonly number[] }
 export type Slot = { track: number, bar: number }
 /** New values for a track's controls. Null removes the call. */
 export type Controls = Partial<Record<Parameter, number | null>>
@@ -262,20 +262,23 @@ export function createSession(source: string, changed: (change: Change) => void 
     preview = gesture
     return {
       initial,
-      move(notes: readonly string[]) {
+      /** Velocities come along when the notes they belong to change step. Otherwise each step keeps its own. */
+      move(notes: readonly string[], velocities?: readonly number[]) {
         if (preview !== gesture) return
         checkNotes(notes, initial.length)
-        if (notes.every((note, i) => note === gesture.notes![i])) return
+        const same = velocities === gesture.velocities || velocities?.every((value, i) => value === gesture.velocities?.[i])
+        if (same && notes.every((note, i) => note === gesture.notes![i])) return
         // An audition uses the same validation as the commit, without touching history.
-        const next = candidate([{ track: index, bar: at, notes }], ids)
+        const next = candidate([{ track: index, bar: at, notes, velocities }], ids)
         gesture.notes = [...notes]
+        gesture.velocities = velocities
         gesture.tracks = next?.tracks ?? project.tracks
         changed('preview')
       },
       finish() {
         if (preview !== gesture) return
         try {
-          setNotes(index, at, gesture.notes!)
+          setNotes(index, at, gesture.notes!, gesture.velocities)
         } finally {
           if (preview === gesture) cancel()
         }
@@ -727,8 +730,10 @@ export function createSession(source: string, changed: (change: Change) => void 
       return preview?.index === index && preview.control && preview.value !== undefined
         ? { control: preview.control, value: preview.value } : undefined
     },
-    /** The velocity of each step in one bar, from 0 to 1. Only steps that start a note use theirs. */
-    velocitiesAt,
+    /** The velocity of each step in one bar, from 0 to 1, including a pending audition. Only steps that start a note use theirs. */
+    velocitiesAt(index: number, at: number) {
+      return preview?.velocities && preview.index === index && preview.bar === at ? [...preview.velocities] : velocitiesAt(index, at)
+    },
     /** The notes of one bar, including a pending audition. */
     notesAt(index: number, at: number) {
       return preview?.notes && preview.index === index && preview.bar === at ? preview.notes : stepsAt(index, at)

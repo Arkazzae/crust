@@ -16,6 +16,10 @@ export interface BarEditor {
   edit(notes: readonly string[]): void
   /** Write the velocity of each step in the focused bar. */
   velocity(values: readonly number[]): void
+  /** Start a gesture on a bar's notes, heard and shown as it moves and written on release. */
+  gesture(bar: number): ReturnType<Session['beginNotes']> | undefined
+  /** Hear a pitch with the track's sound. While the project plays, only when asked for by itself. */
+  hear(pitch: number, level: number, alone?: boolean): void
   focus(bar: number): void
   engage(): void
   code(): void
