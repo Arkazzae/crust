@@ -77,7 +77,7 @@ const level = (page: Page) => page.locator('.meter i').first().evaluate(element 
 
 async function connect(page: Page) {
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('button', { name: 'Connect MIDI devices' }).click()
   await expect(dialog.getByRole('listitem').filter({ hasText: 'Test Keys' })).toBeVisible()
   await expect(dialog).toContainText('Notes play Glass Keys, the selected track')
@@ -244,7 +244,7 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await expect(page.locator('#undo')).toBeDisabled()
 
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog.locator('#midi-links li')).toHaveText([
     'Controller 74, channel 1: Glass Keys, Prism CutoffForget',
     'Controller 7, channel 1: Glass Keys, VolumeForget',
@@ -272,7 +272,7 @@ test('the Live dialog plays from one chosen input, and finds it again when it co
   const check = await open(page)
   await connect(page)
   const live = page.getByRole('button', { name: 'Play live' })
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   const choice = dialog.getByRole('combobox', { name: 'Play from' })
   await expect(live).toHaveAttribute('title', 'Play live: MIDI from Test Keys, Pads')
   await live.click()
@@ -339,7 +339,7 @@ test('a program change picks a preset of the device on show, and can be switched
   await expect(page.locator('#live-hint')).toContainText(`program 121 chooses none`)
 
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('checkbox', { name: /program change/ }).uncheck()
   await dialog.getByRole('button', { name: 'Close' }).click()
   await midi(page, [0xc0, 2])
@@ -352,7 +352,7 @@ test('a program change picks a preset of the device on show, and can be switched
 test('shortcuts and the computer keys work the moment a dialog closes', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()
-  const live = page.getByRole('dialog', { name: 'Play live' })
+  const live = page.getByRole('dialog', { name: 'Settings' })
   await live.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
   await live.getByRole('button', { name: 'Close' }).click()
 
@@ -378,7 +378,7 @@ test('shortcuts and the computer keys work the moment a dialog closes', async ({
 test('the computer keys play notes, change octave and velocity, and stay out of text fields', async ({ page }) => {
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
   await expect(dialog.locator('#keys-state')).toHaveText('A plays c4 at velocity 90.')
   await dialog.getByRole('button', { name: 'Close' }).click()
@@ -451,7 +451,7 @@ test('the first note waits for audio that is slow to start, and a key let go bef
   })
   const check = await open(page)
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
   await dialog.getByRole('button', { name: 'Close' }).click()
   await page.keyboard.press('s')
@@ -477,7 +477,7 @@ test('a browser without Web MIDI says so and still plays from the computer keys'
   await expect(page.getByRole('menu')).toBeHidden()
   await expect(page.locator('#live-hint')).toBeHidden()
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await expect(dialog.locator('#midi-state')).toContainText('This browser has no Web MIDI')
   await expect(dialog.locator('#midi-state')).toContainText('Safari')
   await expect(dialog.getByRole('button', { name: 'Connect MIDI devices' })).toBeHidden()

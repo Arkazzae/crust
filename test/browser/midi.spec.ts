@@ -5,7 +5,7 @@ import { encodeMidi } from '../../src/export/midi.ts'
 async function pick(page: Page, name: string, bytes: Uint8Array) {
   const chooser = page.waitForEvent('filechooser')
   await page.locator('#settings summary').click()
-  await page.locator('#import-midi').click()
+  await page.locator('#import').click()
   await (await chooser).setFiles({ name, mimeType: 'audio/midi', buffer: Buffer.from(bytes) })
 }
 

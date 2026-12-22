@@ -32,6 +32,7 @@ import { mountRecorder } from './studio/record.ts'
 import { sounding } from './audio/live.ts'
 import { create, get, initIcons, keyTarget, pressed } from './studio/dom.ts'
 import { mountGuard } from './studio/guard.ts'
+import { mountSettings } from './studio/settings.ts'
 import { label as keysOf, mac, shortcut, type Action } from './studio/shortcuts.ts'
 
 let notice: ReturnType<typeof setTimeout> | undefined
@@ -162,7 +163,7 @@ async function openStudio() {
     },
     report: warn,
     sounds: () => void sounds?.ensure(),
-    midi: index => projects?.chooseMidi({ kind: 'track', index }),
+    midi: index => projects?.chooseMidi(index),
     samples,
     notes: { at: timeline.notesAt, settle: timeline.settle },
   })
@@ -216,6 +217,7 @@ async function openStudio() {
     program: number => devices.program(number),
     prefs,
     savePrefs: saveView,
+    open: () => preferences.open('midi'),
     linksChanged: saveView,
     sounding: invalidate,
     report: warn,
@@ -236,6 +238,15 @@ async function openStudio() {
     before: () => recorder.finish(),
   })
   get('voice-open').onclick = () => voice.open()
+  // Settings of this browser, and the ones the project does not hold.
+  const preferences = mountSettings(() => {
+    live.render()
+    get('mix-state').textContent = ''
+  })
+  get('open-voice').onclick = () => {
+    preferences.close()
+    voice.open()
+  }
   // A take records the selected track from the cue and writes once, as one undo step, when playback stops.
   const recorder = mountRecorder(session, {
     transport, audio, live, prefs, voice,
@@ -264,7 +275,7 @@ async function openStudio() {
     button.title = `${button.title || button.ariaLabel} (${keysOf(action)})`
   }
   for (const [id, action] of Object.entries({
-    new: 'newProject', open: 'open', export: 'save', 'export-audio': 'audio', help: 'help',
+    new: 'newProject', open: 'open', export: 'save', 'export-audio': 'audio', 'open-settings': 'settings',
   } satisfies Record<string, Action>)) {
     const keys = create('kbd', '', keysOf(action))
     keys.setAttribute('aria-hidden', 'true')
@@ -276,7 +287,7 @@ async function openStudio() {
   const command = mac ? '⌘' : 'Ctrl'
   get('apply-keys').textContent = command + ' ↵'
   get('apply-shortcut').textContent = command + (mac ? ' Enter' : ' + Enter')
-  get('close-keys').textContent = command + (mac ? ' W' : ' + W')
+  for (const item of document.querySelectorAll('.close-keys')) item.textContent = command + (mac ? ' W' : ' + W')
   let muted = false
   const code = mountCode(session, {
     enter() {
@@ -435,13 +446,15 @@ async function openStudio() {
   }
   // The metronome belongs to this browser, so it stays as it was when another project opens.
   const metronome = get('metronome')
+  const metronomeOption = get<HTMLInputElement>('metronome-option')
   function setMetronome(on: boolean) {
     prefs.metronome = on
     audio.setMetronome(on)
     pressed(metronome, on)
+    metronomeOption.checked = on
   }
   setMetronome(prefs.metronome)
-  metronome.onclick = () => {
+  metronome.onclick = metronomeOption.onchange = () => {
     setMetronome(!prefs.metronome)
     saveView()
   }
@@ -476,6 +489,8 @@ async function openStudio() {
   volume()
 
   const settings = get<HTMLDetailsElement>('settings')
+  // Only a project with samples of its own has something to add to the .strudel file.
+  settings.ontoggle = () => { get('export-zip').hidden = !samples.list().length }
   function closeMenu() {
     if (!settings.open) return
     settings.open = false
@@ -487,8 +502,12 @@ async function openStudio() {
     closeMenu()
   }
   get('export').onclick = () => exportProject()
+  get('open-settings').onclick = () => {
+    closeMenu()
+    preferences.open()
+  }
   get('manage-presets').onclick = () => {
-    settings.open = false
+    preferences.close()
     presets.manage()
   }
   get('export-audio').onclick = () => {
@@ -502,7 +521,7 @@ async function openStudio() {
     muted = false
     volume()
     timeline.reset()
-    closeMenu()
+    get('mix-state').textContent = 'Every track plays again.'
   }
   // Devices, the piano roll and the mixer share the lower panel. The step keys sit above any of them.
   const lower = ['devices', 'roll', 'mixer'] as const
@@ -624,15 +643,8 @@ async function openStudio() {
   library.blobs?.sweep(kept).catch(() => {})
 
   const info = get<HTMLDialogElement>('info')
-  function dialog(help: boolean) {
-    closeMenu()
-    get('about-content').hidden = help
-    get('shortcut-list').hidden = !help
-    get('info-title').textContent = help ? 'Keyboard shortcuts' : 'About Crust'
-    info.showModal()
-  }
-  get('about').onclick = get('credits').onclick = () => dialog(false)
-  get('shortcuts').onclick = get('help').onclick = () => dialog(true)
+  get('about').onclick = get('credits').onclick = () => info.showModal()
+  get('shortcuts').onclick = () => preferences.open('shortcuts')
   document.addEventListener('pointerdown', event => {
     if (!settings.contains(event.target as Node)) settings.open = false
   })
@@ -680,11 +692,10 @@ async function openStudio() {
     save: () => exportProject(),
     audio: click('export-audio'),
     settings() {
-      if (settings.open) return closeMenu()
-      settings.open = true
-      settings.querySelector('summary')!.focus()
+      closeMenu()
+      preferences.open()
     },
-    help: () => dialog(true),
+    help: () => preferences.open('shortcuts'),
   }
 
   document.addEventListener('keydown', event => {
@@ -727,9 +738,8 @@ async function openStudio() {
   // On the full screen Chrome and Edge hand over the keys a page asks for, also those that close or open tabs. Escape is
   // one of them, so it closes menus as before, and holding it down leaves the full screen.
   const wide = get<HTMLInputElement>('fullscreen-option')
-  wide.closest('label')!.hidden = !document.fullscreenEnabled
+  get('fullscreen-field').hidden = !document.fullscreenEnabled
   wide.onchange = () => {
-    closeMenu()
     if (!wide.checked) return void document.exitFullscreen()
     const { keyboard } = navigator as Navigator & { keyboard?: { lock?(keys: string[]): Promise<void> } }
     document.documentElement.requestFullscreen({ navigationUI: 'hide' })

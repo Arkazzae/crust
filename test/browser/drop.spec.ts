@@ -140,7 +140,7 @@ test('the gear menu adds MIDI tracks and the Inspector replaces a track’s note
   await page.locator('#settings summary').focus()
   await page.keyboard.press('Enter')
   let chooser = page.waitForEvent('filechooser')
-  await page.getByRole('button', { name: 'Add MIDI as tracks…' }).press('Enter')
+  await page.getByRole('button', { name: 'Add MIDI or a sample…' }).press('Enter')
   await (await chooser).setFiles(file)
   await expect(page.getByRole('dialog', { name: 'Add Song' })).toBeVisible()
   await page.keyboard.press('Enter')

@@ -28,8 +28,9 @@ function bar(text: string, track: string, index = 0) {
 
 async function computerKeys(page: Page, mode: 'Replace what the playhead passes' | 'Overdub: keep them and add the take') {
   await page.getByRole('button', { name: 'Play live' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  const dialog = page.getByRole('dialog', { name: 'Settings' })
   await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await dialog.getByRole('tab', { name: 'Recording' }).click()
   await dialog.getByRole('radio', { name: mode }).check()
   await dialog.getByRole('button', { name: 'Close' }).click()
 }
@@ -58,8 +59,9 @@ async function recordBar(page: Page, track: string, index: number, mode: Paramet
   await page.getByRole('button', { name: `Solo ${track}` }).click()
   await computerKeys(page, mode)
   await page.getByRole('button', { name: 'Play live' }).click()
+  await page.locator('#recording-tab').click()
   await page.locator('#record-click').uncheck()
-  await page.getByRole('dialog', { name: 'Play live' }).getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Close' }).click()
   const ruler = (await page.locator('#seek').boundingBox())!
   await page.mouse.click(ruler.x + ruler.width * (index + 0.5) / 8, ruler.y + ruler.height * 0.7, { button: 'right' })
   await page.getByRole('menuitem', { name: `Loop bar ${index + 1}`, exact: true }).click()

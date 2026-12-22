@@ -135,9 +135,9 @@ test('panels and project commands open with the keys of Ableton Live', async ({ 
   await page.keyboard.press('Enter')
   await expect(page.locator('.track')).toHaveCount(6)
   await page.keyboard.press('ControlOrMeta+,')
-  await expect(page.locator('#settings')).toHaveAttribute('open', '')
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
   await page.keyboard.press('ControlOrMeta+,')
-  await expect(page.locator('#settings')).not.toHaveAttribute('open')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.keyboard.press('ControlOrMeta+n')
   await expect(page.locator('#title')).toHaveText('Untitled')
 
@@ -208,15 +208,14 @@ test('the browser asks before a shortcut closes the tab, or a take is lost', asy
   expect(asked).toBe(2)
 })
 
-test('the full screen opens and closes from the gear menu', async ({ page }) => {
+test('the full screen opens and closes from the settings', async ({ page }) => {
   const check = await open(page)
   test.skip(!await page.evaluate(() => document.fullscreenEnabled), 'This browser has no full screen for a page.')
   const option = page.locator('#fullscreen-option')
-  await page.locator('#settings summary').click()
+  await page.keyboard.press('ControlOrMeta+,')
+  await page.getByRole('tab', { name: 'Display' }).click()
   await option.check()
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(true)
-  await expect(page.locator('#settings')).not.toHaveAttribute('open')
-  await page.locator('#settings summary').click()
   await expect(option).toBeChecked()
   await option.uncheck()
   await expect.poll(() => page.evaluate(() => !!document.fullscreenElement)).toBe(false)

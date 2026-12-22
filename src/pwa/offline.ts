@@ -11,7 +11,7 @@ function mountInstall() {
   item.id = 'install'
   item.hidden = true
   item.append(icon('app'), 'Install Crust…')
-  get('help').before(item)
+  get('open-settings').after(item)
   let offer: Prompt | undefined
   addEventListener('beforeinstallprompt', event => {
     event.preventDefault()
