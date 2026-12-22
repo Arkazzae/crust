@@ -377,6 +377,33 @@ test('a take stopped before playback starts changes nothing, however long the au
   await check()
 })
 
+test('Escape stops a take while audio is still starting', async ({ page }) => {
+  // The first playback waits for the browser to start audio, which here takes until the test says so.
+  await page.addInitScript(() => {
+    const resume = AudioContext.prototype.resume
+    const ready = new Promise(resolve => { (window as unknown as { start: typeof resolve }).start = resolve })
+    AudioContext.prototype.resume = async function () {
+      await ready
+      return resume.call(this)
+    }
+  })
+  const check = await open(page)
+  await computerKeys(page, 'Replace what the playhead passes')
+  const record = page.getByRole('button', { name: 'Record', exact: true })
+  await record.click()
+  await expect(record).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+  await expect(record).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#live-hint-text')).toHaveText('Recording stopped during the count-in, so nothing changed.')
+  await page.evaluate(() => (window as unknown as { start(): void }).start())
+  await page.waitForTimeout(500)
+  await expect(page.locator('#position')).toHaveText('01.1.1')
+  await expect(page.locator('#play')).toHaveAccessibleName('Play')
+  await expect(page.locator('#undo')).toBeDisabled()
+  expect(await download(page)).toBe(demo)
+  await check()
+})
+
 test('Escape in the count-in stops without a take, and recording needs something to play', async ({ page }) => {
   const check = await open(page)
   await page.keyboard.press('r')

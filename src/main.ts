@@ -698,8 +698,8 @@ async function openStudio() {
       if (typing) {
         if (!(target as HTMLInputElement).value) closeDrawer()
       } else if (settings.open) closeMenu()
-      else if (!closeDrawer() && !timeline.escapeRoll() && recorder.beat) {
-        // Escape during a count-in stops before anything is recorded.
+      else if (!closeDrawer() && !timeline.escapeRoll() && recorder.waiting) {
+        // Escape stops a take before anything is recorded.
         event.preventDefault()
         void recorder.toggle(event.timeStamp)
       }
