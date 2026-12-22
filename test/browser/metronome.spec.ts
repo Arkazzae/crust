@@ -171,3 +171,38 @@ test('an export never holds the metronome', async ({ page }) => {
   expect(clicking.equals(plain)).toBe(true)
   check()
 })
+
+test('a page that keeps stalling loses no beat', async ({ page }) => {
+  const check = await open(page)
+  await metronome(page).click()
+  await page.keyboard.press('Space')
+  await expect.poll(() => count(page)).toBeGreaterThan(0)
+  // Hold the page for a quarter of a second, again and again, as Firefox does on a busy machine. The machine running
+  // the test can add stalls of its own. Playback rides out 0.4 seconds, so a round with a longer one starts again.
+  let round: Heard & { longest: number }
+  await expect(async () => {
+    round = await page.evaluate(async () => {
+      const { heard } = window as unknown as { heard: Heard }
+      Object.assign(heard, { clicks: [], late: 0 })
+      let longest = 0
+      let last = performance.now()
+      const beat = setInterval(() => {
+        const now = performance.now()
+        longest = Math.max(longest, now - last)
+        last = now
+      }, 10)
+      for (let i = 0; i < 8; i++) {
+        const until = performance.now() + 250
+        while (performance.now() < until);
+        await new Promise(resolve => setTimeout(resolve, 230))
+      }
+      clearInterval(beat)
+      return { ...heard, longest }
+    })
+    expect(round.longest).toBeLessThan(400)
+  }).toPass({ timeout: 25_000 })
+  expect(round!.late).toBe(0)
+  expect(round!.clicks.length).toBeGreaterThan(5)
+  expectBeats(round!)
+  check()
+})
