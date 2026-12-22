@@ -6,6 +6,7 @@ import {
 } from '@strudel/webaudio'
 import { openDuckTarget } from './duck.ts'
 import { polyphony } from './live.ts'
+import { createLookahead, wake } from './lookahead.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import { alongRoute } from './score.ts'
 import type { Engine } from './transport.ts'
@@ -25,6 +26,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   before: () => Promise<unknown> = async () => {}) {
   let context: AudioContext
   let clock: Cyclist | undefined
+  const lookahead = createLookahead(latency)
   let ready: Promise<void> | undefined
   let origin = 0
   let end = Infinity
@@ -85,9 +87,23 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   async function initialize() {
     await initAudio({ maxPolyphony: polyphony })
     registerSynthSounds()
-    clock = new Cyclist({
+    const cyclist = new Cyclist({
       interval, latency,
-      getTime: () => context.currentTime,
+      // Only the clock that schedules runs ahead. It wakes more often than Strudel would wake it.
+      getTime: () => lookahead.time(context.currentTime, cyclist.clock.getPhase()),
+      setInterval(run) {
+        const next = () => cyclist.clock.getPhase()
+        const wakeUp = async () => {
+          // SuperDough builds notes in steps. A pause lets the ones of this run, which sound first, go ahead.
+          for (let on = next() > 0; on; on = lookahead.behind(context.currentTime, next())) {
+            run()
+            await undefined
+          }
+        }
+        // The first run settles too little, and its notes take the longest to build, so another follows it at once.
+        queueMicrotask(wakeUp)
+        return setInterval(wakeUp, wake * 1000)
+      },
       onSchedule(event, time, speed) {
         const cycle = origin + Number(event.whole.begin)
         anchor = { cycle, time }
@@ -99,6 +115,9 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       },
       onError: report,
     })
+    // Cyclist.now() reads the position from the time that sounds.
+    cyclist.getTime = () => context.currentTime
+    clock = cyclist
     clock.setCps(cps)
     connect()
   }

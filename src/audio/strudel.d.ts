@@ -22,6 +22,11 @@ declare module '@strudel/core' {
   export const Pattern: new (query: (state: State) => Hap[]) => Pattern
   export function note(pattern: Pattern | number): Pattern
   export function stack(...patterns: Pattern[]): Pattern
+  export function createClock(getTime: () => number,
+    callback: (phase: number, duration: number, tick: number, time: number) => void,
+    duration: number, interval: number, overlap: number,
+    setInterval: (run: () => void, ms: number) => unknown, clearInterval: (id: unknown) => void,
+  ): { start(): void, stop(): void, getPhase(): number }
   export class Cyclist {
     constructor(config: {
       getTime(): number
@@ -29,7 +34,12 @@ declare module '@strudel/core' {
       latency: number
       onSchedule(event: Hap, time: number, cps: number): void
       onError(error: unknown): void
+      setInterval?(run: () => void, ms: number): ReturnType<typeof setInterval>
     })
+    /** The clock calls the function it was made with. Only now() reads this one. */
+    getTime: () => number
+    /** The time of the next notes to schedule, or 0 while stopped. */
+    clock: { getPhase(): number }
     now(): number
     start(): Promise<void>
     stop(): void
