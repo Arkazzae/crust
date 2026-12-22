@@ -50,7 +50,8 @@ export function decodeFlac(bytes: Uint8Array) {
     const start = r.at / 8
     if (r.read(16) !== 0xfff8) throw new Error('lost sync at byte ' + start)
     const sizeCode = r.read(4)
-    if (r.read(4) !== 0) throw new Error('unexpected sample rate code')
+    // Apple's decoder needs the rate in every frame. Code 0, which points to STREAMINFO, plays as silence there.
+    if ({ 9: 44100, 10: 48000 }[r.read(4)] !== info.sampleRate) throw new Error('unexpected sample rate code')
     const assignment = r.read(4)
     const depthCode = r.read(3)
     const depth = { 4: 16, 6: 24 }[depthCode] ?? 0

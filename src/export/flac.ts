@@ -5,6 +5,10 @@ import { frames, quantize, type Audio } from './wav.ts'
 
 const blockSize = 4096
 
+// Each frame names its sample rate. The format also lets a frame point to the header instead, with code 0, but
+// Apple's decoder, and so Safari, then reads no sound at all.
+const rateCodes: Record<number, number> = { 88200: 1, 32000: 8, 44100: 9, 48000: 10, 96000: 11 }
+
 class Bits {
   bytes = new Uint8Array(1 << 16)
   length = 0
@@ -235,7 +239,7 @@ export function encodeFlac(audio: Audio, depth: 16 | 24): Uint8Array<ArrayBuffer
     const frameStart = out.length
     out.write(0xfff8, 16)
     out.write(size === blockSize ? 0b1100 : 0b0111, 4)
-    out.write(0, 4) // sample rate from STREAMINFO
+    out.write(rateCodes[audio.sampleRate] ?? 0, 4)
     out.write(assignment, 4)
     out.write(depth === 16 ? 0b100 : 0b110, 3)
     out.write(0, 1)
