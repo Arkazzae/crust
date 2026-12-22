@@ -15,10 +15,10 @@ declare module '@strudel/core' {
     late(offset: number): Pattern
     /** Query each cycle on its own. */
     splitQueries(): Pattern
-    s(synth: string): Pattern
+    s(synth: string | Pattern): Pattern
     velocity(levels: Pattern | number): Pattern
     withValue(change: (value: Hap['value']) => Hap['value']): Pattern
-  } & Record<import('../project/read.ts').Parameter, (value: number) => Pattern>
+  } & Record<import('../project/read.ts').Parameter, (value: number | Pattern) => Pattern>
   export const Pattern: new (query: (state: State) => Hap[]) => Pattern
   export function note(pattern: Pattern | number): Pattern
   export function stack(...patterns: Pattern[]): Pattern
@@ -50,6 +50,10 @@ declare module '@strudel/core' {
 declare module '@strudel/mini' {
   export function mini(notes: string): import('@strudel/core').Pattern
 }
+interface BaseAudioContext {
+  /** SuperDough adds this. */
+  createReverb(duration?: number): import('@strudel/webaudio').Reverb
+}
 declare module '@strudel/webaudio' {
   export function getAudioContext(): AudioContext
   export function initAudio(options: { maxPolyphony: number }): Promise<void>
@@ -57,10 +61,17 @@ declare module '@strudel/webaudio' {
   export function setSuperdoughAudioController(controller: null): null
   export function superdough(value: object, time: number, duration: number, cps: number, cycle: number): Promise<void>
   export function registerSynthSounds(): void
+  export type Reverb = ConvolverNode & { duration: number, generate(duration?: number): void }
+  export type Orbit = {
+    output: GainNode
+    summingNode: AudioNode
+    reverbNode?: Reverb
+    delayNode?: AudioNode & { delayTime: AudioParam, feedback: AudioParam }
+  }
   export function getSuperdoughAudioController(): {
     output: { destinationGain: GainNode }
-    getOrbit(orbit: number): { output: GainNode }
-    nodes: Record<string, { reverbNode?: ConvolverNode & { duration: number } }>
+    getOrbit(orbit: number): Orbit
+    nodes: Record<string, Orbit>
   }
   export function resetGlobalEffects(): void
   export function samples(map: object, base: string): Promise<void>

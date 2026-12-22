@@ -98,12 +98,12 @@ test('one bar of a take sounds as it will once it is written, also while a dial 
   const after = score(text(tokens.join(' '), `.velocity("<[0.5 ~ 0.25 ${rests(13)}] [${rests(16)}]>")`)).tracks[0]
   const heard = (pattern: typeof after.pattern, cycle: number) =>
     pattern.queryArc(cycle, cycle + 1).map(hap => [Number(hap.whole.begin) - cycle, Number(hap.duration), { ...hap.value }])
-  const bar = barPattern(before, { tokens, values })
+  const bar = barPattern(before, 0, { tokens, values })
   assert.equal(heard(after.pattern, 0).length, 3)
   assert.deepEqual(heard(bar, 0), heard(after.pattern, 0))
   // It holds one bar, so the cycle it is asked for in does not matter.
   assert.deepEqual(heard(bar, 5), heard(after.pattern, 0))
-  const turned = barPattern(before, { tokens, values }, { control: 'lpf', value: 400 })
+  const turned = barPattern(before, 0, { tokens, values }, { control: 'lpf', value: 400 })
   assert.deepEqual(heard(turned, 0), heard(after.pattern.lpf(400), 0))
   // The mix can differ from one cycle to the next, on the transport's own count.
   const layered = alongRoute(cycle => cycle < 5 ? before.pattern : bar, cycle => cycle % 2)

@@ -118,7 +118,7 @@ export function mountLive(session: Session, actions: LiveActions) {
   // A value as Strudel builds it for one note of the track, with the calls a dial may be previewing.
   function liveValue(index: number, note: number, level: number) {
     const track = session.project.tracks[index]
-    let pattern = notePattern(note).velocity(level).s(track.synth)
+    let pattern = notePattern(note).velocity(level).s(session.soundOf(index))
     for (const key of Object.keys(track.controls) as Parameter[]) {
       if (key === 'fast' || key === 'slow') continue
       const value = session.controlAt(index, key)

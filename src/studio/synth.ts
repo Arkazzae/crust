@@ -1,10 +1,12 @@
 import {
-  devices, presetChanges, presetOf, presetsOf, sectionOn, shapes, soundNames, type Device, type Preset, type Section,
+  devices, nova, presetChanges, presetOf, presetsOf, sectionOn, shapes, soundNames, type Device, type Preset, type Section,
 } from '../devices/devices.ts'
-import type { Parameter, Span } from '../project/read.ts'
+import { novaAt, novaInBars, novaLikeBar, partInBars, playsAt, stretchAt, stretches, type Stretch } from '../devices/stretches.ts'
+import { soundAt, turns, type Parameter, type Span } from '../project/read.ts'
 import { isOwnName } from '../project/samples.ts'
 import { sampleOf } from '../project/sounds.ts'
 import type { Controls, Session } from '../session/session.ts'
+import { mountChanges } from './changes.ts'
 import { bindDial } from './dial.ts'
 import { presetOptions } from './preset-menu.ts'
 import { create, get, icon, pressed } from './dom.ts'
@@ -16,9 +18,10 @@ export interface SynthActions {
   savePreset(item: Device, values: Preset): void
   /** A sampled instrument was chosen. Load it. */
   sounds(): void
+  /** Show a bar of this track, as a click on its clip does. */
+  choose(bar: number): void
 }
 
-const nova = devices.find(item => item.id === 'nova')!
 const prism = devices.find(item => item.id === 'prism')!
 
 // Nova is the track's sound: the oscillator in .s() and modules that each write a few calls.
@@ -43,15 +46,29 @@ export function mountSynth(session: Session, actions: SynthActions) {
   soundOptions(oscillator)
 
   const track = () => session.project.tracks[selected]
-  const values = (): Partial<Record<Parameter, number>> =>
-    Object.fromEntries(nova.controls.map(c => [c.key, session.controlAt(selected, c.key)]))
-  const shownPreset = () => presetOf(nova, values(), track().synth, applied.get(track().id))
+  // Nova plays one sound all along until a change is made. From then on every edit is for the bars that sound alike.
+  const all = () => stretches(nova, track(), session.project.length)
+  const changing = () => all().length > 1
+  const here = () => stretchAt(nova, track(), session.project.length, session.bar)
+  const sound = () => session.soundOf(selected)
+  const on = (part: Section) => changing() ? playsAt(part, track(), session.bar) : sectionOn(part, track().controls)
+  const values = (): Partial<Record<Parameter, number>> => Object.fromEntries(
+    (changing() ? Object.keys(novaAt(nova, track(), session.bar)) as Parameter[] : nova.controls.map(c => c.key))
+      .map(key => [key, session.controlAt(selected, key)]))
+  const shownPreset = () => presetOf(nova, values(), sound(), applied.get(track().id))
+  function nameIn({ from, to }: Stretch) {
+    if (session.bar >= from && session.bar < to) return shownPreset() ?? 'Custom'
+    return presetOf(nova, novaAt(nova, track(), from), soundAt(track(), from), applied.get(track().id)) ?? 'Custom'
+  }
 
+  /** Make a change, or say why it cannot be made. */
   function attempt(change: () => void) {
     try {
       change()
+      return true
     } catch (error) {
       actions.report(error)
+      return false
     }
   }
 
@@ -69,7 +86,60 @@ export function mountSynth(session: Session, actions: SynthActions) {
     return changes
   }
 
+  /** Prism's cutoff for a track without one. */
+  const cutoff = Object.values(prism.presets)[0].lpf!
+
+  // In a song where Nova changes, a module switches off for these bars and keeps playing in the others.
+  function toggleHere(part: Section) {
+    const voice = track()
+    const kept = memory.get(voice.id) ?? new Map<string, number[]>()
+    const chosen = Object.fromEntries(part.controls.map((c, i) => [c.key, fallback(part, i)]))
+    const live = on(part)
+    if (live) {
+      kept.set(part.id, part.controls.map((c, i) => session.controlAt(selected, c.key) ?? fallback(part, i)))
+      memory.set(voice.id, kept)
+    }
+    attempt(() => session.setControls(selected,
+      partInBars(nova, part, voice, session.project, here(), cutoff, live ? undefined : chosen), part.controls[0].key))
+  }
+
+  /** Give Nova a preset in some bars of the song. */
+  function soundIn(name: string, range: Stretch, stepping = false) {
+    const id = track().id
+    const next = novaInBars(nova, track(), session.project, range, presetsOf(nova)[name], cutoff)
+    memory.delete(id)
+    const done = attempt(() => {
+      session.setControls(selected, next.controls, undefined, next.sound, `preset:${id}:nova:${range.from}`)
+      applied.set(id, name)
+    })
+    if (done && !stepping && sampleOf(sound())) actions.sounds()
+    return done
+  }
+
+  function copyBar(range: Stretch, like: number) {
+    const next = novaLikeBar(nova, track(), session.project.length, range, like, cutoff)
+    attempt(() => session.setControls(selected, next.controls, undefined, next.sound))
+  }
+
+  const changes = mountChanges(get('nova-changes'), {
+    choose: bar => actions.choose(bar),
+    start(name, bar) {
+      const before = session.project
+      if (!soundIn(name, { from: bar, to: here().to })) return
+      if (session.project !== before) actions.choose(bar)
+      else actions.report(new Error(`${name} already plays from bar ${bar + 1} on.`))
+    },
+    move(from, to) {
+      if (to < from) copyBar({ from: to, to: from }, from)
+      else copyBar({ from, to }, from - 1)
+    },
+    remove({ from, to }) {
+      copyBar({ from, to }, from > 0 ? from - 1 : to)
+    },
+  })
+
   function toggle(part: Section) {
+    if (changing()) return toggleHere(part)
     const voice = track()
     if (sectionOn(part, voice.controls)) {
       const kept = memory.get(voice.id) ?? new Map<string, number[]>()
@@ -86,6 +156,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   function usePreset(name: string, stepping = false) {
     const chosen = presetsOf(nova)[name]
     if (!chosen) return
+    if (changing()) return void soundIn(name, here(), stepping)
     const changes = presetChanges(nova, name)
     const used = nova.sections!.filter(part => part.controls.some(c => chosen[c.key] !== undefined))
     const id = track().id
@@ -98,13 +169,15 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
 
   oscillator.onchange = () => {
-    attempt(() => session.setSound(selected, oscillator.value))
-    if (sampleOf(oscillator.value)) actions.sounds()
+    const { value } = oscillator
+    attempt(() => session.setSound(selected, value))
+    oscillator.value = sound()
+    if (sampleOf(value) && sound() === value) actions.sounds()
   }
   get('nova-save').onclick = () => {
     const present = Object.fromEntries(Object.entries(values()).filter(([key]) => track().controls[key as Parameter]))
     // A preset belongs to this browser, not to a project, so it never names one of the project's own samples.
-    const { synth } = track()
+    const synth = sound()
     actions.savePreset(nova, { ...isOwnName(synth) ? {} : { sound: synth }, ...present })
   }
   preset.onchange = () => usePreset(preset.value)
@@ -114,8 +187,7 @@ export function mountSynth(session: Session, actions: SynthActions) {
   }
 
   function visible(part: Section) {
-    const voice = track()
-    return shapes(part, voice.synth) || sectionOn(part, voice.controls)
+    return shapes(part, sound()) || on(part)
   }
 
   function build() {
@@ -126,15 +198,15 @@ export function mountSynth(session: Session, actions: SynthActions) {
     bindings.forEach(binding => binding.cancel())
     bindings = []
     modules.replaceChildren(...nova.sections!.filter(visible).map(part => {
-      const on = sectionOn(part, voice.controls)
-      const box = create('section', 'module' + (on ? '' : ' off'))
+      const live = on(part)
+      const box = create('section', 'module' + (live ? '' : ' off'))
       box.dataset.part = part.id
       const power = create('button', 'power')
       power.dataset.section = part.id
       power.append(icon('power'))
       power.ariaLabel = `Nova ${part.name} power`
-      power.title = `Turn ${part.name} ${on ? 'off' : 'on'}`
-      pressed(power, on)
+      power.title = `Turn ${part.name} ${live ? 'off' : 'on'}`
+      pressed(power, live)
       power.onclick = () => toggle(part)
       const header = create('div', 'head')
       header.append(create('h4', '', part.name), power)
@@ -146,12 +218,12 @@ export function mountSynth(session: Session, actions: SynthActions) {
         dials.append(item)
         bindings.push(bindDial(item, {
           session, index: selected, control: c, name: `Nova ${part.name} ${c.label}`,
-          fallback: fallback(part, i), original: voice.initial?.[c.key] ?? fallback(part, i), enabled: on,
+          fallback: fallback(part, i), original: voice.initial?.[c.key] ?? fallback(part, i), enabled: live,
           report: actions.report, touched() {},
         }))
       }
-      if (!shapes(part, voice.synth)) {
-        dials.append(create('p', 'note', `${soundNames[voice.synth as keyof typeof soundNames] ?? sampleOf(voice.synth)?.label ?? voice.synth} ignores this module.`))
+      if (!shapes(part, sound())) {
+        dials.append(create('p', 'note', `${soundNames[sound() as keyof typeof soundNames] ?? sampleOf(sound())?.label ?? sound()} ignores this module.`))
       }
       box.style.setProperty('--accent', nova.color)
       box.append(header, dials)
@@ -169,12 +241,18 @@ export function mountSynth(session: Session, actions: SynthActions) {
     const voice = track()
     if (!voice) return
     root.hidden = false
-    oscillator.value = voice.synth
+    oscillator.value = sound()
     presetOptions(preset, nova)
     preset.value = shownPreset() ?? 'Custom'
-    const { sound } = voice
-    expression.replaceChildren('.s(', create('b', '', session.project.source.slice(sound.start, sound.end)), ')')
-    const next = [voice.id, voice.synth, ...nova.sections!.map(part => `${visible(part)}${sectionOn(part, voice.controls)}`)].join()
+    const { start, end } = voice.sound
+    expression.replaceChildren('.s(', create('b', '', session.project.source.slice(start, end)), ')')
+    const { length } = session.project
+    const { fast, slow } = voice.controls
+    changes.show(length < 2 || fast || slow ? undefined : {
+      item: nova, length, bar: session.bar, stretches: all(), names: all().map(nameIn),
+      locked: turns.includes(sound()) ? undefined : 'The kick and sampled instruments play the whole song.',
+    })
+    const next = [voice.id, sound(), ...nova.sections!.map(part => `${visible(part)}${on(part)}`)].join()
     if (next !== shape) {
       shape = next
       build()
@@ -190,6 +268,8 @@ export function mountSynth(session: Session, actions: SynthActions) {
     },
     cancel() { bindings.forEach(binding => binding.cancel()) },
     usePreset,
+    /** Light the stretch that sounds. */
+    play: changes.play,
     /** The preset the track's sound matches. */
     get preset() { return track() ? shownPreset() : undefined },
   }

@@ -6,7 +6,7 @@ import {
 import type { Audio } from '../export/wav.ts'
 import { duckCurve, ducksOf, openDuckTarget, type Duck } from './duck.ts'
 import { flatMaster, masterChain, type Master } from './master.ts'
-import { reverbsReady } from './room.ts'
+import { busesAhead, reverbsReady } from './room.ts'
 
 export type RenderOptions = {
   cps: number
@@ -54,6 +54,7 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
     const output = getSuperdoughAudioController().output.destinationGain
     masterChain(context, output, context.destination, master)
     const ducks = new Map<number, Duck[]>()
+    const buses = chunked ? undefined : busesAhead(context, cps)
     let rendering: Promise<AudioBuffer> | undefined
     // Pauses in time order. A beat pause lets the next beat be scheduled. A duck pause lets SuperDough
     // read the context time 10 ms before a trigger, as it does while playing, so the duck lands on time.
@@ -82,8 +83,10 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
           for (const [orbit, duck] of ducksOf(value, time)) ducks.set(orbit, [...ducks.get(orbit) ?? [], duck])
           delete value.duckorbit
         }
+        buses?.before(value, time)
         await superdough(value, time, Number(hap.duration) / cps, cps, begin)
         await reverbsReady()
+        buses?.after(value, time)
         if (chunked && value.duckorbit !== undefined) pause(time - 0.01, false)
       }
       if (!chunked) continue
