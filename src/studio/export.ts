@@ -34,8 +34,9 @@ const qualities: Record<Format, [string, string][]> = {
   midi: [],
 }
 const extensions: Record<Format, string> = { wav: 'wav', flac: 'flac', mp3: 'mp3', opus: 'opus', midi: 'mid' }
+// Firefox on Linux looks inside an Ogg file and would save it as .ogx, unless it is plain data.
 const types: Record<Format, string> = {
-  wav: 'audio/wav', flac: 'audio/flac', mp3: 'audio/mpeg', opus: 'audio/ogg', midi: 'audio/midi',
+  wav: 'audio/wav', flac: 'audio/flac', mp3: 'audio/mpeg', opus: 'application/octet-stream', midi: 'audio/midi',
 }
 
 async function encode(format: Format, audio: Audio, quality: number) {
