@@ -23,6 +23,16 @@ export function openInput(device?: string) {
   })
 }
 
+/**
+ * An open input as a source that never rests. Safari resumes a source that nothing listened to with a longer delay, so
+ * between a measurement and the take it stays connected to the speakers, through a gain of zero.
+ */
+export function inputSource(context: AudioContext, stream: MediaStream) {
+  const source = new MediaStreamAudioSourceNode(context, { mediaStream: stream })
+  source.connect(new GainNode(context, { gain: 0 })).connect(context.destination)
+  return source
+}
+
 export function closeInput(stream: MediaStream | undefined) {
   for (const track of stream?.getTracks() ?? []) track.stop()
 }

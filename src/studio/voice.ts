@@ -1,7 +1,7 @@
 import { getAudioContext, superdough } from '@strudel/webaudio'
 import { audioTimeOf } from '../audio/live.ts'
 import {
-  canRecord, capture, closeInput, inputProblem, listInputs, measureLatency, openInput, reportedLatency, type Capture,
+  canRecord, capture, closeInput, inputProblem, inputSource, listInputs, measureLatency, openInput, reportedLatency, type Capture,
 } from '../audio/mic.ts'
 import type { Clicks } from '../audio/output.ts'
 import type { Transport } from '../audio/transport.ts'
@@ -212,7 +212,7 @@ export function mountVoice(session: Session, actions: VoiceActions) {
       }
       await unlocking
       if (current !== request || !dialog.open) return closeInput(next)
-      input = { stream: next, source: new MediaStreamAudioSourceNode(getAudioContext(), { mediaStream: next }) }
+      input = { stream: next, source: inputSource(getAudioContext(), next) }
       const id = next.getAudioTracks()[0]?.getSettings().deviceId
       estimate = reportedLatency(getAudioContext(), next)
       await fill(id)
