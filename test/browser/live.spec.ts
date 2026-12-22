@@ -86,12 +86,23 @@ async function connect(page: Page) {
 
 test('a MIDI keyboard plays the selected track live, with its release, and writes nothing', async ({ page }) => {
   await fakeMidi(page)
+  await page.addInitScript(() => {
+    const Native = window.AudioContext
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options)
+        Object.assign(window, { context: this })
+      }
+    }
+  })
   const check = await open(page)
   await connect(page)
   expect(await page.evaluate(() => (window as unknown as { requested: unknown[] }).requested)).toEqual([{ sysex: false }])
   await expect(page.getByRole('button', { name: 'Play live' })).toHaveClass(/armed/)
   await expect(page.getByRole('button', { name: 'Play live' })).toHaveAttribute('title', 'Play live: MIDI from Test Keys')
 
+  // The clock below is about a note that audio is ready for. A slow machine needs a moment to get there.
+  await page.waitForFunction(() => ((window as unknown as { context?: AudioContext }).context?.currentTime ?? 0) > 0.1)
   // Audio that has just started can run ahead in larger steps. SuperDough then drops a note whose start the clock has
   // passed once its sound is ready, and the note starts again. This comes first, before any echo could move the meters.
   const dropped: string[] = []
@@ -364,6 +375,38 @@ test('the computer keys play notes, change octave and velocity, and stay out of 
   expect(await level(page)).toBe(0)
   await expect(page.locator('#undo')).toBeDisabled()
   expect(await download(page)).toBe(demo)
+  await check()
+})
+
+test('the first note waits for audio that is slow to start, and a key let go before that stays silent', async ({ page }) => {
+  await page.addInitScript(() => {
+    const { resume } = AudioContext.prototype
+    AudioContext.prototype.resume = async function () {
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      return resume.call(this)
+    }
+    // Chromium starts a context made after a gesture on its own. Slow machines take their time with that too.
+    Object.defineProperty(AudioContext.prototype, 'state', {
+      configurable: true,
+      get(this: AudioContext) {
+        const made = (this as unknown as { made?: number }).made ??= performance.now()
+        const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!.call(this) as AudioContextState
+        return state === 'running' && performance.now() - made < 1500 ? 'suspended' : state
+      },
+    })
+  })
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Play live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Play live' })
+  await dialog.getByRole('checkbox', { name: 'Play notes from the computer keys' }).check()
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.keyboard.press('s')
+  await page.keyboard.down('a')
+  await expect.poll(() => level(page)).toBeGreaterThan(0.2)
+  await expect(page.locator('#live-hint-text')).not.toContainText('Click anywhere')
+  await page.keyboard.up('a')
+  // Nothing is left sounding, so the key let go early never started.
+  await expect.poll(() => level(page)).toBe(0)
   await check()
 })
 
