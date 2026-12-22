@@ -63,7 +63,7 @@
   background: repeating-linear-gradient(90deg, transparent 0 calc(100% - 1px), #ffffff0d 0) 0 0 / calc(100% / var(--count, 1)) 100%;
 }
 .stretch:hover { color: #f4f2ee }
-.stretch[aria-pressed=true] { color: #f4f2ee; background-color: color-mix(in srgb, var(--accent) 24%, transparent) }
+.stretch[aria-pressed=true], .stretch[aria-pressed=true]:enabled:hover { color: #f4f2ee; background-color: color-mix(in srgb, var(--accent) 24%, transparent) }
 .stretch.silent { color: #9a9ba0; font-style: italic }
 .stretch.silent[aria-pressed=true] { color: #f4f2ee }
 .stretch.sounding { box-shadow: inset 0 -0.125rem var(--accent) }
