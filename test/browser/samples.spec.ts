@@ -76,6 +76,33 @@ async function addVox(page: Page) {
   await expect(page.locator('.track')).toHaveCount(6)
 }
 
+test('a project with samples opens from a smaller one after playback, and its samples load', async ({ page }) => {
+  const check = await open(page)
+  await addVox(page)
+  await expect(page.locator('#save-state')).toHaveText('Saved locally')
+  await page.locator('#settings summary').click()
+  await page.locator('#new').click()
+  await expect(page.locator('.track')).toHaveCount(1)
+  await expect(page.locator('#save-state')).toHaveText('Saved locally')
+  // The page starts again on the small project, so the sample is not loaded yet.
+  await page.reload()
+  await expect(page.locator('#play')).toBeEnabled()
+  await expect(page.locator('.track')).toHaveCount(1)
+  await page.keyboard.press('Space')
+  await expect(page.locator('#position')).not.toHaveText('01.1.1')
+  await page.keyboard.press('Space')
+
+  await page.locator('#settings summary').click()
+  await page.locator('#open').click()
+  await page.getByRole('button', { name: 'Open Glass Prelude' }).click()
+  await expect(page.locator('.track')).toHaveCount(6)
+  await expect(page.locator('#sounds-note')).toBeHidden()
+  await page.locator('.track').nth(5).click()
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click()
+  await expect(page.locator('#sample-file-note')).toHaveText('Vox Hit.wav · 1.00 s · kept in this browser')
+  check()
+})
+
 test('an audio file dropped on the Arranger becomes a track that plays from this browser, also after a reload',
   async ({ page }) => {
     const check = await open(page)
