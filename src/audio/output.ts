@@ -13,10 +13,10 @@ import type { Engine } from './transport.ts'
 const interval = 0.04
 const latency = 0.05
 
-/** Clicks: none, only during a count-in, or on every beat while recording. */
+/** What a take asks for: no clicks, clicks only during its count-in, or on every beat while recording. */
 export type Clicks = 'off' | 'count' | 'all'
-// A click on each beat, the first one higher. It is stacked with the mix only while recording, so it never reaches
-// the source or an export.
+// A click on each beat, the first one higher. It is stacked with the mix only here, so it never reaches the source
+// or an export.
 const clickPattern = () => note(mini('c6 g5 g5 g5')).s('sine').decay(0.05).sustain(0).release(0.01).gain(0.5).orbit(15)
   .withValue(value => ({ ...value, click: true }))
 
@@ -31,6 +31,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   // Notes before this cycle stay silent while a count-in plays the bar before it.
   let begin = -Infinity
   let clicks: Clicks = 'off'
+  // The metronome clicks on every beat, whatever a take asks for, and stays on when the take ends.
+  let metronome = false
   // Which bar plays in each cycle while the transport loops over part of the project.
   let route: ((cycle: number) => number) | undefined
   // Whether the mix can change from one cycle to the next, as it does while a take overdubs.
@@ -90,7 +92,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
         const cycle = origin + Number(event.whole.begin)
         anchor = { cycle, time }
         const click = (event.value as { click?: boolean }).click
-        if (cycle < end && (click ? clicks === 'all' || cycle < begin : cycle >= begin)) {
+        if (cycle < end && (click ? metronome || clicks === 'all' || cycle < begin : cycle >= begin)) {
           openDuckTarget(event.value)
           void webaudioOutput(event, time, speed).catch(report)
         }
@@ -114,12 +116,18 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       const whole = mix()
       music = route ? alongRoute(() => whole, route) : whole
     }
-    void clock.setPattern((clicks === 'off' ? music : stack(music, clickPattern())).early(origin)).catch(report)
+    void clock.setPattern((metronome || clicks !== 'off' ? stack(music, clickPattern()) : music).early(origin)).catch(report)
   }
 
   function setClicks(next: Clicks) {
     if (next === clicks) return
     clicks = next
+    refresh()
+  }
+
+  function setMetronome(next: boolean) {
+    if (next === metronome) return
+    metronome = next
     refresh()
   }
 
@@ -206,7 +214,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   }
 
   return {
-    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, setLayered, cycleAt, timeAt,
+    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, setMetronome, setLayered, cycleAt, timeAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */

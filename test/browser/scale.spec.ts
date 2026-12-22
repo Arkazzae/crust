@@ -60,6 +60,23 @@ test('screens up to 1440 × 900 keep the reference size', async ({ page }) => {
   }
 })
 
+test('the transport, the volume and the tabs never cover each other', async ({ page }) => {
+  await open(page, 1440, 900)
+  for (const width of [320, 354, 355, 375, 390, 430, 500, 501, 541, 600, 601, 768, 900, 901, 1024, 1121, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const over = await page.evaluate(() => {
+      const names = ['.brand', '.switches', '.lcd', '.output', '.views']
+      const boxes = names.map(name => document.querySelector(name)!.getBoundingClientRect())
+      const covered = (a: DOMRect, b: DOMRect) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5
+      return boxes.flatMap((a, i) => [
+        ...a.left < 0 || a.right > innerWidth ? [`${names[i]} leaves the screen`] : [],
+        ...boxes.slice(i + 1).flatMap((b, j) => covered(a, b) ? [`${names[i]} covers ${names[i + 1 + j]}`] : []),
+      ])
+    })
+    expect(over, `at ${width}px`).toEqual([])
+  }
+})
+
 test('the footer fits its buttons on tablets and laptops, with labels where they fit', async ({ page }) => {
   await open(page, 1440, 900)
   for (const [width, labels] of [[1024, true], [941, true], [940, false], [834, false]] as const) {
