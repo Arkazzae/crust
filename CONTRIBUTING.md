@@ -29,6 +29,8 @@ npx playwright test --project=webkit
 
 The browser tests start a preview of the production build. Rebuild after a change. `npm run test:browser` runs them in Chromium. The other two lines run the same tests in the engines behind Firefox and Safari, which takes longer. Each PR runs all three. When a test passes in one engine only, fix Crust or state in the test what the engine cannot do. Use `npm run preview` to try it manually. Check the transport at desktop and phone widths, including pause, seeking and resuming after resize.
 
+Those tests hand keys straight to the page. `test/window` presses them in a real browser window instead, to see which ones the browser keeps for itself, such as Ctrl+W. It needs Linux with a window manager and `xdotool`, so CI runs it on a virtual display.
+
 For Code changes, open Studio with the network panel visible. Check that the first visit to **Code** requests Monaco and its worker, then try the [Cutoff round trip](docs/implementation-plan.md#start-with-one-knob). The editor is a large, separate dynamic import. Vite reports its size at build time.
 
 The build writes a static site to `dist/`. Serve the complete directory over HTTP on localhost or HTTPS on a host. Keep `crust-source.zip` beside `index.html`. When adding a runtime dependency, include its notices in [the source archive](scripts/source.ts).
