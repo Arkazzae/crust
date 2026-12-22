@@ -272,6 +272,27 @@ test('files that cannot be samples are refused with a reason', async ({ page }) 
   check()
 })
 
+test('a sample survives a reload in a browser that stores bytes but no files', async ({ page }) => {
+  // What Safari does in a private window.
+  await page.addInitScript(() => {
+    const { prototype } = IDBObjectStore
+    const put = prototype.put
+    prototype.put = function (value, ...key) {
+      if ((value as { blob?: unknown } | null)?.blob) throw new DOMException('No files here.', 'DataCloneError')
+      return put.call(this, value, ...key)
+    }
+  })
+  const check = await open(page)
+  await addVox(page)
+  await expect(page.locator('#save-state')).toHaveText('Saved locally')
+  await page.reload()
+  await page.locator('.track').nth(5).click()
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click()
+  await expect(page.locator('#sample-file-note')).toHaveText('Vox Hit.wav · 1.00 s · kept in this browser')
+  await expect(page.locator('#sounds-note')).toBeHidden()
+  check()
+})
+
 test('projects saved before samples existed open after the storage upgrade', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('#save-state')).toHaveText('Saved locally')
