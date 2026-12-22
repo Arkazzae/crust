@@ -135,9 +135,11 @@ export function mountLive(session: Session, actions: LiveActions) {
 
   async function ready() {
     if (actions.audio.live) return true
-    // A MIDI message is no gesture, so the browser may keep audio off until the page is clicked once.
+    // A MIDI message is no gesture, so the browser may keep audio off until the page is clicked once. After a click
+    // audio is only slow to start, and the note waits for it as long as its key is down.
+    const unlocked = actions.audio.unlock().catch(() => {})
     const timeout = new Promise(resolve => setTimeout(resolve, 600))
-    await Promise.race([actions.audio.unlock().catch(() => {}), timeout])
+    await (navigator.userActivation?.hasBeenActive ? unlocked : Promise.race([unlocked, timeout]))
     if (actions.audio.live) return true
     say('Click anywhere in Crust once, so the browser lets it play sound.')
     return false
