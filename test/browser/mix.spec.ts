@@ -134,6 +134,45 @@ test('an export holds a long note while more notes than the voice limit come and
   check()
 })
 
+// A short note once a bar, so what is heard between two of them is the space alone.
+const spacious = (size: string) => `// Space
+setcpm(30)
+stack(
+  // Tick
+  note("<[c4 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]>").s("sine").decay(0.05).sustain(0).release(0.02).room(0.9)${size}
+)
+`
+
+test('a short export has its reverb from the first note, and a larger space rings longer', async ({ page }) => {
+  const check = await open(page)
+  const levels: number[][][] = []
+  for (const size of ['.roomsize(0.3)', '', '.roomsize(8)']) {
+    await importSource(page, 'Space', spacious(size))
+    levels.push(await beats(page, await exportDuck(page, 'mix')))
+  }
+  const [small, usual, large] = levels
+  // Just before the second beat, then just before the fourth.
+  expect(small[0][1]).toBeLessThan(1e-4)
+  expect(usual[0][1]).toBeGreaterThan(1e-3)
+  expect(large[3][1]).toBeGreaterThan(usual[3][1] * 10)
+  check()
+})
+
+test('tracks that ask one bus for different sizes still export, and the latest note decides', async ({ page }) => {
+  const check = await open(page)
+  const both = (first: number, second: number) => spacious(`.roomsize(${first}),
+  // Other
+  note("<[c4 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~]>").s("sine").decay(0.05).sustain(0).release(0.02).room(0.3).roomsize(${second})`)
+  const levels: number[] = []
+  for (const [first, second] of [[8, 0.3], [0.3, 8]]) {
+    await importSource(page, 'Space', both(first, second))
+    levels.push((await beats(page, await exportDuck(page, 'mix')))[0][1])
+  }
+  expect(levels[0]).toBeLessThan(1e-3)
+  expect(levels[1]).toBeGreaterThan(1e-2)
+  check()
+})
+
 test('a strip moves a track to another bus, sends to space and flags clashing echo times', async ({ page }) => {
   const check = await open(page)
   await page.locator('#mixer-toggle').click()
