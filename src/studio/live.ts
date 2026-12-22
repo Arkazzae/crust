@@ -16,7 +16,7 @@ import type { Parameter } from '../project/read.ts'
 import { isOwnName } from '../project/samples.ts'
 import { isHit, sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
-import { create, get } from './dom.ts'
+import { create, get, keyTarget } from './dom.ts'
 import { onLearn, type LearnTarget } from './learn.ts'
 
 /**
@@ -446,7 +446,7 @@ export function mountLive(session: Session, actions: LiveActions) {
       return
     }
     if (!prefs.keyboard || event.metaKey || event.ctrlKey || event.altKey || event.isComposing) return
-    if (document.querySelector('dialog[open]') || get('studio').hidden || typing(event.target)) return
+    if (document.querySelector('dialog[open]') || get('studio').hidden || typing(keyTarget(event))) return
     const code = event.code
     const note = keyNote(code, octave())
     if (isNoteKey(code)) {
