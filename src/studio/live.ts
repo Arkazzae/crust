@@ -186,7 +186,31 @@ export function mountLive(session: Session, actions: LiveActions) {
     else lift(key, stamp)
   }
 
+  // A note heard while it is placed or clicked in the piano roll. It is short, one at a time, and no part of a take.
+  let heard: { id: number, release: number, timer: ReturnType<typeof setTimeout> } | undefined
+  let asked = 0
+  function hush() {
+    if (!heard) return
+    clearTimeout(heard.timer)
+    noteOff(heard.id, heard.release)
+    heard = undefined
+  }
+  async function hear(note: number, level: number) {
+    const index = session.selected
+    const track = session.project.tracks[index]
+    if (!track || !inRange(note) || !actions.playable(track)) return
+    const turn = ++asked
+    if (!actions.audio.live) await actions.audio.unlock().catch(() => {})
+    // Another note was asked for, or the track changed, while audio started.
+    if (turn !== asked || !actions.audio.live || session.project.tracks[index]?.id !== track.id) return
+    hush()
+    const { id } = noteOn(liveValue(index, note, level), session.project.cps, oneShot(index, track.synth))
+    heard = { id, release: releaseOf(index, track.synth), timer: setTimeout(hush, 260) }
+    actions.sounding()
+  }
+
   function silence() {
+    hush()
     for (const key of [...held.keys()]) lift(key)
     pedal.clear()
     allNotesOff()
@@ -541,6 +565,7 @@ export function mountLive(session: Session, actions: LiveActions) {
     render,
     /** Release every live note. */
     silence,
+    hear,
     /** Before an export takes the audio context: end every note and gesture, and forget the voices. */
     release() {
       for (const gesture of [...gestures.values()]) finish(gesture)

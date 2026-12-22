@@ -75,9 +75,9 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | Swap two bars / copy one over another | Drag a clip / hold Alt while dragging. Alt + arrow / Alt + Shift + arrow |
 | Move a track to another place | Drag its header, press Alt + ↑ / ↓ on its name, or right-click it |
 | Copy, paste or clear a bar | Arranger buttons, Ctrl+C / Ctrl+V (⌘ on Mac) or Delete |
-| Switch a step on or off | Click a key or a piano roll cell, or press Enter |
+| Switch a step on or off | Click a key, or press Enter on a key or a piano roll cell |
 | Tune a step | Drag a key up or down, or press ↑ / ↓. Shift or Page Up / Page Down moves an octave |
-| Hold a note longer | Drag right from a piano roll cell, or press Shift + ← / → on a key or cell |
+| Hold a note longer | Drag its right end in the piano roll, or press Shift + ← / → on a key or cell |
 | Stack a chord | Click more pitches on the first step of a note in the piano roll, up to four |
 | Set how hard a note plays | Drag across the **VEL** lane under the piano roll, or press ↑ / ↓ on a handle. Page Up / Page Down moves 25%, Home and End go to 0% and 100% |
 | Change the project length | Choose 1 to 32 bars in the menu next to the time. Removing bars with notes asks first |
@@ -85,6 +85,23 @@ Each track shows the bars of the project, eight in the demo. Click a clip to cue
 | Open a bar in the piano roll | Double-click its clip. A rule opens in Code |
 | Bar tools for one clip | Right-click it, or press Shift + F10 on a focused clip |
 | Resize the track headers, the rows or the lower panel | Drag the edge, or focus it and press the arrows. Double-click an edge to fit the window again |
+
+### Piano roll
+
+With a mouse or a pen the piano roll works like the one in FL Studio.
+
+| Action | Control |
+| --- | --- |
+| Place a note | Click an empty place. It is as long as the last note you placed, stretched or clicked. Drag right before you let go to set another length |
+| Move a note | Drag it, or press Alt + an arrow on its cell. A chord changes step together, and one tone changes pitch by itself |
+| Copy a note | Hold Shift and drag it |
+| Make a note longer or shorter | Drag its right end |
+| Remove notes | Right-click one, drag across several with the right button, or press Delete |
+| Hear a pitch | Click a key on the left. Notes sound as you place them while playback is stopped |
+| See more of the keyboard | Scroll, or hold Ctrl (⌘ on Mac) and scroll to change the height of the rows |
+| Fill the Studio with it | **Enlarge**. Esc or **Smaller** brings the arrangement back |
+
+The roll shows one bar at a time. A right-click on an empty place opens the menu of the bar.
 
 ### Loop over a few bars
 
@@ -100,7 +117,7 @@ Choosing bars turns **Loop** on and moves the cue into them. While they loop, **
 
 The range belongs to this tab, like mute and solo. It is not in the Strudel source or an export, and another project opens without one. A track that plays as a rule repeats what it plays the first time round.
 
-On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to choose a pitch. The Arranger buttons copy, paste and clear bars.
+On a touch screen, tap a clip to cue it and a key to switch its step. Tap a piano roll cell to place a note or take it away. The Arranger buttons copy, paste and clear bars.
 
 Studio edits steps only in tracks written like the demo: bracketed bars inside `<…>`, one for each bar of the project, each with 16 or 32 steps. A step is a pitch, a chord of up to four pitches such as `[c4,e4,g4]`, a hold (`_`) that continues the note before it in the same bar, or a rest (`~`). A `.velocity("<…>")` call right after `note(…)` has the same bars and steps, with a number from 0 to 1 where each note starts. Studio writes it with the first softer note and takes it out when every note is back at 1. Other patterns stay playable, and their steps are read-only. **Edit in Code** opens their source.
 

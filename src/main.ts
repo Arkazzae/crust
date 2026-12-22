@@ -134,6 +134,7 @@ async function openStudio() {
     mixed: () => mixer?.render(),
     shown: () => barShown(),
     settle: () => recorder.finish(),
+    hear: (pitch, level) => live.hear(pitch, level),
   })
   mixer = mountMixer(session, mix, {
     select: index => timeline.select(index),
@@ -631,7 +632,7 @@ async function openStudio() {
       if (event.key === 'Escape') closeMenu()
       return
     }
-    if (event.key === 'Escape' && closeDrawer()) return
+    if (event.key === 'Escape' && (closeDrawer() || timeline.escapeRoll())) return
     // [ and ] step through the presets of the device on show, also while a menu has focus.
     if ((event.key === '[' || event.key === ']') && !event.shiftKey && !get('studio').hidden && !get('devices').hidden) {
       event.preventDefault()

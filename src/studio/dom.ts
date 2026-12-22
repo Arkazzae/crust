@@ -45,11 +45,13 @@ import keyboard from '@phosphor-icons/core/assets/regular/keyboard.svg?raw'
 import rec from '@phosphor-icons/core/assets/fill/record-fill.svg?raw'
 import metronome from '@phosphor-icons/core/assets/regular/metronome.svg?raw'
 import mic from '@phosphor-icons/core/assets/regular/microphone.svg?raw'
+import enlarge from '@phosphor-icons/core/assets/regular/arrows-out-simple.svg?raw'
+import shrink from '@phosphor-icons/core/assets/regular/arrows-in-simple.svg?raw'
 
 const icons = {
   add, open, rename, upload, code, file, undo, redo, download, gear, down, left, right, play, pause, stop, repeat,
   sound, muted, rows, sliders, keys, help, close, copy, paste, trash, follow, minus, plus, roll, power, out, faders, sidebar,
-  sine, record, waveform, guitar, sawtooth, search, check, app, keyboard, rec, mic, metronome,
+  sine, record, waveform, guitar, sawtooth, search, check, app, keyboard, rec, mic, metronome, enlarge, shrink,
 }
 
 export function initIcons() {

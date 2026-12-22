@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { score } from '../src/audio/score.ts'
 import { midiTracks } from '../src/export/notes.ts'
-import { moveNotes, readGrid, velocitiesOf, velocityCall } from '../src/project/grid.ts'
+import { carried, midi, moveNotes, readGrid, velocitiesOf, velocityCall } from '../src/project/grid.ts'
 import { readProject } from '../src/project/read.ts'
 import { createSession } from '../src/session/session.ts'
 
@@ -161,4 +161,64 @@ test('MIDI velocity follows gain and velocity, and silent notes stay out', () =>
   assert.deepEqual(part.notes.map(item => [item.pitch, item.velocity]), [[60, 32], [67, 64]])
   // A number keeps its digits. A computed one is written with two decimals.
   assert.equal(velocityCall([{ tokens: ['c4', '_', 'e4'], values: [0.456, 1, 0.1 + 0.2] }], "'"), `.velocity('<[0.456 ~ 0.3]>')`)
+})
+
+test('a note carried to another step and pitch keeps its length and velocity', () => {
+  const tokens = '[c4,e4] _ _ _ g4 _ ~ ~ a4 _ _ _ ~ ~ ~ ~'.split(' ')
+  const values = [0.5, 1, 1, 1, 0.8, 1, 1, 1, 0.3, ...Array(7).fill(1)]
+  const carry = (step: number, pitch: string, to: number, landing: string, copy = false) =>
+    carried(tokens, values, { step, pitch: midi(pitch) }, { step: to, pitch: midi(landing) }, copy)
+  const text = (result: ReturnType<typeof carried>) => result?.tokens.join(' ')
+
+  // The length comes back once there is room for it.
+  const later = carry(4, 'g4', 12, 'b4')!
+  assert.equal(text(later), '[c4,e4] _ _ _ ~ ~ ~ ~ a4 _ _ _ b4 _ ~ ~')
+  assert.equal(later.values[12], 0.8)
+  assert.equal(text(carry(8, 'a4', 6, 'a4')), '[c4,e4] _ _ _ g4 _ a4 _ _ _ ~ ~ ~ ~ ~ ~')
+  assert.equal(text(carry(8, 'a4', 14, 'a4')), '[c4,e4] _ _ _ g4 _ ~ ~ ~ ~ ~ ~ ~ ~ a4 _')
+  // Inside a longer note it ends that note.
+  assert.equal(text(carry(4, 'g4', 2, 'g4')), '[c4,e4] _ g4 _ ~ ~ ~ ~ a4 _ _ _ ~ ~ ~ ~')
+  // One tone of a chord changes pitch by itself. The chord changes step together.
+  assert.equal(text(carry(0, 'e4', 0, 'f4')), '[c4,f4] _ _ _ g4 _ ~ ~ a4 _ _ _ ~ ~ ~ ~')
+  const chord = carry(0, 'e4', 1, 'd#4')!
+  assert.equal(text(chord), '~ [c4,d#4] _ _ g4 _ ~ ~ a4 _ _ _ ~ ~ ~ ~')
+  assert.equal(chord.values[1], 0.5)
+  // On another note it joins that note, and takes its length and velocity.
+  const joined = carry(8, 'a4', 4, 'b4')!
+  assert.equal(text(joined), '[c4,e4] _ _ _ [g4,b4] _ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~')
+  assert.equal(joined.values[4], 0.8)
+  // A copy leaves the first one in place.
+  assert.equal(text(carry(4, 'g4', 6, 'g4', true)), '[c4,e4] _ _ _ g4 _ g4 _ a4 _ _ _ ~ ~ ~ ~')
+  assert.equal(text(carry(4, 'g4', 4, 'd5', true)), '[c4,e4] _ _ _ [g4,d5] _ ~ ~ a4 _ _ _ ~ ~ ~ ~')
+
+  // No note is lost: a taken pitch and a full chord refuse it.
+  assert.equal(carry(0, 'e4', 0, 'c4'), undefined)
+  assert.equal(carry(8, 'a4', 4, 'g4'), undefined)
+  assert.equal(carry(4, 'g4', 4, 'g4', true), undefined)
+  const full = ['[c4,d4,e4,f4]', 'g4', ...Array(14).fill('~')]
+  assert.equal(carried(full, Array(16).fill(1), { step: 1, pitch: midi('g4') }, { step: 0, pitch: midi('g4') }), undefined)
+  assert.equal(carried(tokens, values, { step: 5, pitch: midi('g4') }, { step: 6, pitch: midi('g4') }), undefined)
+})
+
+test('a dragged note is heard and written with its velocity, as one undo step', () => {
+  const text = track(bars(lead), bars('0.5 ~ .25 ~ 1.0 ' + rests(11)))
+  const session = createSession(text)
+  const gesture = session.beginNotes(0, 0)
+  const next = carried(gesture.initial, session.velocitiesAt(0, 0), { step: 2, pitch: midi('e4') }, { step: 8, pitch: midi('d4') })!
+  gesture.move(next.tokens, next.values)
+  assert.equal(session.velocitiesAt(0, 0)[8], 0.25)
+  assert.deepEqual(session.audibleTracks[0].events.map(event => `${event.note}@${event.velocity}`), ['c4@0.5', 'g4@1', 'd4@0.25'])
+  assert.equal(session.project.source, text)
+  gesture.finish()
+  assert.deepEqual(events(session.project.source), ['c4@0.5', 'g4@1', 'd4@0.25'])
+  assert.match(session.project.source, /\.velocity\("<\[0\.5 ~ ~ ~ 1\.0 ~ ~ ~ 0\.25 /)
+  session.undo()
+  assert.equal(session.project.source, text)
+  assert.equal(session.canUndo, false)
+
+  const dropped = session.beginNotes(0, 0)
+  dropped.move(next.tokens, next.values)
+  dropped.cancel()
+  assert.equal(session.velocitiesAt(0, 0)[2], 0.25)
+  assert.equal(session.project.source, text)
 })
