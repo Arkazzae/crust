@@ -185,3 +185,21 @@ test('Aura writes repeats and size once they change, and Sway moves a band of th
   await page.locator('#stop').click()
   await check()
 })
+
+test('dials keep clear of each other, also between two open side panels', async ({ page }) => {
+  const check = await open(page)
+  await page.getByRole('button', { name: 'Inspector', exact: true }).click()
+  await page.keyboard.press('/')
+  await expect(page.locator('#browser')).toBeVisible()
+  for (const width of [1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const [device, count] of [['Prism', 3], ['Sway', 4], ['Aura', 5]] as const) {
+      await page.locator('#choices').getByRole('button', { name: device, exact: true }).click()
+      const dials = page.locator('#readings .dial')
+      await expect(dials).toHaveCount(count)
+      const boxes = await dials.evaluateAll(all => all.map(dial => dial.getBoundingClientRect()).map(({ left, right }) => ({ left, right })))
+      for (let i = 1; i < count; i++) expect(boxes[i].left, `${device} at ${width}`).toBeGreaterThan(boxes[i - 1].right)
+    }
+  }
+  await check()
+})
