@@ -136,18 +136,27 @@ function blobStore(db: IDBDatabase): BlobStore {
     tx.oncomplete = () => resolve(result())
     tx.onabort = tx.onerror = () => reject(tx.error ?? new Error('Could not store the sample.'))
   })
+  const write = (record: { hash: string } & ({ blob: Blob } | { bytes: ArrayBuffer, type: string })) => run('readwrite', store => {
+    store.put({ ...record, added: Date.now() })
+    return () => undefined
+  })
   return {
-    put: (hash, blob) => run('readwrite', store => {
-      store.put({ hash, blob, added: Date.now() })
-      return () => undefined
-    }),
+    async put(hash, blob) {
+      try {
+        await write({ hash, blob })
+      } catch {
+        // Safari keeps no files in a private window, but it keeps their bytes.
+        await write({ hash, bytes: await blob.arrayBuffer(), type: blob.type })
+      }
+    },
     get: hashes => run('readonly', store => {
       const found = new Map<string, Blob>()
       for (const hash of new Set(hashes)) {
         const request = store.get(hash)
         request.onsuccess = () => {
-          const blob = (request.result as { blob?: unknown } | undefined)?.blob
+          const { blob, bytes, type } = (request.result ?? {}) as { blob?: unknown, bytes?: unknown, type?: string }
           if (blob instanceof Blob) found.set(hash, blob)
+          else if (bytes instanceof ArrayBuffer) found.set(hash, new Blob([bytes], { type }))
         }
       }
       return () => found
