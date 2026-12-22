@@ -226,10 +226,15 @@ test('dragged sizes scale with the screen and step aside on a phone', async ({ p
   await page.keyboard.press('ArrowRight')
   const panel = (await box(devices)).height
   const column = (await box(caption)).width
+  const root = () => page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize))
+  const small = await root()
 
   await page.setViewportSize({ width: 2160, height: 1350 })
-  expect((await box(devices)).height).toBeCloseTo(panel * 1.5, 0)
-  expect((await box(caption)).width).toBeCloseTo(column * 1.5, 0)
+  // Firefox rounds the scale itself, to 23.97 px here.
+  const scale = await root() / small
+  expect(scale).toBeCloseTo(1.5, 2)
+  expect((await box(devices)).height).toBeCloseTo(panel * scale, 0)
+  expect((await box(caption)).width).toBeCloseTo(column * scale, 0)
 
   // A phone stacks the panels and keeps its own sizes.
   await page.setViewportSize({ width: 375, height: 812 })

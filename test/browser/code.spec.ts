@@ -122,7 +122,10 @@ test('applying a different track list updates Studio, device availability and te
   await page.goto('./')
   await openCode(page)
   await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.insertText('setcpm(30)\nnote("~").s("sine")')
+  // One line at a time. Firefox's test driver enters a line break in the text twice.
+  await page.keyboard.insertText('setcpm(30)')
+  await page.keyboard.press('Enter')
+  await page.keyboard.insertText('note("~").s("sine")')
   await page.locator('#apply').click()
   await page.locator('#studio-tab').click()
   await expect(page.locator('.track')).toHaveCount(1)

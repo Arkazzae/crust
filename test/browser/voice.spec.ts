@@ -39,7 +39,8 @@ async function loopback(page: Page) {
       if (args[0] instanceof AudioDestinationNode && this.context instanceof Native) connect.call(this, tap(this.context).input)
       return result
     } as typeof AudioNode.prototype.connect
-    navigator.mediaDevices.getUserMedia = async () => {
+    // On the prototype, because WebKit can make the object anew and lose what was set on it.
+    MediaDevices.prototype.getUserMedia = async () => {
       if (scope.denied) throw new DOMException('Permission denied', 'NotAllowedError')
       if (!latest) throw new DOMException('No input', 'NotFoundError')
       const destination = new MediaStreamAudioDestinationNode(latest)
@@ -47,7 +48,7 @@ async function loopback(page: Page) {
       scope.streams.push(destination.stream)
       return destination.stream
     }
-    navigator.mediaDevices.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'loop', groupId: 'loop', label: 'Loopback' }] as MediaDeviceInfo[]
+    MediaDevices.prototype.enumerateDevices = async () => [{ kind: 'audioinput', deviceId: 'loop', groupId: 'loop', label: 'Loopback' }] as MediaDeviceInfo[]
   })
 }
 

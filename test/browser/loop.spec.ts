@@ -208,7 +208,8 @@ test('a shorter project trims the range, and another project starts without one'
 test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } })
 
-  test('a finger drags an end of the bracket', async ({ page }) => {
+  test('a finger drags an end of the bracket', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can drag a finger from a test.')
     const check = await open(page)
     const { at, top } = await ruler(page)
     const client = await page.context().newCDPSession(page)

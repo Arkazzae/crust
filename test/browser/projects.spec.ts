@@ -175,15 +175,18 @@ test('blocked storage keeps imports, exports and project switching usable for th
   await expect(page.locator('#title')).toHaveText('Glass Prelude')
 })
 
-test('a recovered draft can still be exported and reverted when Monaco fails to load', async ({ page }) => {
-  await page.goto('./')
-  await page.locator('#code-tab').click()
-  await expect(page.locator('.monaco-editor')).toBeVisible()
-  await page.keyboard.insertText('99999')
-  await expect(page.locator('#apply')).toBeEnabled()
-  await saved(page)
+test('a recovered draft can still be exported and reverted when Monaco fails to load', async ({ page: first, browser }) => {
+  await first.goto('./')
+  await first.locator('#code-tab').click()
+  await expect(first.locator('.monaco-editor')).toBeVisible()
+  await first.keyboard.insertText('99999')
+  await expect(first.locator('#apply')).toBeEnabled()
+  await saved(first)
+  // The same storage without the browser's cache, because WebKit would not ask for the file again.
+  const context = await browser.newContext({ storageState: await first.context().storageState({ indexedDB: true }) })
+  const page = await context.newPage()
   await page.route(/\/monaco-[^/]+\.js$/, route => route.abort())
-  await page.reload()
+  await page.goto('./')
   await expect(page.locator('#loading')).toContainText('Export or revert')
   expect(await download(page, 'export-draft')).toBe(demo.replace('.lpf(3400)', '.lpf(99999)'))
   await page.locator('#revert').click()
@@ -192,6 +195,7 @@ test('a recovered draft can still be exported and reverted when Monaco fails to 
   await page.reload()
   await expect(cutoff(page)).toHaveValue('3400')
   await expect(page.locator('#code-tab')).not.toHaveClass(/dirty/)
+  await context.close()
 })
 
 test('a stale tab keeps a local copy for export instead of replacing a newer edit', async ({ page, context }) => {

@@ -1,9 +1,13 @@
 import { test, expect } from '@playwright/test'
 
-// Chromium's own test microphone, through the browser's real permission and device calls. It plays a beep.
+// Each browser's own test microphone, through its real permission and device calls. WebKit has one when the permission
+// is granted. The other two need it switched on.
 test.use({
-  permissions: ['microphone'],
-  launchOptions: { args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] },
+  permissions: async ({ browserName }, use) => use(browserName === 'firefox' ? [] : ['microphone']),
+  launchOptions: [async ({ browserName }, use) => use({
+    args: browserName === 'chromium' ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] : [],
+    firefoxUserPrefs: { 'media.navigator.streams.fake': true, 'media.navigator.permission.disabled': true },
+  }), { scope: 'worker' }],
 })
 
 test('the browser microphone opens with its name, records a bar onto a new track and closes', async ({ page }) => {

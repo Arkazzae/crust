@@ -41,6 +41,17 @@ function fakeMidi(page: Page, names = ['Test Keys']) {
   }, names)
 }
 
+/** Allow MIDI before the page asks. Only Chromium's test driver knows the permission, so elsewhere the page is told so. */
+async function allowMidi(page: Page, browserName: string) {
+  if (browserName === 'chromium') return page.context().grantPermissions(['midi'])
+  await page.addInitScript(() => {
+    const { query } = Permissions.prototype
+    Permissions.prototype.query = function (descriptor) {
+      return descriptor.name as string === 'midi' ? Promise.resolve({ state: 'granted' } as PermissionStatus) : query.call(this, descriptor)
+    }
+  })
+}
+
 const midi = (page: Page, bytes: number[], id = '1') =>
   page.evaluate(([data, port]) => (window as unknown as Fake).midi(data, port), [bytes, id] as const)
 
@@ -153,8 +164,8 @@ test('a MIDI keyboard plays the selected track live, with its release, and write
   await check()
 })
 
-test('MIDI learn links a knob to a dial, one revision per turn, and the project keeps the link', async ({ page }) => {
-  await page.context().grantPermissions(['midi'])
+test('MIDI learn links a knob to a dial, one revision per turn, and the project keeps the link', async ({ page, browserName }) => {
+  await allowMidi(page, browserName)
   await fakeMidi(page)
   const check = await open(page)
   await connect(page)
@@ -244,8 +255,8 @@ test('MIDI learn links a knob to a dial, one revision per turn, and the project 
   await check()
 })
 
-test('the Live dialog plays from one chosen input, and finds it again when it comes back', async ({ page }) => {
-  await page.context().grantPermissions(['midi'])
+test('the Live dialog plays from one chosen input, and finds it again when it comes back', async ({ page, browserName }) => {
+  await allowMidi(page, browserName)
   await fakeMidi(page, ['Test Keys', 'Pads'])
   const check = await open(page)
   await connect(page)
