@@ -6,6 +6,7 @@ import type { LoopRange } from '../audio/route.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
 import { button, create, get, pad, pressed } from './dom.ts'
 import { scale } from './scale.ts'
+import { noteBoxes } from './clip.ts'
 import { mountKeys, type BarEditor } from './keys.ts'
 import { mountRoll } from './roll.ts'
 import { bindFader } from './fader.ts'
@@ -25,9 +26,10 @@ export function timeLabel(position: number, bpm: number, elapsed: boolean) {
   return `${pad(Math.floor(position) + 1)}.${1 + Math.floor(index / 4)}.${1 + index % 4}`
 }
 
-function pitch(note: string) {
-  const offset = [9, 11, 0, 2, 4, 5, 7][note.charCodeAt(0) - 97]
-  return Number(note.at(-1)) * 12 + offset + Number(note.includes('#')) - Number(note[1] === 'b')
+/** A track colour part of the way to white, so small notes stand out from their clip. */
+function lighter(color: string, part = 0.45) {
+  const parts = [1, 3, 5].map(at => parseInt(color.slice(at, at + 2), 16))
+  return `rgb(${parts.map(value => Math.round(value + (255 - value) * part)).join(' ')})`
 }
 
 // Paint the lane once per resize. A separate DOM playhead tracks the audio clock.
@@ -41,39 +43,28 @@ function paint(canvas: HTMLCanvasElement, track: Voice, color: string, bars: num
   c.scale(density, density)
   // Marks keep their weight on a magnified interface.
   const u = scale()
-  const pitches = track.events.map(e => pitch(e.note))
-  const low = Math.min(...pitches)
-  const span = Math.max(...pitches) - low
-  const unit = w / bars
-  for (const [i, event] of track.events.entries()) {
-    const x = event.start * unit
-    const y = h * (span ? 0.77 - (pitches[i] - low) / span * 0.54 : 0.5)
-    const length = event.duration * unit
-    c.fillStyle = event.taken ? taken : color
-    if (isHit(track.synth, track.controls)) {
-      const tail = Math.min(unit / 2, length * 3)
+  if (isHit(track.synth, track.controls)) {
+    const unit = w / bars
+    for (const event of track.events) {
+      c.fillStyle = event.taken ? taken : color
+      const x = event.start * unit
+      const tail = Math.min(unit / 2, event.duration * unit * 3)
       for (let k = u; k < tail; k += 2 * u) {
         const height = h * 0.84 * Math.exp(-3.7 * k / tail) * (0.7 + 0.3 * Math.sin(k / u))
         c.fillRect(x + k, (h - height) / 2, 1.3 * u, height)
       }
-    } else if (track.synth === 'sine') {
-      const width = Math.max(2 * u, length * 4)
-      c.beginPath()
-      c.moveTo(x + u, y - 6 * u)
-      c.lineTo(x + width * 0.67, y - 6 * u)
-      c.quadraticCurveTo(x + width, y - 6 * u, x + width, y + 5 * u)
-      c.lineTo(x + u, y + 5 * u)
-      c.fill()
-    } else if (track.synth === 'sawtooth') {
-      c.fillRect(x, y - 2 * u, length, 4 * u)
-    } else {
-      const width = Math.max(1.3 * u, length * 0.55)
-      c.fillRect(x, y - h * 0.1, width, h * 0.2)
-      c.globalAlpha = 0.38
-      c.fillRect(x + width, y - h * 0.04, width * 0.6, h * 0.08)
-      c.globalAlpha = 1
     }
+    return
   }
+  const bright = lighter(color)
+  noteBoxes(track.events, w, h, bars, u).forEach((box, i) => {
+    const { taken: fresh, velocity } = track.events[i]
+    c.fillStyle = fresh ? taken : bright
+    // A softer note is fainter, and still there to see.
+    c.globalAlpha = 0.65 + 0.35 * velocity
+    c.fillRect(box.x, box.y, box.width, box.height)
+  })
+  c.globalAlpha = 1
 }
 
 /** The bars playback loops over. */
@@ -239,6 +230,7 @@ function row(track: Voice, i: number) {
   header.style.setProperty('--tint', color)
   lane.style.setProperty('--tint', color)
   const name = button(track.name, track.name, () => {})
+  name.title = `${track.name} · Drag to move the track, or press Alt with ↑ or ↓.`
   name.className = 'track-name'
   name.prepend(create('span', '', pad(i + 1)))
   const mute = button('M', 'Mute ' + track.name, () => {})
@@ -295,6 +287,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   let swallow = false
   let drag: { id: number, from: Slot, clip: HTMLElement, x: number, y: number, moved: boolean, target?: HTMLElement } | undefined
   let rows: Row[] = []
+  // A header on its way to another place. The gap counts the tracks above the line where it would land.
+  let haul: { id: number, from: number, held: HTMLElement, y: number, moved: boolean, gap?: number } | undefined
   // A track as a take that is still recording would leave it. It is only on show: the project changes when it ends.
   let take: Voice | undefined
   const resize = new ResizeObserver(entries => {
@@ -372,8 +366,8 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   }
 
   function fill(item: Row) {
-    const hint = item.voice.grid ? 'Click to cue, double-click to edit. Drag to move, hold Alt to copy.'
-      : 'Click to cue. Double-click to edit this rule in Code.'
+    const hint = item.voice.grid ? 'Click to show it, and to cue it while stopped. Double-click to edit. Drag to move, hold Alt to copy.'
+      : 'Click to show it, and to cue it while stopped. Double-click to edit this rule in Code.'
     item.clips.forEach((clip, bar) => {
       clip.classList.toggle('filled', item.voice.events.some(e => Math.floor(e.start) === bar))
       clip.classList.toggle('fixed', !item.voice.grid)
@@ -495,9 +489,92 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     root.classList.remove('moving')
   }
 
+  /** Move a track to another place among the tracks and keep it selected. */
+  function moveTrack(from: number, to: number) {
+    if (from === to || !rows[from] || !rows[to]) return
+    const { name } = session.project.tracks[from]
+    try {
+      session.moveTrack(from, to)
+      say(`Moved ${name} to place ${to + 1}`)
+    } catch (error) {
+      actions.report(error)
+    }
+  }
+
+  function endHaul() {
+    const active = haul
+    if (!active) return
+    haul = undefined
+    if (active.held.hasPointerCapture(active.id)) active.held.releasePointerCapture(active.id)
+    rows.forEach(item => [item.header, item.lane].forEach(part => part.classList.remove('carried', 'gap-above', 'gap-below')))
+    root.classList.remove('moving')
+  }
+
+  // A drag on a header moves its track. Its fader, its buttons and its lower edge keep their own drags, touch keeps
+  // scrolling, and Alt with the arrow keys and the menu do the same.
+  function bindHeader({ header, name }: Row, i: number) {
+    name.onclick = () => {
+      if (swallow) swallow = false
+      else select(i)
+    }
+    name.onkeydown = event => {
+      const delta = moves[event.key]?.[0]
+      if (!delta || !event.altKey || event.metaKey || event.ctrlKey) return
+      event.preventDefault()
+      const to = i + delta
+      if (!rows[to]) return
+      moveTrack(i, to)
+      rows[session.selected].name.focus()
+    }
+    header.onpointerdown = event => {
+      swallow = false
+      if (haul || !event.isPrimary || event.button !== 0 || event.ctrlKey || event.pointerType === 'touch' || rows.length < 2) return
+      if ((event.target as HTMLElement).closest('input, output, .row-grip, button:not(.track-name)')) return
+      // The name keeps the pointer it was pressed with, so a press that stays put is still a click on it.
+      const held = name.contains(event.target as Node) ? name : header
+      haul = { id: event.pointerId, from: i, held, y: event.clientY, moved: false }
+      held.setPointerCapture(event.pointerId)
+    }
+    header.onpointermove = event => {
+      const active = haul
+      if (active?.id !== event.pointerId) return
+      if (!active.moved && Math.abs(event.clientY - active.y) < 6) return
+      if (!active.moved) {
+        active.moved = true
+        root.classList.add('moving')
+        for (const part of [header, rows[i].lane]) part.classList.add('carried')
+      }
+      const boxes = rows.map(item => item.header.getBoundingClientRect())
+      const gap = boxes.filter(box => event.clientY > box.top + box.height / 2).length
+      // The two gaps beside the track are where it already is.
+      const next = gap === i || gap === i + 1 ? undefined : gap
+      if (next === active.gap) return
+      active.gap = next
+      rows.forEach((item, at) => [item.header, item.lane].forEach(part => {
+        part.classList.toggle('gap-above', next === at)
+        part.classList.toggle('gap-below', next === rows.length && at === rows.length - 1)
+      }))
+    }
+    header.onpointerup = event => {
+      const active = haul
+      if (active?.id !== event.pointerId) return
+      endHaul()
+      if (!active.moved) return
+      // The click that ends the drag comes before the timer, if the name is still there to get one.
+      swallow = true
+      setTimeout(() => { swallow = false })
+      if (active.gap !== undefined) moveTrack(i, active.gap > i ? active.gap - 1 : active.gap)
+    }
+    header.onpointercancel = header.onlostpointercapture = event => {
+      if (haul?.id !== event.pointerId) return
+      if (haul.moved) swallow = true
+      endHaul()
+    }
+  }
+
   // Pointer drags move clips. Touch keeps scrolling, and the toolbar and arrow keys do the same edits.
   function bind(item: Row, i: number) {
-    item.name.onclick = () => select(i)
+    bindHeader(item, i)
     item.mute.onclick = () => {
       mix.channels[i].muted = !mix.channels[i].muted
       updateMix()
@@ -516,12 +593,13 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
           swallow = false
           return
         }
-        // Choosing a clip while the loop plays keeps the keys on it, as in the mockup.
+        // Choosing a clip while the project plays shows its notes and leaves the playhead alone.
+        const playing = actions.playing()
         editor.engage()
         if (i !== selected) select(i)
         session.focusBar(bar)
         showBar()
-        actions.seek(bar)
+        if (!playing) actions.seek(bar)
       }
       clip.onkeydown = event => {
         const delta = moves[event.key]
@@ -578,6 +656,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
 
   function rebuild() {
     endDrag()
+    endHaul()
     keys.cancel()
     // A take that still fits these tracks shows itself again on the next frame.
     take = undefined
@@ -695,17 +774,17 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   zoomOut.onclick = () => setZoom(zoom / 2)
   zoomFit.onclick = () => setZoom(1)
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && drag) {
-      if (drag.moved) swallow = true
-      endDrag()
-    }
+    if (event.key !== 'Escape' || !(drag || haul)) return
+    if (drag?.moved || haul?.moved) swallow = true
+    endDrag()
+    endHaul()
   })
   pressed(followButton, follow)
   setZoom(1)
   rebuild()
 
   return {
-    select, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick, notesAt, settle, showTake,
+    select, moveTrack, rebuild, refresh, copy, paste, clear, paintMix, updateMix, pick, notesAt, settle, showTake,
     canPaste: () => !!clipboard,
     channel(index: number, key: 'muted' | 'solo') {
       mix.channels[index][key] = !mix.channels[index][key]
@@ -721,6 +800,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
     },
     cancel() {
       endDrag()
+      endHaul()
       keys.cancel()
     },
     reset() {
