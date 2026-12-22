@@ -10,8 +10,8 @@ export const polyphony = 48
 const hold = 30
 // Time to find the sound and build its nodes, as the scheduler's own lead does. SuperDough drops a note whose start the
 // audio clock has passed by the time its nodes are ready, which happens when audio has only just started and runs in
-// larger steps. A dropped note starts again with the next, longer lead.
-const leads = [0.02, 0.05, 0.1]
+// larger steps. A dropped note starts again with the next, longer lead, so a slow machine plays it late rather than never.
+const leads = [0.02, 0.05, 0.1, 0.2, 0.4]
 // The name has a hyphen, so no own sample can take it.
 const key = 'crust-live'
 
