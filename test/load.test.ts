@@ -78,14 +78,20 @@ test('tracks are ranked by what their voices and buses cost over time, and name 
   assert.deepEqual(ledger.read(), { voices: 0, tracks: [] })
 })
 
-test('tracks on one bus share its reverb, and a voice of a closed context ends without a trace', () => {
+test('tracks share the reverb they feed, and a voice of a closed context ends without a trace', () => {
   let now = 0
   const ledger = createLedger(() => now)
   const wet = { s: 'triangle', orbit: 1, room: 0.5 }
   const end = ledger.enter('a', wet)
-  ledger.enter('b', wet)
+  ledger.enter('b', { ...wet, orbit: 2, roomsize: 2 })
   now = 1
   assert.deepEqual(ledger.read().tracks.map(item => item.share), [0.5, 0.5])
+  // The third has a reverb of its own, because Pump lowers its bus.
+  ledger.enter('c', { ...wet, orbit: 3, crustOwnRoom: true })
+  now = 2
+  const [own, ...shared] = ledger.read().tracks
+  assert.equal(own.track, 'c')
+  for (const item of shared) assert.ok(item.share > 0.2 && item.share < 0.3)
   ledger.clear()
   end()
   now = 2

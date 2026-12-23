@@ -254,7 +254,7 @@ The percentage in the footer is the **Audio load**: how much of its time the bro
 - **Dropouts** counts how often the sound broke up since you pressed Play.
 - **Heaviest tracks** estimates the part of each track and names what takes the most in it, such as reverb or unison. Click a track to select it. A muted track takes nothing.
 
-A reverb takes as much as dozens of plain notes, and each bus with **Space** has its own. Tracks that share a bus share its reverb. Some sound cards give the browser no way to measure the load, and then the footer counts voices.
+A reverb takes as much as dozens of plain notes. Tracks with the same **Size** in Aura share one while they play, on any bus, so matching sizes lowers the load without changing the sound. A track that Pump lowers keeps its own. Some sound cards give the browser no way to measure the load, and then the footer counts voices.
 
 ## Sampled instruments
 

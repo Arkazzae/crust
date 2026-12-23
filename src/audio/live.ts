@@ -1,6 +1,7 @@
 import { getAudioContext, getSound, registerSound, setMaxPolyphony, superdough } from '@strudel/webaudio'
 import { openDuckTarget } from './duck.ts'
 import { watchVoices } from './probe.ts'
+import { openRoom } from './room.ts'
 
 /** Voices SuperDough plays at once in the arrangement. Live notes add to this rather than take from it. */
 export const polyphony = 48
@@ -116,6 +117,7 @@ export function noteOn(value: Record<string, unknown>, cps: number, oneShot: boo
   if (!oneShot) reserve(length + Number(value.release ?? 0))
   else setMaxPolyphony(polyphony + reserved)
   openDuckTarget(value as Parameters<typeof openDuckTarget>[0])
+  openRoom(value)
   watchVoices(String(value.s))
   return { id, time: start(id, value, length, cps, 0) }
 }

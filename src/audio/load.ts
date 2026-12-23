@@ -109,7 +109,7 @@ export function createLedger(clock: () => number) {
         for (const [key, cost] of costs) item.now[key] = item.count ? (item.now[key] ?? 0) + by * cost : 0
       }
       // SuperDough adds to the value as it plays it. What counts here is there from the start.
-      item.value = { room: value.room, roomsize: value.roomsize, orbit: value.orbit }
+      item.value = { room: value.room, roomsize: value.roomsize, orbit: value.orbit, crustOwnRoom: value.crustOwnRoom }
       add(1)
       peak = Math.max(peak, count)
       return () => { if (tracks.get(track) === item) add(-1) }
@@ -119,20 +119,21 @@ export function createLedger(clock: () => number) {
       const now = clock()
       const span = Math.max(now - from, 0.001)
       from = now
-      // A bus keeps its reverb running until the tail is over. Tracks on one bus share what it costs.
+      // A reverb runs until its tail is over. The tracks that feed one share what it costs.
       const size = (item: Playing) => Number(item.value.roomsize ?? 2)
-      const buses = new Map<unknown, Playing[]>()
+      const roomOf = ({ value }: Playing) => value.crustOwnRoom ? `bus ${value.orbit}` : value.roomsize ?? 2
+      const rooms = new Map<unknown, Playing[]>()
       for (const item of tracks.values()) {
         settle(item)
         if (Number(item.value.room) > 0 && now - item.last <= size(item) * 1.5) {
-          buses.set(item.value.orbit, [...buses.get(item.value.orbit) ?? [], item])
+          rooms.set(roomOf(item), [...rooms.get(roomOf(item)) ?? [], item])
         }
       }
       const loads = [...tracks].map(([track, item]) => {
         const costs = Object.entries(item.sum).map(([key, sum]) => [key, sum / span] as const)
         item.sum = {}
-        const bus = buses.get(item.value.orbit)
-        if (bus?.includes(item)) costs.push(['reverb', reverb(Math.max(...bus.map(size))) / bus.length])
+        const room = rooms.get(roomOf(item))
+        if (room?.includes(item)) costs.push(['reverb', reverb(Math.max(...room.map(size))) / room.length])
         const total = costs.reduce((sum, [, cost]) => sum + cost, 0)
         return { track, total, most: costs.sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'voices' }
       }).filter(item => item.total > 0).sort((a, b) => b.total - a.total)

@@ -1,4 +1,5 @@
-import { getSuperdoughAudioController, type Orbit, type Reverb } from '@strudel/webaudio'
+import { getAudioContext, getSuperdoughAudioController, type Orbit, type Reverb } from '@strudel/webaudio'
+import { roomRest } from '../project/orbits.ts'
 
 const patience = 5000
 
@@ -20,7 +21,7 @@ export async function reverbsReady() {
 }
 
 /** What a note asks of its bus, which every track on it shares. */
-type Sends = { orbit?: number, delay?: number, delaytime?: number, delayfeedback?: number, room?: number }
+type Sends = { orbit?: number, delay?: number, delaytime?: number, delayfeedback?: number, room?: number, roomsize?: number }
 
 /**
  * Echo and reverb for a render that schedules every note before it starts. SuperDough expects to be a moment ahead of
@@ -74,4 +75,102 @@ export function busesAhead(context: BaseAudioContext, cps: number) {
       delayNode.feedback.setValueAtTime(Math.min(delayfeedback, 0.98), time)
     },
   }
+}
+
+type Room = { node: Reverb, size: number, own: boolean, buses: Set<Bus>, left: number }
+type Bus = { input: AudioNode, output: AudioNode, own: boolean, room?: Room }
+
+/**
+ * Which reverb each bus feeds while playing. SuperDough gives every orbit a reverb of its own, and a reverb costs as much
+ * as dozens of voices. It adds up what goes in, so buses that ask for the same size sound the same through one. A bus
+ * that Pump lowers keeps its own, because its dips lower its reverb too.
+ */
+export function createRooms(make: (size: number, bus?: Bus) => Reverb, later: (run: () => void, seconds: number) => void) {
+  const rooms = new Set<Room>()
+
+  function open(size: number, bus: Bus) {
+    const room: Room = { node: make(size, bus.own ? bus : undefined), size, own: bus.own, buses: new Set(), left: 0 }
+    rooms.add(room)
+    return room
+  }
+
+  function leave(room: Room, bus: Bus) {
+    bus.input.disconnect(room.node)
+    if (room.buses.size) return
+    // What it holds rings out. SuperDough's tail is half as long again as the size. A bus can come back before that.
+    const left = ++room.left
+    later(() => {
+      if (!room.buses.size && room.left === left && rooms.delete(room)) room.node.disconnect()
+    }, room.size * 1.5)
+  }
+
+  return {
+    /** Send a bus to a reverb of this size. */
+    route(bus: Bus, size: number) {
+      const last = bus.room
+      if (last?.size === size && last.own === bus.own) return
+      last?.buses.delete(bus)
+      let next = bus.own ? undefined : [...rooms].find(room => room.size === size && !room.own)
+      if (!next && last?.own === bus.own && !last.buses.size) {
+        // Nothing else feeds it, so it changes its size in place, as SuperDough's does.
+        last.node.generate(size)
+        last.size = size
+        next = last
+      }
+      next ??= open(size, bus)
+      next.buses.add(bus)
+      bus.room = next
+      if (next === last) return
+      if (last) leave(last, bus)
+      bus.input.connect(next.node)
+    },
+    clear() {
+      for (const room of rooms) room.node.disconnect()
+      rooms.clear()
+    },
+  }
+}
+
+const rooms = createRooms((size, bus) => {
+  const node = getAudioContext().createReverb(size)
+  if (bus) node.connect(bus.output)
+  else getSuperdoughAudioController().output.connectToDestination(node)
+  return node
+}, (run, seconds) => setTimeout(run, seconds * 1000))
+const buses = new WeakMap<Orbit, { bus: Bus, reverb: Reverb }>()
+// A note can still be on its way when playback stops. It must not open a reverb after that.
+let generation = 0
+
+/** Give a note's bus its place among the reverbs before SuperDough plays the note, which then sees it as the bus's own. */
+export function openRoom(value: Sends & { crustOwnRoom?: boolean }) {
+  if (!(Number(value.room) > 0)) return
+  const orbit = getSuperdoughAudioController().getOrbit(value.orbit ?? 1)
+  const own = !!value.crustOwnRoom
+  const known = buses.get(orbit)
+  if (known) {
+    if (known.bus.own === own) return
+    known.bus.own = own
+    known.reverb.generate(known.reverb.duration)
+    return
+  }
+  const at = generation
+  const input = new GainNode(getAudioContext())
+  const bus: Bus = { input, output: orbit.summingNode, own }
+  // SuperDough reads the size from here and calls generate when a note asks for another one.
+  const reverb = Object.assign(input, {
+    duration: 0,
+    generate(size = roomRest) {
+      reverb.duration = size
+      if (at === generation) rooms.route(bus, size)
+    },
+  }) as unknown as Reverb
+  buses.set(orbit, { bus, reverb })
+  orbit.reverbNode = reverb
+  reverb.generate(value.roomsize)
+}
+
+/** SuperDough forgets its orbits when playback stops, and their reverbs go with them. */
+export function closeRooms() {
+  generation++
+  rooms.clear()
 }

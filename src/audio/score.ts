@@ -174,6 +174,15 @@ function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: H
   return { note, s: '~', orbit, duckorbit, duckdepth, duckonset, duckattack }
 }
 
+/**
+ * What the output needs to know about a note besides its sound, which SuperDough ignores: the track, for the load
+ * monitor, and whether Pump lowers its bus, which then needs a reverb of its own.
+ */
+export function marked<T extends object>(tracks: readonly Pick<Track, 'controls'>[], track: Pick<Voice, 'id' | 'controls'>, value: T) {
+  const lowered = tracks.some(other => other.controls.duckorbit?.value === orbitOf(track))
+  return { ...value, crustTrack: track.id, crustOwnRoom: lowered }
+}
+
 // Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.
 export function monitorMix(project: Score) {
   const defaults = () => project.tracks.map(() => ({ muted: false, solo: false }))
@@ -202,8 +211,7 @@ export function monitorMix(project: Score) {
       // At gain 0 a muted note would still cost as much as one that is heard, so it is not played at all.
       if (!audible(i)) return track.controls.duckorbit ? [track.pattern.withValue(dipOnly)] : []
       const music = sizing(heard, orbitOf(track)).length ? track.pattern : onSharedBus(playing, track).withValue(atRest)
-      // The load monitor tells voices apart by their track. SuperDough ignores the name.
-      return [music.withValue(value => ({ ...value, crustTrack: track.id }))]
+      return [music.withValue(value => marked(tracks, track, value))]
     }))
   }
   return { channels, audible, pattern, reset, update }

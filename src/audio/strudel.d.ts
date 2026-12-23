@@ -69,7 +69,7 @@ declare module '@strudel/webaudio' {
     delayNode?: AudioNode & { delayTime: AudioParam, feedback: AudioParam }
   }
   export function getSuperdoughAudioController(): {
-    output: { destinationGain: GainNode }
+    output: { destinationGain: GainNode, connectToDestination(node: AudioNode): void }
     getOrbit(orbit: number): Orbit
     nodes: Record<string, Orbit>
   }

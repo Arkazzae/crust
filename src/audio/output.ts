@@ -9,6 +9,7 @@ import { polyphony } from './live.ts'
 import { createLookahead, wake } from './lookahead.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import { createProbe, watchVoices, type Load } from './probe.ts'
+import { closeRooms, openRoom } from './room.ts'
 import { alongRoute } from './score.ts'
 import type { Engine } from './transport.ts'
 
@@ -120,6 +121,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
         const click = (event.value as { click?: boolean }).click
         if (cycle < end && (click ? metronome || clicks === 'all' || cycle < begin : cycle >= begin)) {
           openDuckTarget(event.value)
+          openRoom(event.value)
           watchVoices(event.value.s)
           void webaudioOutput(event, time, speed).catch(report)
         }
@@ -253,6 +255,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       tempos = []
       // SuperDough replaces the destination when it clears outstanding tails.
       resetGlobalEffects()
+      closeRooms()
       connect()
     },
     position() {
@@ -275,6 +278,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   async function detach() {
     clock?.stop()
     probe.detach()
+    closeRooms()
     closes++
     const loading = ready
     clock = undefined
