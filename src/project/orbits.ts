@@ -17,6 +17,11 @@ export function onOrbit<T extends Mapped>(tracks: readonly T[], orbit: number) {
   return tracks.filter(track => orbitOf(track) === orbit)
 }
 
+/** Whether a track lowers this orbit with Pump. */
+export function lowered(tracks: readonly Mapped[], orbit: number) {
+  return tracks.some(track => track.controls.duckorbit?.value === orbit)
+}
+
 /** Where Pump starts: the first other track on another orbit, a pitched sound before a drum or noise. */
 export function defaultTarget(tracks: readonly (Voice & Pick<Track, 'synth'>)[], index: number) {
   const own = orbitOf(tracks[index])
@@ -68,4 +73,23 @@ export function busClashes(tracks: readonly Mapped[]) {
 /** The tracks on a bus that set the size of its reverb, or are about to while a dial turns. */
 export function sizing<T extends Mapped & { dial?: Parameter }>(tracks: readonly T[], orbit: number) {
   return onOrbit(tracks, orbit).filter(track => track.dial === 'roomsize' || (sends(track, 'room') && track.controls.roomsize))
+}
+
+/**
+ * The size of every reverb the tracks play into. Buses with the same size share one, but a bus that Pump lowers has its
+ * own. A track that sets no size takes the one another track gives their bus.
+ */
+export function roomSizes(tracks: readonly Mapped[]) {
+  const shared = new Set<number>()
+  const own: number[] = []
+  const used = tracks.filter(track => sends(track, 'room'))
+  for (const orbit of new Set(used.map(orbitOf))) {
+    const sizes = new Set(onOrbit(used, orbit).flatMap(track => {
+      const size = track.controls.roomsize ?? sizing(tracks, orbit).at(-1)?.controls.roomsize
+      return size ? size.bars ?? [size.value] : [roomRest]
+    }))
+    if (lowered(tracks, orbit)) own.push(...sizes)
+    else for (const size of sizes) shared.add(size)
+  }
+  return [...shared, ...own]
 }

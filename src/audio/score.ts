@@ -2,7 +2,7 @@ import { note, Pattern, stack, type Hap } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { full, notesIn, readGrid, velocitiesOf, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
-import { orbitOf, roomRest, sizing } from '../project/orbits.ts'
+import { lowered, orbitOf, roomRest, sizing } from '../project/orbits.ts'
 import {
   defaultBars, limits, maxBars, readProject, soundAt, SourceError, valueAt, type Argument, type Parameter, type Track,
 } from '../project/read.ts'
@@ -179,8 +179,7 @@ function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: H
  * monitor, and whether Pump lowers its bus, which then needs a reverb of its own.
  */
 export function marked<T extends object>(tracks: readonly Pick<Track, 'controls'>[], track: Pick<Voice, 'id' | 'controls'>, value: T) {
-  const lowered = tracks.some(other => other.controls.duckorbit?.value === orbitOf(track))
-  return { ...value, crustTrack: track.id, crustOwnRoom: lowered }
+  return { ...value, crustTrack: track.id, crustOwnRoom: lowered(tracks, orbitOf(track)) }
 }
 
 // Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.

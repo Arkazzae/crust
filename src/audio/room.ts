@@ -1,7 +1,10 @@
 import { getAudioContext, getSuperdoughAudioController, type Orbit, type Reverb } from '@strudel/webaudio'
 import { roomRest } from '../project/orbits.ts'
+import { createImpulses } from './impulses.ts'
 
 const patience = 5000
+// Reverbs prepared ahead. A long one holds a few megabytes. A project that uses more makes the rest as their notes play.
+const most = 16
 
 /**
  * SuperDough makes the sound of a reverb in the background, and until it is there the reverb is silent or keeps its
@@ -131,8 +134,65 @@ export function createRooms(make: (size: number, bus?: Bus) => Reverb, later: (r
   }
 }
 
+let rate = 0
+// SuperDough makes the sound and hands it to a reverb. This one only passes it on. It belongs to a context of its own,
+// because an export can take SuperDough's meanwhile.
+const impulses = createImpulses(size => new Promise<AudioBuffer>(resolve => {
+  Object.defineProperty(new OfflineAudioContext(1, 1, rate).createReverb(size), 'buffer', { set: resolve })
+}))
+// Reverbs that wait for the next playback. Taking an impulse holds up the page, for 50 ms at a size of 8, and a note
+// that waits for the page that long comes too late to sound.
+let spares: Reverb[] = []
+let preparing = 0
+
+function createReverb(size: number) {
+  const node = Object.assign(new ConvolverNode(getAudioContext()), {
+    duration: 0,
+    generate(next = roomRest) {
+      node.duration = next
+      // The note that asks for it is scheduled first.
+      void impulses.find(next).then(buffer => setTimeout(() => {
+        // A longer reverb takes longer to make, so an earlier size can arrive after the last one.
+        if (node.duration === next && node.buffer !== buffer) node.buffer = buffer
+      }))
+    },
+  }) as Reverb
+  node.generate(size)
+  return node
+}
+
+/**
+ * Prepare the reverbs a project uses while the live context is open, one for each size given, so its first notes have
+ * theirs at once. While it plays, only their sound is prepared, for the next time.
+ */
+export async function prepareRooms(sizes: readonly number[], playing: boolean) {
+  const token = ++preparing
+  const { sampleRate } = getAudioContext()
+  // The rate can change with the sound card.
+  if (sampleRate !== rate) impulses.clear()
+  rate = sampleRate
+  const missing = sizes.slice(0, most)
+  await impulses.keep(missing)
+  if (playing || token !== preparing) return
+  spares = spares.filter(({ duration }) => {
+    const at = missing.indexOf(duration)
+    if (at >= 0) missing.splice(at, 1)
+    return at >= 0
+  })
+  for (const size of missing) {
+    const node = createReverb(size)
+    node.buffer = await impulses.find(size)
+    if (token !== preparing) return
+    spares.push(node)
+    // The page goes on between one and the next.
+    await new Promise(resolve => setTimeout(resolve))
+    if (token !== preparing) return
+  }
+}
+
 const rooms = createRooms((size, bus) => {
-  const node = getAudioContext().createReverb(size)
+  const spare = spares.findIndex(({ duration }) => duration === size)
+  const node = spare < 0 ? createReverb(size) : spares.splice(spare, 1)[0]
   if (bus) node.connect(bus.output)
   else getSuperdoughAudioController().output.connectToDestination(node)
   return node
@@ -172,5 +232,12 @@ export function openRoom(value: Sends & { crustOwnRoom?: boolean }) {
 /** SuperDough forgets its orbits when playback stops, and their reverbs go with them. */
 export function closeRooms() {
   generation++
+  preparing++
   rooms.clear()
+}
+
+/** Reverbs belong to the context they were made in, so those that wait go when it closes. */
+export function dropRooms() {
+  closeRooms()
+  spares = []
 }

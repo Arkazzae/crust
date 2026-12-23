@@ -9,7 +9,7 @@ import { polyphony } from './live.ts'
 import { createLookahead, wake } from './lookahead.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import { createProbe, watchVoices, type Load } from './probe.ts'
-import { closeRooms, openRoom } from './room.ts'
+import { closeRooms, dropRooms, openRoom, prepareRooms } from './room.ts'
 import { alongRoute } from './score.ts'
 import type { Engine } from './transport.ts'
 
@@ -52,6 +52,9 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   let master = flatMaster
   let chain: MasterChain | undefined
   let monitor: GainNode | undefined
+  let playing = false
+  let sizes: readonly number[] = []
+  let rooms: Promise<void> | undefined
   let analysers: AnalyserNode[] = []
   const samples = new Float32Array(512)
 
@@ -63,6 +66,12 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   function setMaster(next: Master) {
     master = next
     chain?.set(next)
+  }
+
+  /** Keep reverbs of these sizes ready for the next playback. */
+  function setRooms(next: readonly number[]) {
+    sizes = next
+    if (clock) rooms = prepareRooms(sizes, playing)
   }
 
   // SuperDough's output runs through the master, as an export does. The monitor volume and meters come last.
@@ -133,6 +142,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     clock = cyclist
     clock.setCps(cps)
     connect()
+    setRooms(sizes)
   }
 
   function setTempo(next: number) {
@@ -237,7 +247,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       // Until the first note of this playback is scheduled, no time belongs to its cycles.
       anchor = undefined
       await unlock()
-      await before()
+      await Promise.all([before(), rooms])
     },
     start(at, countIn = false) {
       if (!clock) throw new Error('Audio is unavailable')
@@ -245,6 +255,9 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       origin = countIn ? at - 1 : at
       begin = countIn ? at : -Infinity
       anchor = undefined
+      playing = true
+      // A seek starts again right after it stops, and nothing should hold up the page now.
+      setRooms(sizes)
       probe.reset()
       refresh()
       void clock.start().catch(report)
@@ -257,6 +270,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       resetGlobalEffects()
       closeRooms()
       connect()
+      playing = false
+      setRooms(sizes)
     },
     position() {
       return origin + (clock ? Math.max(0, cycleNow()) : 0)
@@ -278,7 +293,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   async function detach() {
     clock?.stop()
     probe.detach()
-    closeRooms()
+    dropRooms()
+    playing = false
     closes++
     const loading = ready
     clock = undefined
@@ -295,7 +311,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   }
 
   return {
-    engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, setMetronome, setLayered, cycleAt, timeAt,
+    engine, refresh, setTempo, setVolume, setMaster, setRooms, level, detach, setClicks, setMetronome, setLayered, cycleAt, timeAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     warm,

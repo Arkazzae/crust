@@ -6,6 +6,7 @@ import { download } from './storage/files.ts'
 import { createSession, type Change } from './session/session.ts'
 import { createOutput } from './audio/output.ts'
 import { flatMaster } from './audio/master.ts'
+import { roomSizes } from './project/orbits.ts'
 import { createTransport } from './audio/transport.ts'
 import { loopLabel, mountTimeline, timeLabel, type Loop } from './studio/timeline.ts'
 import { mountDevices } from './studio/devices.ts'
@@ -325,6 +326,7 @@ async function openStudio() {
     labelProject()
     mix.update(session.project)
     audio.setTempo(session.project.cps)
+    audio.setRooms(roomSizes(session.project.tracks))
     transport.fit()
     labelLoop()
     devices.resetSelection(device)
@@ -351,6 +353,8 @@ async function openStudio() {
       rebuild()
     } else if (change !== 'draft') {
       audio.refresh()
+      // A dial that turns passes through many sizes. Only the one it stops at is kept.
+      if (change !== 'preview') audio.setRooms(roomSizes(session.project.tracks))
       devices.refresh()
       timeline.paintMix()
       mixer?.render()
@@ -787,6 +791,7 @@ async function openStudio() {
   syncFrame()
   // Once the Studio is drawn, audio loads too, so the first Play does not wait for it.
   const idle = window.requestIdleCallback ?? setTimeout
+  audio.setRooms(roomSizes(session.project.tracks))
   idle(() => void audio.warm())
 }
 

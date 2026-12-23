@@ -108,6 +108,8 @@ The [master](src/audio/master.ts) is Crust's own: gain, three biquad bands and a
 
 A reverb costs as much as dozens of voices, and SuperDough gives every orbit its own. It adds up what goes in, so orbits that ask for the same size sound the same through one. While playing, [the rooms](src/audio/room.ts) put a gain where SuperDough expects the orbit's reverb and send it to a reverb shared by size. SuperDough reads the size from it and asks for a new one as before. An orbit alone on its reverb changes the size in place, as SuperDough does, and one that leaves a shared reverb lets it ring out. Pump lowers the reverb of an orbit along with its notes, so an orbit it targets keeps a reverb of its own behind its gain. The mix marks those notes with `crustOwnRoom`, which SuperDough ignores. An export plays every orbit's own reverb.
 
+SuperDough makes the sound of a reverb in the background once a note asks for it, so a long one would miss the first notes of every playback. Crust keeps [these impulses](src/audio/impulses.ts) by size and has the reverbs of the project waiting, once the audio has loaded and again after each Stop. Handing an impulse to its node stops the page for about 6 ms per second of size, which is why it does not happen as playback starts. A size that is new while playing reaches its reverb just after the note is scheduled.
+
 **Try it.** Turn Pump on for Pulse Drum and export Sub Bass alone: its dips stay without the kick. [Unit tests](test/mix.test.ts) cover targets, presets, stems and clashing echo times. [Browser tests](test/browser/mix.spec.ts) measure the dips, the limiter's level and ceiling, and its alignment in exported WAV files.
 
 ## Playback

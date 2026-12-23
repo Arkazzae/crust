@@ -63,9 +63,8 @@ test('tracks with the same space share one reverb, one that Pump lowers keeps it
   for (let pass = 0; pass < 2; pass++) {
     await page.locator('#play').click()
     await expect.poll(() => reverbs(page)).toBe(3)
-    // The notes last 60 ms and come every 2.5 seconds, so a second after one only its reverb is left. SuperDough makes a
-    // long reverb as playback starts, which can take longer than the first note lasts, so this listens after the second.
-    await expect(page.locator('#position')).toHaveText(/^01\.4\./)
+    // The notes last 60 ms and come every 2.5 seconds, so a second after the first one only its reverb is left.
+    await expect(page.locator('#position')).toHaveText(/^01\.2\./)
     expect(await peak(page)).toBeGreaterThan(0.001)
     await page.locator('#stop').click()
     await expect.poll(() => reverbs(page)).toBe(0)
