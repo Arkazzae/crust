@@ -101,6 +101,8 @@ main { display: flex; flex-direction: column; flex: 1 0 auto }
 .track.selected { background: color-mix(in srgb, var(--tint) 16%, #2e2f31) }
 .track-name { justify-content: flex-start; font-size: 0.8125rem; font-weight: 560; height: 1.5625rem; overflow: hidden }
 .track-name span { font: 0.6875rem var(--mono); color: var(--tint) }
+/* Snow on a frozen track. It fills in while the track freezes. */
+.track-name .frost { flex: none; color: #a9d9f5; opacity: calc(0.3 + 0.7 * var(--done)) }
 .track button:not(.track-name) { box-shadow: var(--edge); background: linear-gradient(#494a4d,#353638); border-radius: 0.1875rem }
 .track button:not(.track-name) { height: 1.5rem; font-size: 0.6875rem }
 .track button:hover { filter: brightness(1.25) }

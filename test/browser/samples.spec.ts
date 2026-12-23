@@ -374,3 +374,18 @@ test('projects saved before samples existed open after the storage upgrade', asy
   }))
   expect(stores).toEqual({ version: 2, stores: ['projects', 'samples', 'workspace'] })
 })
+
+test('a track with an own sample freezes', async ({ page }) => {
+  const check = await open(page)
+  await addVox(page)
+  await page.locator('.track').nth(5).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Freeze track' }).click()
+  await expect(page.locator('.track-name').nth(5)).toHaveAttribute('aria-description', 'Frozen')
+  await page.getByRole('button', { name: 'Solo Vox hit' }).first().click()
+  await page.getByRole('button', { name: 'Audio load', exact: true }).click()
+  await page.locator('#play').click()
+  await expect.poll(() => page.locator('.meter i').first().evaluate(element =>
+    new DOMMatrix(getComputedStyle(element).transform).a)).toBeGreaterThan(0.3)
+  await expect(page.locator('#load-voices')).toHaveText('0 of 48')
+  check()
+})

@@ -1,5 +1,7 @@
 import { note, Pattern, stack, type Hap } from '@strudel/core'
 import { mini } from '@strudel/mini'
+import type { Recording } from './freeze.ts'
+import type { FrozenBar } from './frozen.ts'
 import { full, notesIn, readGrid, velocitiesOf, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { lowered, orbitOf, roomRest, sizing } from '../project/orbits.ts'
@@ -157,12 +159,14 @@ export function atRest<T extends { room?: unknown, roomsize?: unknown }>(value: 
   return Number(value.room) > 0 && value.roomsize === undefined ? { ...value, roomsize: roomRest } : value
 }
 
-/**
- * A track's pattern, with the size of reverb another track gives their bus when the track sets none. The two sound the
- * same this way when only one of them plays.
- */
+/** The size of reverb another track gives the bus of one that sets none. */
+function sharedSize(tracks: readonly Voice[], track: Voice) {
+  return track.controls.roomsize ? undefined : sizing(tracks, orbitOf(track)).at(-1)?.controls.roomsize
+}
+
+/** A track's pattern with the size of reverb it shares. The two tracks sound the same this way when only one plays. */
 function onSharedBus(tracks: readonly Voice[], track: Voice, pattern: Pattern = track.pattern): Pattern {
-  const size = track.controls.roomsize ? undefined : sizing(tracks, orbitOf(track)).at(-1)?.controls.roomsize
+  const size = sharedSize(tracks, track)
   return size ? pattern.roomsize(argument(size)) : pattern
 }
 
@@ -170,8 +174,16 @@ function onSharedBus(tracks: readonly Voice[], track: Voice, pattern: Pattern = 
  * What is left of a muted track that lowers another one with Pump. SuperDough makes the dip, then stops at the rest
  * before it builds a voice.
  */
-function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: Hap['value']) {
+export function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: Hap['value']) {
   return { note, s: '~', orbit, duckorbit, duckdepth, duckonset, duckattack }
+}
+
+function withoutDips(pattern: Pattern) {
+  return pattern.withValue(value => {
+    const copy = { ...value }
+    delete copy.duckorbit
+    return copy
+  })
 }
 
 /**
@@ -180,6 +192,33 @@ function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: H
  */
 export function marked<T extends object>(tracks: readonly Pick<Track, 'controls'>[], track: Pick<Voice, 'id' | 'controls'>, value: T) {
   return { ...value, crustTrack: track.id, crustOwnRoom: lowered(tracks, orbitOf(track)) }
+}
+
+/** What a frozen track was recorded from. The recording holds for as long as none of it changes. */
+export type Basis = { pattern: Pattern, cps: number, size: string }
+
+export function basisOf({ tracks, cps }: Pick<Score, 'tracks' | 'cps'>, track: Voice): Basis {
+  const size = track.controls.room && sharedSize(tracks, track)
+  return { pattern: track.pattern, cps, size: size ? String(size.bars ?? size.value) : '' }
+}
+
+export function sameBasis(a: Basis, b: Basis) {
+  return a.pattern === b.pattern && a.cps === b.cps && a.size === b.size
+}
+
+/** A track on its own for its recording, with its effects. Its dips stay out, because Pump works while playing. */
+export function freezePattern(tracks: readonly Voice[], track: Voice) {
+  return onSharedBus(tracks, track, withoutDips(track.pattern))
+}
+
+/** The bars of a frozen track, one value at the start of each bar that was recorded. */
+function frozenBars(recording: Recording, track: Voice) {
+  const bars = note(0)
+  return new Pattern(state => bars.query(state).flatMap(hap => {
+    const segment = recording.at(Number(hap.whole.begin))
+    if (!segment) return []
+    return [hap.withValue((): FrozenBar => ({ crustTrack: track.id, crustSegment: segment, orbit: orbitOf(track) }))]
+  }))
 }
 
 // Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.
@@ -201,8 +240,10 @@ export function monitorMix(project: Score) {
   }
   const audible = (index: number) => !channels[index].muted &&
     (channels[index].solo || !channels.some(channel => channel.solo))
-  // A track whose sampled instrument has not loaded stays out, so SuperDough never asks for it.
-  function pattern(tracks = project.tracks, playable: (track: Voice) => boolean = () => true) {
+  // A track whose sampled instrument has not loaded stays out, so SuperDough never asks for it. A frozen one has the bars
+  // of its recording ahead of its notes, and the output plays one or the other.
+  function pattern(tracks = project.tracks, playable: (track: Voice) => boolean = () => true,
+    frozen: (track: Voice) => Recording | undefined = () => undefined) {
     const playing = tracks.filter(playable)
     const heard = tracks.filter((track, i) => playable(track) && audible(i))
     return stack(...tracks.flatMap((track, i) => {
@@ -210,7 +251,8 @@ export function monitorMix(project: Score) {
       // At gain 0 a muted note would still cost as much as one that is heard, so it is not played at all.
       if (!audible(i)) return track.controls.duckorbit ? [track.pattern.withValue(dipOnly)] : []
       const music = sizing(heard, orbitOf(track)).length ? track.pattern : onSharedBus(playing, track).withValue(atRest)
-      return [music.withValue(value => marked(tracks, track, value))]
+      const recording = frozen(track)
+      return [...recording ? [frozenBars(recording, track)] : [], music.withValue(value => marked(tracks, track, value))]
     }))
   }
   return { channels, audible, pattern, reset, update }
@@ -280,11 +322,7 @@ export function stemPattern(tracks: readonly Voice[], index: number) {
   const track = tracks[index]
   const orbit = orbitOf(track)
   const target = track.controls.duckorbit?.value
-  const alone = target !== undefined && target !== orbit ? track.pattern.withValue(value => {
-    const copy = { ...value }
-    delete copy.duckorbit
-    return copy
-  }) : track.pattern
+  const alone = target !== undefined && target !== orbit ? withoutDips(track.pattern) : track.pattern
   const own = onSharedBus(tracks, track, alone)
   const triggers = tracks.filter((other, i) => i !== index && other.controls.duckorbit?.value === orbit)
   return triggers.length ? stack(own, ...triggers.map(other => other.pattern.gain(0).delay(0).room(0))) : own

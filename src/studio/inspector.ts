@@ -5,6 +5,7 @@ import { sampleOf } from '../project/sounds.ts'
 import type { Session } from '../session/session.ts'
 import { playedEnvelope } from '../project/instruments.ts'
 import { create, get, pad } from './dom.ts'
+import type { Freezer } from './freeze.ts'
 import type { Samples } from './samples.ts'
 import { bindFader } from './fader.ts'
 import { soundOptions } from './sound-menu.ts'
@@ -20,6 +21,7 @@ export interface InspectorActions {
   samples: Pick<Samples, 'choose' | 'rename' | 'info' | 'ready'>
   /** A bar as the other views show it, and a call before an edit so that a take on the track is written first. */
   notes: { at(index: number, bar: number): readonly string[], settle(index: number): void }
+  freezer: Freezer
 }
 
 const envelope: [Parameter, string][] = [['attack', 'Attack'], ['decay', 'Decay'], ['sustain', 'Sustain'], ['release', 'Release']]
@@ -208,6 +210,15 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   get('shift-right').onclick = () => shift(1)
   const reverse = () => place((note, steps) => ({ ...note, step: steps - note.step - note.length }))
   get('reverse').onclick = reverse
+  const freeze = get<HTMLButtonElement>('freeze-track')
+  freeze.title = 'Play this track from a recording, so its sound and effects take next to nothing. Any change to it plays live again.'
+  freeze.onclick = () => actions.freezer.toggle(session.selected)
+  function renderFreeze() {
+    const track = session.project.tracks[session.selected]
+    if (root.hidden || !track) return
+    freeze.lastElementChild!.textContent = actions.freezer.labelOf(session.selected)
+    freeze.classList.toggle('on', !!actions.freezer.stateOf(track.id))
+  }
   const replace = get<HTMLButtonElement>('replace-notes')
   replace.onclick = () => actions.midi(session.selected)
   // Removing a track asks first. Undo still brings it back exactly.
@@ -263,6 +274,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
     get('step-count').textContent = notes ? `${count} / ${total}` : 'Rule'
     pattern.querySelectorAll('i').forEach((dot, i) => dot.classList.toggle('on', !!notes && notes[i] !== rest))
     for (const button of tools) button.disabled = !count
+    renderFreeze()
     replace.disabled = !track.grid
     replace.title = track.grid ? '' : 'Only a track on the step grid takes notes from a MIDI file.'
     renderSample(index)
@@ -272,7 +284,7 @@ export function mountInspector(session: Session, actions: InspectorActions) {
   }
 
   return {
-    render, transpose, shift, reverse, remove: askRemove,
+    render, renderFreeze, transpose, shift, reverse, remove: askRemove,
     cancel() { faders.forEach(f => f.cancel()) },
     rebuild() {
       shape = ''

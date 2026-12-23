@@ -1,5 +1,5 @@
 import source from './project/glass-prelude.strudel?raw'
-import { monitorMix } from './audio/score.ts'
+import { monitorMix, type Voice } from './audio/score.ts'
 import { openLibrary } from './storage/library.ts'
 import { mountProjects, reportStorage } from './storage/projects.ts'
 import { download } from './storage/files.ts'
@@ -20,6 +20,7 @@ import { mountInspector } from './studio/inspector.ts'
 import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
 import { mountExport } from './studio/export.ts'
+import { mountFreeze } from './studio/freeze.ts'
 import { mountLength } from './studio/length.ts'
 import { mountLoad } from './studio/load.ts'
 import { mountPresets } from './studio/presets.ts'
@@ -75,6 +76,7 @@ async function openStudio() {
     },
     loaded() {
       ownSounds()
+      freezer.sync()
       audio.refresh()
       sounds?.sync()
       inspector.render()
@@ -87,12 +89,35 @@ async function openStudio() {
   // Sampled instruments load once this browser allows them, and Play asks first when it does not.
   let sounds: ReturnType<typeof mountSounds> | undefined
   const audio = createOutput(session.project.cps,
-    cycle => mix.pattern(cycle === undefined ? session.audibleTracks : recorder.heard(cycle), sounds?.playable),
+    cycle => mix.pattern(cycle === undefined ? session.audibleTracks : recorder.heard(cycle), sounds?.playable, freezer.recordingOf),
     report, () => sounds?.prepare() ?? Promise.resolve(), load => monitor.update(load))
   const monitor = mountLoad(session, index => timeline.select(index))
   const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
   // The master belongs to the project in this browser and stays out of undo.
   let master = flatMaster
+  // Every sound of these tracks is ready, after asking for what has to load first.
+  async function ready(tracks: readonly Voice[]) {
+    const files = [...new Set(tracks.map(track => track.synth).filter(name => isOwnName(name) && !samples.ready(name)))]
+    if (files.length) throw new Error(`This browser has no file for ${files.join(', ')}. Load it in the Inspector, or give its track another sound.`)
+    return sounds?.ensure(tracks) ?? true
+  }
+  // A frozen track plays from a recording until it changes.
+  const freezer = mountFreeze(session, {
+    rate: () => audio.rate,
+    sounds: ready,
+    sample: name => samples.list().find(item => item.name === name),
+    changed() {
+      audio.refresh()
+      frosted()
+    },
+    progress: frosted,
+    say: text => live.say(text),
+    report: warn,
+  })
+  function frosted() {
+    timeline.paintFrost()
+    inspector.renderFreeze()
+  }
   const exporter = mountExport(session, {
     release() {
       voice.release()
@@ -101,11 +126,7 @@ async function openStudio() {
       return audio.detach()
     },
     master: () => master,
-    async sounds(tracks) {
-      const files = [...new Set(tracks.map(track => track.synth).filter(name => isOwnName(name) && !samples.ready(name)))]
-      if (files.length) throw new Error(`This browser has no file for ${files.join(', ')}. Load it in the Inspector, or give its track another sound.`)
-      return sounds?.ensure(tracks) ?? true
-    },
+    sounds: ready,
   })
   // The Browser lists presets for the device shown in the rack.
   let deviceShown = () => {}
@@ -145,6 +166,7 @@ async function openStudio() {
     settle: () => recorder.finish(),
     hear: (pitch, level) => live.hear(pitch, level),
     remove: () => inspector.remove(),
+    frost: id => freezer.stateOf(id),
   })
   mixer = mountMixer(session, mix, {
     select: index => timeline.select(index),
@@ -168,6 +190,7 @@ async function openStudio() {
     sounds: () => void sounds?.ensure(),
     midi: index => projects?.chooseMidi(index),
     samples,
+    freezer,
     notes: { at: timeline.notesAt, settle: timeline.settle },
   })
   // The Inspector's bar tools follow the bar on the keys.
@@ -327,6 +350,7 @@ async function openStudio() {
     mix.update(session.project)
     audio.setTempo(session.project.cps)
     audio.setRooms(roomSizes(session.project.tracks))
+    freezer.sync()
     transport.fit()
     labelLoop()
     devices.resetSelection(device)
@@ -353,8 +377,11 @@ async function openStudio() {
       rebuild()
     } else if (change !== 'draft') {
       audio.refresh()
-      // A dial that turns passes through many sizes. Only the one it stops at is kept.
-      if (change !== 'preview') audio.setRooms(roomSizes(session.project.tracks))
+      // A dial that turns passes through many values, and a frozen track plays them live. Only the last one is kept.
+      if (change !== 'preview') {
+        audio.setRooms(roomSizes(session.project.tracks))
+        freezer.sync()
+      }
       devices.refresh()
       timeline.paintMix()
       mixer?.render()
@@ -760,7 +787,7 @@ async function openStudio() {
       || (get('save-state').dataset.state === 'temporary' && (session.canUndo || session.dirty)),
   })
   mountDirect({
-    session, mix, prefs, save: saveView, timeline, inspector, seek, loop,
+    session, mix, prefs, save: saveView, timeline, inspector, freezer, seek, loop,
     playing: () => transport.state === 'playing',
     code: range => code.edit(range),
   })

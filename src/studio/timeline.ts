@@ -4,7 +4,8 @@ import { rest, velocitiesOf } from '../project/grid.ts'
 import type { Restored, Session, Slot } from '../session/session.ts'
 import type { LoopRange } from '../audio/route.ts'
 import type { Voice, monitorMix } from '../audio/score.ts'
-import { button, create, get, pad, pressed } from './dom.ts'
+import { button, create, get, icon, pad, pressed } from './dom.ts'
+import type { Frost } from './freeze.ts'
 import { scale } from './scale.ts'
 import { label as keysOf } from './shortcuts.ts'
 import { noteBoxes } from './clip.ts'
@@ -219,6 +220,8 @@ interface Actions {
   settle(): void
   /** Ask whether to remove the selected track. */
   remove(): void
+  /** How far a track is frozen, by its ID. */
+  frost(id: string): Frost | undefined
 }
 
 type Row = ReturnType<typeof row>
@@ -237,7 +240,9 @@ function row(track: Voice, i: number) {
   const name = button(track.name, track.name, () => {})
   name.title = `${track.name} · Drag to move the track, or press Alt with ↑ or ↓.`
   name.className = 'track-name'
-  name.prepend(create('span', '', pad(i + 1)))
+  const frost = icon('snow')
+  frost.classList.add('frost')
+  name.prepend(create('span', '', pad(i + 1)), frost)
   const mute = button('M', 'Mute ' + track.name, () => {})
   const solo = button('S', 'Solo ' + track.name, () => {})
   mute.title += ` (${keysOf('mute', i)})`
@@ -264,7 +269,7 @@ function row(track: Voice, i: number) {
     return clip
   })
   return {
-    id: track.id, voice: track, color, name, header, lane, canvas, clips, mute, solo, slider, level,
+    id: track.id, voice: track, color, name, frost, header, lane, canvas, clips, mute, solo, slider, level,
     fader: undefined as ReturnType<typeof bindFader> | undefined,
   }
 }
@@ -736,6 +741,17 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
       pressed(item.mute, muted)
       pressed(item.solo, solo)
     })
+    paintFrost()
+  }
+
+  function paintFrost() {
+    for (const { id, name, frost } of rows) {
+      const state = actions.frost(id)
+      frost.toggleAttribute('hidden', !state)
+      frost.style.setProperty('--done', String(state?.done ?? 0))
+      if (state) name.setAttribute('aria-description', state.frozen ? 'Frozen' : 'Freezing')
+      else name.removeAttribute('aria-description')
+    }
   }
 
   function updateMix() {
@@ -834,7 +850,7 @@ export function mountTimeline(session: Session, mix: ReturnType<typeof monitorMi
   rebuild()
 
   return {
-    select, moveTrack, rebuild, refresh, copy, cut, paste, duplicate, clear, loopBar, paintMix, updateMix, pick, notesAt, settle, showTake,
+    select, moveTrack, rebuild, refresh, copy, cut, paste, duplicate, clear, loopBar, paintMix, paintFrost, updateMix, pick, notesAt, settle, showTake,
     /** Show a bar of the selected track, as a click on its clip does. */
     choose: (bar: number) => choose({ track: selected, bar }),
     /** An edit that belongs to the bar on show stops Follow from moving on while it is made. */

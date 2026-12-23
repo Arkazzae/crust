@@ -4,6 +4,7 @@ declare module '@strudel/core' {
     whole: { begin: number }
     duration: number
     hasOnset(): boolean
+    withValue(change: (value: Hap['value']) => object): Hap
     value: { note: string, s: string, cutoff?: number, orbit: number } &
       Partial<Record<import('../project/read.ts').Parameter | 'resonance' | 'hcutoff' | 'velocity', number>>
   }

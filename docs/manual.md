@@ -259,6 +259,14 @@ The percentage in the footer is the **Audio load**: how much of its time the bro
 
 A reverb takes as much as dozens of plain notes. Tracks with the same **Size** in Aura share one while they play, on any bus, so matching sizes lowers the load without changing the sound. A track that Pump lowers keeps its own. Some sound cards give the browser no way to measure the load, and then the footer counts voices.
 
+### Freeze a heavy track
+
+**Freeze track** in the Inspector, or on a right-click on a track, plays the track from a recording of itself, so its synth and effects take next to nothing. Crust makes the recording in the background while the project plays on. The snowflake beside the name fills in meanwhile, and the same button cancels it.
+
+Freezing changes nothing in the source and is not an undo step. Mute, solo, loops, the master and Pump work as before. Any change to the track brings it back live, also its volume and pan, and so does a new tempo. The notes start right away then, and what still rang from the bar before the change is cut. Exports always render the live track.
+
+Recordings stay in this tab, so a reloaded project plays live. They hold up to 400 MB together. A track of eight bars with a short reverb takes about 15 MB. A track that rings on for more than 30 seconds after a bar stays live. A slow filter LFO starts over with each pass of the project once it is frozen.
+
 ## Sampled instruments
 
 **Sampled** in the Browser and the **+** menu adds recorded instruments: **Grand Piano**, **Marimba**, **Vibraphone**, **Kalimba**, **Bass Drum**, **Snare Drum**, **Hi-hat** and **Clap**. **Sound** in the Inspector and Nova's oscillator menu list more, such as harp, tenor sax and cowbell. The track gains `.s("piano")` or `.s("bassdrum1")`, the names the Strudel REPL loads by default, so the `.strudel` file plays there as it is.

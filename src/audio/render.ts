@@ -18,6 +18,8 @@ export type RenderOptions = {
   master?: Master
   progress?(done: number): void
   signal?: AbortSignal
+  /** Where in the song a cycle of the render is, for LFOs that move with it. The render's own cycle without this. */
+  place?(cycle: number): number
 }
 
 // Rendering pauses this long before each chunk boundary while the next chunk is scheduled.
@@ -84,7 +86,7 @@ export async function renderPattern(pattern: Pattern, options: RenderOptions): P
           delete value.duckorbit
         }
         buses?.before(value, time)
-        await superdough(value, time, Number(hap.duration) / cps, cps, begin)
+        await superdough(value, time, Number(hap.duration) / cps, cps, options.place?.(begin) ?? begin)
         await reverbsReady()
         buses?.after(value, time)
         if (chunked && value.duckorbit !== undefined) pause(time - 0.01, false)

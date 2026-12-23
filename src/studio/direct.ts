@@ -5,6 +5,7 @@ import type { Session, Slot } from '../session/session.ts'
 import type { Preferences, Sized } from '../storage/library.ts'
 import { loopLabel, type Loop, type mountTimeline } from './timeline.ts'
 import type { mountInspector } from './inspector.ts'
+import type { Freezer } from './freeze.ts'
 import { create, get } from './dom.ts'
 import { openMenu, type MenuEntry } from './menu.ts'
 import { learnItem } from './learn.ts'
@@ -19,6 +20,7 @@ export interface Studio {
   save(): void
   timeline: ReturnType<typeof mountTimeline>
   inspector: ReturnType<typeof mountInspector>
+  freezer: Freezer
   seek(at: number): void
   loop: Loop
   playing(): boolean
@@ -270,6 +272,7 @@ export function mountDirect(studio: Studio) {
       { label: 'Solo', keys: keysOf('solo'), checked: channel.solo, run: () => timeline.channel(index, 'solo') },
       { label: 'Reset volume', run: () => timeline.resetVolume(index), disabled: gain === 1 },
       learnItem(headers()[index]?.querySelector('input[type=range]'), 'Link volume to MIDI control…'),
+      { label: studio.freezer.labelOf(index), run: () => studio.freezer.toggle(index) },
       'line',
       { label: 'Move up', keys: alt + ' ↑', run: () => timeline.moveTrack(index, index - 1), disabled: index === 0 },
       { label: 'Move down', keys: alt + ' ↓', run: () => timeline.moveTrack(index, index + 1), disabled: index === session.project.tracks.length - 1 },

@@ -5,12 +5,13 @@ import {
   resetGlobalEffects, webaudioOutput,
 } from '@strudel/webaudio'
 import { openDuckTarget } from './duck.ts'
+import { createFrozen, type FrozenBar } from './frozen.ts'
 import { polyphony } from './live.ts'
 import { createLookahead, wake } from './lookahead.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
 import { createProbe, watchVoices, type Load } from './probe.ts'
 import { closeRooms, dropRooms, openRoom, prepareRooms } from './room.ts'
-import { alongRoute } from './score.ts'
+import { alongRoute, dipOnly } from './score.ts'
 import type { Engine } from './transport.ts'
 
 const interval = 0.04
@@ -27,6 +28,7 @@ const clickPattern = () => note(mini('c6 g5 g5 g5')).s('sine').decay(0.05).susta
 export function createOutput(cps: number, mix: (cycle?: number) => Pattern, report: (error: unknown) => void,
   before: () => Promise<unknown> = async () => {}, measured: (load: Load) => void = () => {}) {
   const probe = createProbe(measured)
+  const frozen = createFrozen()
   let context: AudioContext
   let clock: Cyclist | undefined
   const lookahead = createLookahead(latency)
@@ -127,8 +129,14 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       onSchedule(event, time, speed) {
         const cycle = origin + Number(event.whole.begin)
         anchor = { cycle, time }
-        const click = (event.value as { click?: boolean }).click
+        const { click, ...bar } = event.value as { click?: boolean } & Partial<FrozenBar>
         if (cycle < end && (click ? metronome || clicks === 'all' || cycle < begin : cycle >= begin)) {
+          if (bar.crustSegment) return frozen.play(bar as FrozenBar, time, cycle, speed)
+          if (bar.crustTrack && frozen.covers(bar.crustTrack, cycle)) {
+            // Pump still lowers its target on each note of a frozen track.
+            if (event.value.duckorbit === undefined) return
+            event = event.withValue(dipOnly)
+          }
           openDuckTarget(event.value)
           openRoom(event.value)
           watchVoices(event.value.s)
@@ -153,6 +161,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       const cycle = cycleNow()
       const last = tempos.at(-1) ?? { until: now, cycle }
       const until = from + latency
+      frozen.cut(until)
       // Two changes before the clock wakes leave the one between them unheard.
       if (until > last.until) tempos.push({ until, cycle: last.cycle + (until - last.until) * cps, cps })
     }
@@ -178,6 +187,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       const whole = mix()
       music = route ? alongRoute(() => whole, route) : whole
     }
+    frozen.keep(music, clock.clock.getPhase() + latency)
     void clock.setPattern((metronome || clicks !== 'off' ? stack(music, clickPattern()) : music).early(origin)).catch(report)
   }
 
@@ -266,6 +276,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       if (!clock) return
       clock.stop()
       tempos = []
+      frozen.clear()
       // SuperDough replaces the destination when it clears outstanding tails.
       resetGlobalEffects()
       closeRooms()
@@ -293,6 +304,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   async function detach() {
     clock?.stop()
     probe.detach()
+    frozen.clear()
     dropRooms()
     playing = false
     closes++
@@ -315,6 +327,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
     warm,
+    /** The sample rate playback has, or will most likely have. */
+    get rate() { return ready ? context.sampleRate : 48000 },
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */
     get live() { return !!clock && context === getAudioContext() && context.state === 'running' },
   }

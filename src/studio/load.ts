@@ -41,7 +41,7 @@ export function mountLoad(session: Session, select: (index: number) => void) {
   const write = (element: HTMLElement, text: string) => { if (element.textContent !== text) element.textContent = text }
 
   function advice() {
-    if (load.dropouts) return 'The sound broke up, because the processor could not keep up. Mute the heaviest track, or turn down what it uses most.'
+    if (load.dropouts) return 'The sound broke up, because the processor could not keep up. Freeze or mute the heaviest track, or turn down what it uses most.'
     if (load.voices >= voiceLimit()) return 'Every voice is in use, so a new note cuts the oldest one. Shorter releases free voices sooner.'
     if (!load.tracks.length) return 'Press Play to see what each track takes.'
     return load.cpu === undefined ? 'This browser does not show how busy the processor is.' : ''

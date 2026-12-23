@@ -8,8 +8,8 @@ const known = new Map<PackId, Record<string, Bank>>()
 // A local copy of each file, by its URL on the sample host.
 const files = new Map<string, Promise<string>>()
 const local = new Map<string, string>()
-// The sounds registered with SuperDough, each with at least one take.
-const registered = new Set<string>()
+// The sounds registered with SuperDough, each with the takes that have loaded, at least one.
+const registered = new Map<string, Bank>()
 // Samples decode in a context of their own, so they outlast the live context an export closes.
 let decoder: OfflineAudioContext | undefined
 
@@ -19,6 +19,11 @@ export type Wants = ReadonlyMap<string, ReadonlySet<number>>
 /** Whether a sound has any recording ready, so its track can play. */
 export function hasSound(name: string) {
   return registered.has(name)
+}
+
+/** The local copies of a sound's recordings, as SuperDough takes them. */
+export function loadedBank(name: string) {
+  return registered.get(name)
 }
 
 /** Whether every recording these notes need is ready. False until the pack's list has arrived. */
@@ -88,7 +93,7 @@ async function register(name: string, pack: Pack, bank: Bank) {
     : Object.fromEntries(Object.entries(bank).flatMap(([key, list]) => copies(list).length ? [[key, copies(list)]] : []))
   if (!pathsOf(ready).length) return
   await samples({ [name]: ready }, '')
-  registered.add(name)
+  registered.set(name, ready)
 }
 
 /**

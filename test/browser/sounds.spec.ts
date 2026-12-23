@@ -253,3 +253,20 @@ test('a key that fails leaves its notes on the nearest recording, and Load sound
   expect(pianoFiles(requests)).toEqual(pianoKeys('C4', 'C5', 'C5', 'C5'))
   await check(true)
 })
+
+test('a track with a sampled instrument freezes from the recordings that are here', async ({ page }) => {
+  const check = await open(page)
+  const requests = await serveSamples(page)
+  await importSource(page, 'Ice', '// Ice\nsetcpm(30)\nstack(\n  // Keys\n  note("<[c4 e4 c4 e4 c4 e4 c4 e4]>").s("piano").gain(0.8)\n)\n')
+  await page.locator('.track').getByRole('button', { name: 'Keys', exact: true }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Freeze track' }).click()
+  await allow(page)
+  await expect(page.locator('.track-name')).toHaveAttribute('aria-description', 'Frozen')
+  // The copy that renders gets the files from the page.
+  expect(new Set(requests.map(request => request.url())).size).toBe(requests.length)
+  await page.getByRole('button', { name: 'Audio load', exact: true }).click()
+  await page.locator('#play').click()
+  await hearOutput(page)
+  await expect(page.locator('#load-voices')).toHaveText('0 of 48')
+  await check()
+})

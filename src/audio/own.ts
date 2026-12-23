@@ -52,3 +52,8 @@ export async function registerOwn(name: string, hash: string, blob: Blob) {
 export function playsOwn(name: string, hash: string | undefined) {
   return hash !== undefined && playing.get(name) === hash
 }
+
+/** The local URL of the file a name plays. */
+export async function ownUrl(name: string) {
+  return urls.get(playing.get(name) ?? '')
+}

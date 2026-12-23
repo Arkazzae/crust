@@ -66,7 +66,8 @@ aside {
 #inspector-code { color: var(--soft) }
 .track-tools button { width: 100%; color: #f3a98b }
 .track-tools button:disabled { color: var(--soft) }
-#replace-notes { margin-bottom: 0.375rem; color: #c7c7c5 }
+#freeze-track, #replace-notes { margin-bottom: 0.375rem; color: #c7c7c5 }
+#freeze-track.on { color: #a9d9f5 }
 
 #browser { border-left: 0.125rem solid #101113; background: #212224 }
 #browser .sidebody { padding: 0.75rem 0 0.5rem }

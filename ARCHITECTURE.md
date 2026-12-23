@@ -132,7 +132,17 @@ Browsers do not say how busy the audio thread is, so [a small worklet](src/audio
 
 [The probe](src/audio/probe.ts) listens to when SuperDough's sounds start and end a voice, and the mix names the track in each value as `crustTrack`, which SuperDough ignores. One thread renders every track, so its time cannot be split by measuring. The part of each track is an estimate from what each effect took in a measurement of 24 voices, and from the reverbs, which cost far more than voices and are split between the tracks that feed them. The ratios differ between browsers, most of all for long reverbs.
 
-**Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
+### Frozen tracks
+
+[A frozen track](src/audio/freeze.ts) plays from a recording of each of its bars with everything that rings on after it. The bars overlap as the notes do, so they add up to the live sound in any order, which a loop over some bars or a seek needs. Bars with the same notes and values share a recording, except where an LFO moves through the song. A bar without a recording, such as one of a rule that changes after the last bar, plays its notes.
+
+SuperDough has one audio context per page, so a render in the page would stop playback. [A hidden frame](src/audio/background.ts) loads a second copy of the engine for as long as something freezes and renders there through the same code as an export. It gets local copies of the sampled sounds from the page and requests nothing itself.
+
+The mix holds both the bars and the notes of a frozen track, and [the output](src/audio/frozen.ts) leaves out the notes of a bar that plays from its recording. Playback that starts inside a bar, or a track that freezes in the middle of one, therefore plays notes until the next bar. When the mix no longer has a bar that plays, because of a mute or an edit, the bar fades right before the next note could be scheduled, and the notes go on from there. The recording goes to the orbit behind its effects, so Pump lowers it live, and a frozen track that lowers another one still sends its dips.
+
+[A recording](src/studio/freeze.ts) belongs to the track's pattern, the tempo and the reverb size it shares. When one of them differs, the track is live again. None of this reaches the source or the saved project.
+
+**Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio. Freeze a track while it plays and turn one of its dials: the sound should go on through both. [Unit tests](test/freeze.test.ts) cover which bars are recorded and for how long, and [browser tests](test/browser/freeze.spec.ts) cover voices, mutes, dips and cancelling.
 
 ## Rendering and export
 
