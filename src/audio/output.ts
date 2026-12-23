@@ -28,6 +28,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   let clock: Cyclist | undefined
   const lookahead = createLookahead(latency)
   let ready: Promise<void> | undefined
+  let closes = 0
   let origin = 0
   let end = Infinity
   // Notes before this cycle stay silent while a count-in plays the bar before it.
@@ -88,7 +89,10 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
   }
 
   async function initialize() {
+    const at = closes
     await initAudio({ maxPolyphony: polyphony })
+    // An export took over while the effects loaded. The next Play starts again.
+    if (at !== closes) throw new Error('The audio closed while it started')
     registerSynthSounds()
     const cyclist = new Cyclist({
       interval, latency,
@@ -190,15 +194,36 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     return anchor && anchor.time + (cycle - anchor.cycle) / cps
   }
 
-  // Called directly from a gesture. A rejected unlock can be retried.
-  async function unlock() {
+  /** Load everything playback needs. A failed load can be tried again. */
+  function load() {
     context = getAudioContext()
-    const unlocked = context.resume()
-    ready ??= initialize().catch(error => {
-      ready = undefined
+    const loading = ready ??= initialize().catch(error => {
+      if (ready === loading) ready = undefined
       throw error
     })
-    await Promise.all([unlocked, ready])
+    return loading
+  }
+
+  // Called directly from a gesture. A rejected unlock can be retried.
+  async function unlock() {
+    const loading = load()
+    await Promise.all([context.resume(), loading])
+  }
+
+  /**
+   * Load ahead of the first Play, so it only has to start the sound. Browsers keep the context suspended until a
+   * gesture. One that lets a page play on its own would soon start it and run it from then on, so it is suspended here.
+   */
+  async function warm() {
+    // Playback got there first, or an export did and holds SuperDough's context.
+    if (ready || closes) return
+    try {
+      const loading = load()
+      void context.suspend().catch(() => {})
+      await loading
+    } catch {
+      // Play loads again and says what is wrong.
+    }
   }
 
   const engine: Engine = {
@@ -244,6 +269,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
    */
   async function detach() {
     clock?.stop()
+    closes++
+    const loading = ready
     clock = undefined
     ready = undefined
     chain = undefined
@@ -251,6 +278,8 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     analysers = []
     const live = context as AudioContext | undefined
     if (!live || live.state === 'closed') return
+    // SuperDough hands a render the effects it is still loading here, so they finish first.
+    await loading?.catch(() => {})
     await live.close().catch(() => {})
     await new Promise(resolve => setTimeout(resolve))
   }
@@ -259,6 +288,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     engine, refresh, setTempo, setVolume, setMaster, level, detach, setClicks, setMetronome, setLayered, cycleAt, timeAt,
     /** Start audio for live notes, without asking to load sampled instruments as Play does. */
     unlock,
+    warm,
     /** Whether live notes can sound now. An export holds SuperDough's context while it renders. */
     get live() { return !!clock && context === getAudioContext() && context.state === 'running' },
   }

@@ -115,3 +115,42 @@ test('both fonts load with the page, once each', async ({ page }) => {
   for (const font of fonts) expect(requests.filter(url => url === font)).toHaveLength(1)
   await check()
 })
+
+test('audio loads before the first Play and stays silent until then', async ({ page }) => {
+  await page.addInitScript(() => {
+    const Native = window.AudioContext
+    const contexts: AudioContext[] = []
+    const modules: string[] = []
+    Object.assign(window, { contexts, modules })
+    const { addModule } = AudioWorklet.prototype
+    AudioWorklet.prototype.addModule = async function (url: string | URL) {
+      await addModule.call(this, url)
+      modules.push(String(url))
+    }
+    window.AudioContext = class extends Native {
+      constructor(options?: AudioContextOptions) {
+        super(options)
+        contexts.push(this)
+      }
+    }
+  })
+  const check = await open(page)
+  await expect.poll(() => page.evaluate(() => (window as unknown as { modules: string[] }).modules.length)).toBeGreaterThan(0)
+  const states = () => page.evaluate(() => (window as unknown as { contexts: AudioContext[] }).contexts.map(context => context.state))
+  await expect.poll(states).toEqual(['suspended'])
+  await page.locator('#play').click()
+  await expect(page.locator('#position')).not.toHaveText('01.1.1')
+  expect(await states()).toEqual(['running'])
+  await check()
+})
+
+test('a page without audio opens quietly, and Play says what is wrong', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.AudioContext = class { constructor() { throw new DOMException('No audio', 'NotSupportedError') } } as unknown as typeof AudioContext
+  })
+  const check = await open(page)
+  await page.waitForTimeout(300)
+  await check()
+  await page.locator('#play').click()
+  await expect(page.locator('#error')).toContainText('Playback failed')
+})

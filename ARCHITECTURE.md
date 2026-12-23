@@ -120,6 +120,8 @@ Notes are scheduled a little ahead of the sound, and Strudel's clock drops the o
 
 The transport counts cycles that only rise. Looping the whole project needs nothing more, because the patterns repeat on their own. For a loop over some of the bars, [the route](src/audio/route.ts) says which bar of the project plays in each cycle: straight on from the cue until the end of the range, then round it. The [output](src/audio/output.ts) asks the mix for those bars and moves the notes back onto the rising count, one cycle at a time. The scheduler never restarts, so echoes and long notes ring over the seam and the anchor between audio time and cycles holds. Changing the range or **Loop** while it plays adds a leg to the route from that cycle on. Earlier legs stay until playback starts again, so a take that is still running knows which bar each of its notes was played over. With no range, the mix plays exactly as it is.
 
+Once the Studio is drawn, the [output](src/audio/output.ts) loads SuperDough's effects and builds the output chain on a suspended context, so the first **Play** only has to resume it. A browser that lets a page play on its own would run that context from the start, so Crust suspends it itself. An export that begins meanwhile waits for the loading to finish, because SuperDough would hand the render the same unfinished load.
+
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 
 ## Rendering and export

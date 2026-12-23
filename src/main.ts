@@ -782,6 +782,9 @@ async function openStudio() {
   })
   window.addEventListener('pageshow', syncFrame)
   syncFrame()
+  // Once the Studio is drawn, audio loads too, so the first Play does not wait for it.
+  const idle = window.requestIdleCallback ?? setTimeout
+  idle(() => void audio.warm())
 }
 
 initIcons()
