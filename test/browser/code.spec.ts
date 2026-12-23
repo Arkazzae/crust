@@ -116,6 +116,33 @@ test('diagnostics keep invalid drafts separate from playback and applied export'
   await expect(page.locator('#export-draft')).toBeDisabled()
 })
 
+test('diagnostics read a long draft to its end', async ({ page }) => {
+  const bar = `[${Array(32).fill('[c4,e4,g4,b4]').join(' ')}]`
+  const track = `note("<${Array(24).fill(bar).join(' ')}>").s("sine")`
+  const long = `// Long\nstack(\n${Array(4).fill(track).join(',\n')}\n)\n`
+  expect(long.length).toBeGreaterThan(40_000)
+  await page.goto('./')
+  const chooser = page.waitForEvent('filechooser')
+  await page.locator('#settings summary').click()
+  await page.locator('#import').click()
+  await (await chooser).setFiles({ name: 'Long.strudel', mimeType: 'text/plain', buffer: Buffer.from(long) })
+  await expect(page.locator('#title')).toHaveText('Long')
+  await openCode(page)
+  await page.keyboard.press('ControlOrMeta+End')
+  // A mistake after the last track is the only one in the file.
+  await page.keyboard.insertText('alert(0)')
+  const status = page.locator('#diagnostic')
+  await expect(status).toHaveAttribute('data-state', 'error')
+  await expect(status).toContainText('Line 8, column 1')
+  // Comments are fine, and the check that follows finds nothing.
+  await page.keyboard.press('Home')
+  await page.keyboard.insertText('// ')
+  await expect(status).toHaveAttribute('data-state', 'draft')
+  await page.waitForTimeout(1000)
+  await expect(status).toHaveAttribute('data-state', 'draft')
+  await expect(page.locator('#editor .squiggly-error')).toHaveCount(0)
+})
+
 test('the track list follows the selection and editor keys do not seek or toggle playback', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Cue Cloud Pad, bar 5' }).click()

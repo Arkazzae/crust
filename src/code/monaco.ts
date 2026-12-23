@@ -13,7 +13,7 @@ import 'monaco-editor/editor/contrib/hover/browser/hoverContribution.js'
 import 'monaco-editor/editor/contrib/comment/browser/comment.js'
 import 'monaco-editor/editor/contrib/toggleTabFocusMode/browser/toggleTabFocusMode.js'
 import 'monaco-editor/languages/definitions/javascript/register.js'
-import { ranges, type Span } from '../project/read.ts'
+import { limits, ranges, type Span } from '../project/read.ts'
 
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
 
@@ -106,7 +106,8 @@ export function mountEditor(container: HTMLElement, value: string, actions: Acti
     timer = setTimeout(async () => {
       try {
         const proxy = await client.getProxy()
-        const issue = await proxy.check(text.slice(0, 32001))
+        // One character over the limit is enough to say that a draft is too long.
+        const issue = await proxy.check(text.slice(0, limits.source + 1))
         if (issue && request === version) actions.issue(mark(issue, false) + ' · ' + issue.message)
       } catch {
         // A blocked worker leaves explicit validation and playback available.
