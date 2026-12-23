@@ -96,12 +96,12 @@ npm run dev
 
 Crust runs in current Chrome, Edge, Firefox and Safari. Safari has no Web MIDI, so there you play on the computer keys.
 
-[Contributing](CONTRIBUTING.md) explains the tests and commit style. Please report security issues [privately](SECURITY.md). The [mockup](docs/mockup/) Crust grew out of still runs from a single HTML file.
+[Contributing](CONTRIBUTING.md) explains the tests and commit style. Please report security issues [privately](SECURITY.md).
 
 ## License
 
 Crust's own files are [MIT](LICENSE) © 2026 Arkazzae. It is an independent project, built on [Strudel and SuperDough](https://codeberg.org/uzu/strudel) © the Strudel contributors and Microsoft's [Monaco Editor](https://github.com/microsoft/monaco-editor) (MIT).
 
-The web app and the offline mockup include Strudel, so both combined builds are distributed under AGPL-3.0-or-later. **About Crust** in a production build links the corresponding source and notices. The mockup has [its own source archive](https://github.com/Arkazzae/crust/releases/download/mockup-03/CRUST-03-source.zip).
+The web app includes Strudel, so the combined build is distributed under AGPL-3.0-or-later. **About Crust** in a production build links the corresponding source and notices.
 
 The demo, Glass Prelude, adapts bars 1–8 of J. S. Bach's Prelude in C major, BWV 846, from the [public-domain Bach-Gesellschaft edition edited by Franz Kroll in 1866](https://imslp.org/wiki/Special:ReverseLookup/2206). Sampled instruments are credited in the [manual](docs/manual.md#sampled-instruments).

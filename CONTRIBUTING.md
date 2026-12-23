@@ -15,7 +15,7 @@ The hook checks the message before Git creates a commit. The tests exercise it i
 
 ## Studio development
 
-Use Node.js 24 or newer with npm at the repository root. Run `npm ci` once and `npm run dev` for the local Vite server. The [standalone mockup](docs/mockup/) keeps its own build and dependencies.
+Use Node.js 24 or newer with npm at the repository root. Run `npm ci` once and `npm run dev` for the local Vite server.
 
 ```sh
 npm run check

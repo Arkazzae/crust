@@ -1,6 +1,6 @@
 # Design notes
 
-Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 6 completes the Studio with four devices, a mixer, the Inspector, the Browser and track edits, all on the session that Studio and Monaco share with the local project library. The notes below also cover future editing features. [Crust 03](docs/mockup/) is the working design reference. The [implementation plan](docs/implementation-plan.md) describes how to move from the mockup to the web app.
+Crust runs in the browser as a static site built with TypeScript, HTML, CSS and Vite. Stage 6 completes the Studio with four devices, a mixer, the Inspector, the Browser and track edits, all on the session that Studio and Monaco share with the local project library. The notes below also cover future editing features. The [implementation plan](docs/implementation-plan.md) describes how the web app was built up in stages.
 
 ## Pure Strudel
 

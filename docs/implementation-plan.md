@@ -2,7 +2,7 @@
 
 The first web version should let someone open a URL, press **Play**, shape a sound and take the result into Strudel. Opening **Code** is optional. No account, installation or application server is needed.
 
-This is the plan for the web app. [Crust 03](mockup/) remains the runnable reference for the layout, controls and file format. Keep it working while the app takes shape in `src/`.
+This is the plan for the web app. It started from the [Crust 03 mockup](https://github.com/Arkazzae/crust/tree/mockup-03/docs/mockup), the reference for the layout, controls and file format. The mockup now lives only at that tag.
 
 ## Start with one knob
 
@@ -23,15 +23,15 @@ Use [Vite's vanilla TypeScript template](https://vite.dev/guide/) with strict Ty
 
 | Proposed location | Responsibility | Start from |
 | --- | --- | --- |
-| `index.html`, `src/main.ts` | Mount Studio, connect the session to its views and open the last project or demo. | [Shell](mockup/shell.html) |
-| `src/project/` | Parse source with Acorn, validate supported calls, keep source ranges and apply precise text edits. | [Reader and patches](mockup/music.js#L62-L130) |
-| `src/session/` | Own applied revisions, the draft, selection, gestures and undo/redo. Coordinate playback and saving. | [Session changes](mockup/app.js#L77-L106) |
-| `src/audio/` | Build Strudel patterns, query events and own the clock, synth output, effects and meters. | [Playback](mockup/music.js#L132-L191) |
-| `src/devices/` | Describe the synth and effect controls, their Strudel names, ranges, display units and presets. | [Instruments and effects](mockup/music.js#L6-L21) |
-| `src/studio/` | Render the transport, arrangement, keys, piano roll, devices, mixer and panels. | [Studio](mockup/app.js) and [dial interaction](mockup/visual.js) |
-| `src/code/` | Load Monaco and its worker on demand. Map selection, edits and diagnostics to source ranges. | [Editor](mockup/editor.js) and [integration](mockup/app.js#L363-L437) |
-| `src/storage/` | Save and restore local projects, import text and export portable files. | [File actions](mockup/app.js#L438-L498) |
-| `src/styles/` | Share colors, typography, spacing, focus states and control geometry. | [Layout](mockup/ui.css) and [instrument styling](mockup/instrument.css) |
+| `index.html`, `src/main.ts` | Mount Studio, connect the session to its views and open the last project or demo. | [Shell](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/shell.html) |
+| `src/project/` | Parse source with Acorn, validate supported calls, keep source ranges and apply precise text edits. | [Reader and patches](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/music.js#L62-L130) |
+| `src/session/` | Own applied revisions, the draft, selection, gestures and undo/redo. Coordinate playback and saving. | [Session changes](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/app.js#L77-L106) |
+| `src/audio/` | Build Strudel patterns, query events and own the clock, synth output, effects and meters. | [Playback](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/music.js#L132-L191) |
+| `src/devices/` | Describe the synth and effect controls, their Strudel names, ranges, display units and presets. | [Instruments and effects](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/music.js#L6-L21) |
+| `src/studio/` | Render the transport, arrangement, keys, piano roll, devices, mixer and panels. | [Studio](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/app.js) and [dial interaction](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/visual.js) |
+| `src/code/` | Load Monaco and its worker on demand. Map selection, edits and diagnostics to source ranges. | [Editor](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/editor.js) and [integration](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/app.js#L363-L437) |
+| `src/storage/` | Save and restore local projects, import text and export portable files. | [File actions](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/app.js#L438-L498) |
+| `src/styles/` | Share colors, typography, spacing, focus states and control geometry. | [Layout](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/ui.css) and [instrument styling](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/instrument.css) |
 
 Keep the first version in one package. Add a module when there is behavior to move into it. A view can mount into an HTML element, update its own elements and release its listeners when closed. Views ask the session to make edits. They never reach into another panel to find the current value.
 
@@ -48,13 +48,13 @@ For example, define Cutoff once in TypeScript with its label, `lpf` argument, lo
 | Escape, pointer cancellation or stale revision | Drop the preview and restore the currently applied sound. Ignore late updates from the abandoned gesture. |
 | Apply in Code | Validate the draft through the same path. On success, rebuild affected controls and source ranges. On failure, keep the draft and show the error location. |
 
-The [mockup's dial handler](mockup/app.js#L811-L820) currently parses the whole project and queries every track on each move. For Cutoff, the timing and pitches stay the same. Reuse their drawing data and update the filter through Strudel. A tempo or note edit can invalidate different data.
+The [mockup's dial handler](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/app.js#L811-L820) currently parses the whole project and queries every track on each move. For Cutoff, the timing and pitches stay the same. Reuse their drawing data and update the filter through Strudel. A tempo or note edit can invalidate different data.
 
 Use recent applied source snapshots and selection IDs for project undo. Keep Monaco's typing history within the draft. While a draft is pending, offer **Apply**, **Revert** and **Export draft** before another edit can replace it.
 
 ## What Studio can edit
 
-Every project exports as plain Strudel text. Start with the [mockup reader](mockup/music.js#L62-L114), which understands an optional `setcpm`, a single note pattern or a `stack` of tracks, local synth names and supported literal controls.
+Every project exports as plain Strudel text. Start with the [mockup reader](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/music.js#L62-L114), which understands an optional `setcpm`, a single note pattern or a `stack` of tracks, local synth names and supported literal controls.
 
 | Input | Studio behavior |
 | --- | --- |
@@ -112,8 +112,8 @@ Each milestone ends with something a contributor can try. The first three delive
 [Try shaping the sound](manual.md#shape-the-sound), [inspect the device controls](../src/devices/controls.ts) or [read the track tests](../test/tracks.test.ts).
 
 - Add the remaining devices, presets, mixer, Inspector and Browser. Start both side panels closed. Keep mute, solo, master level and loop local to monitoring.
-- Exercise the [desktop](mockup/images/studio.png) and [mobile](mockup/images/mobile.png) layouts with keyboard, pointer and touch. Check uninterrupted playback while switching views, hiding the tab and resizing.
-- Build the static site in CI. Check the deployed asset paths, Monaco worker and source download. Include the corresponding source and notices with the integrated build as in [Crust 03](mockup/#credits).
+- Exercise the [desktop](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/images/studio.png) and [mobile](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/images/mobile.png) layouts with keyboard, pointer and touch. Check uninterrupted playback while switching views, hiding the tab and resizing.
+- Build the static site in CI. Check the deployed asset paths, Monaco worker and source download. Include the corresponding source and notices with the integrated build as in [Crust 03](https://github.com/Arkazzae/crust/tree/mockup-03/docs/mockup#credits).
 
 ### 7. Export audio and MIDI
 
@@ -165,7 +165,7 @@ Samples, drum kits, soundfonts and wavetables load files over the network. Crust
 
 ## Checks and scope
 
-Use unit tests for input validation, text edits, history and event comparisons. Port the [three existing tests](mockup/mockup.test.mjs) first. Use Playwright for the cross-view, storage and input checks above. Keep the existing [contribution checks](../CONTRIBUTING.md) in CI.
+Use unit tests for input validation, text edits, history and event comparisons. Port the [three existing tests](https://github.com/Arkazzae/crust/blob/mockup-03/docs/mockup/mockup.test.mjs) first. Use Playwright for the cross-view, storage and input checks above. Keep the existing [contribution checks](../CONTRIBUTING.md) in CI.
 
 The published [Crust 03 HTML](https://github.com/Arkazzae/crust/releases/tag/mockup-03) contains 3,930,765 bytes of Monaco JavaScript and encoded worker data in a 5,820,409-byte file. For the web build, check the network requests before and after the first **Code** visit. The offline HTML can remain a separate download.
 
