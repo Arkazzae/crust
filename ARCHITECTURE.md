@@ -38,7 +38,7 @@ A MIDI file can also join the open project. [Placement](src/import/place.ts) is 
 
 ## Studio and Code
 
-Studio selects a track and device. [Code](src/code/view.ts) loads [Monaco](src/code/monaco.ts) on the first visit and selects the corresponding source range. The editor, JavaScript tokenizer and worker load from the same origin. The shared header owns the transport and output controls. Switching views leaves the scheduler running.
+Studio selects a track and device. [Code](src/code/view.ts) loads [Monaco](src/code/monaco.ts) when the pointer or the focus first reaches its tab, so a visit that stays in Studio never fetches it, and selects the corresponding source range. The editor, JavaScript tokenizer and worker load from the same origin. The shared header owns the transport and output controls. Switching views leaves the scheduler running.
 
 The [reader](src/project/read.ts) accepts up to 240,000 characters, one to eight local synth tracks and an optional tempo from 45 to 200 BPM. That is enough for eight tracks of 32 bars at 32 steps with a chord on every step. Acorn provides source offsets. The reader checks the call structure, controls, note and velocity tokens, grouping depth and repeat bounds before Strudel builds any patterns. A velocity pattern takes only numbers from 0 to 1, rests and groups, because a chord or a repeat in it would add or drop notes. A track holds at most 4096 notes over the project's bars. On the step grid they come from the steps themselves, so an edit takes as long in a long project as in a short one. Strudel is queried for the notes of a rule. The playhead and the arrangement use the same event positions.
 

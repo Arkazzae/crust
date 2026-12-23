@@ -11,6 +11,8 @@ interface Actions {
   download(draft?: boolean): void
 }
 
+const load = () => import('./monaco.ts')
+
 export function mountCode(session: Session, actions: Actions) {
   const studio = get('studio')
   const panel = get('code')
@@ -139,7 +141,7 @@ export function mountCode(session: Session, actions: Actions) {
       loading.textContent = 'Loading Monaco…'
       status('Opening Code…', 'loading')
       try {
-        const { mountEditor } = await import('./monaco.ts')
+        const { mountEditor } = await load()
         if (panel.hidden) return
         editor = mountEditor(get('editor'), session.draft, {
           edit(text) {
@@ -184,6 +186,9 @@ export function mountCode(session: Session, actions: Actions) {
   studioTab.onclick = leave
   // Like Play, the tab waits until the project is open. Before that a click on it would do nothing.
   codeTab.onclick = () => enter()
+  // Monaco is large, so a visit that stays in Studio never loads it. It starts loading when the pointer or the focus
+  // reaches the tab. A failure here stays quiet, because opening Code tries again and reports it.
+  codeTab.onpointerenter = codeTab.onfocus = () => { load().catch(() => {}) }
   codeTab.disabled = false
   apply.onclick = () => resolve(true)
   revert.onclick = () => resolve(false)

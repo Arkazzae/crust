@@ -259,3 +259,17 @@ test('an in-flight editor import cannot restore a stale Studio revision', async 
   await page.locator('#studio-tab').click()
   await expect(cutoff(page)).toHaveValue('750')
 })
+
+test('the editor starts loading when the pointer reaches its tab', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  const editor = () => requests.filter(url => /\/monaco-[^/]+\.js$/.test(url)).length
+  await page.goto('./')
+  await expect(page.locator('#code-tab')).toBeEnabled()
+  expect(editor()).toBe(0)
+  await page.locator('#code-tab').hover()
+  await expect.poll(editor).toBe(1)
+  await expect(page.locator('#code')).toBeHidden()
+  await openCode(page)
+  expect(editor()).toBe(1)
+})
