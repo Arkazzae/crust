@@ -71,7 +71,7 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 1. Open Studio and play
 
-[Run Studio](../README.md#run-studio) or [inspect the browser checks](../test/browser/studio.spec.ts).
+[Run Studio](manual.md#run-studio) or [inspect the browser checks](../test/browser/studio.spec.ts).
 
 - Set up the Vite entry point, type check, unit tests and static build. Keep the mockup dependencies and build independent.
 - Bring over the existing demo, Studio shell and transport. Start Strudel audio from the user's Play action. Draw the playhead from the audio clock.
@@ -79,21 +79,21 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 2. Edit one parameter
 
-[Try Cutoff and export](../README.md#run-studio), [inspect the session](../src/session/session.ts) or [read the gesture tests](../test/browser/cutoff.spec.ts).
+[Try Cutoff and export](manual.md#run-studio), [inspect the session](../src/session/session.ts) or [read the gesture tests](../test/browser/cutoff.spec.ts).
 
 - Implement the session, exact source edits and undo/redo. Connect Prism Cutoff to pointer, touch and keyboard input. Add plain source export to Project settings.
 - **Check** that a long drag creates one undo step. Cancel restores the original value. The exported text differs only at the selected argument.
 
 ### 3. Switch between Studio and Code
 
-[Try Studio and Code](../README.md#edit-the-same-project-in-code), [inspect the editor](../src/code/monaco.ts) or [read the cross-view tests](../test/browser/code.spec.ts).
+[Try Studio and Code](manual.md#edit-the-same-project-in-code), [inspect the editor](../src/code/monaco.ts) or [read the cross-view tests](../test/browser/code.spec.ts).
 
 - Use a dynamic import to load Monaco on the first visit to **Code**. Keep the same transport and session through tab switches. Add **Apply**, **Revert**, diagnostics and draft export.
 - **Check** the [complete Cutoff example](#start-with-one-knob) in both directions. Run the independent comparison using the trusted demo fixture. If the editor fails to load, Studio and export remain usable.
 
 ### 4. Save, reopen and share a file
 
-[Try local projects](../README.md#save-and-reopen-projects), [inspect IndexedDB writes](../src/storage/library.ts) or [read the recovery tests](../test/browser/projects.spec.ts).
+[Try local projects](manual.md#save-and-reopen-projects), [inspect IndexedDB writes](../src/storage/library.ts) or [read the recovery tests](../test/browser/projects.spec.ts).
 
 - Put New, Rename, Import, Export and Restore demo in the gear menu. Save applied source and a separate recoverable draft in IndexedDB. Store view preferences locally.
 - Keep track and clip identity across moves and renames. A fresh import can assign new IDs. Serialize writes per project and show **Saved locally** only after a successful write.
@@ -101,7 +101,7 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 5. Arrange and edit bars
 
-[Try arranging bars](../README.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the arrangement tests](../test/browser/arrange.spec.ts).
+[Try arranging bars](manual.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the arrangement tests](../test/browser/arrange.spec.ts).
 
 - Start with the mockup's eight-bar view, up to eight synth tracks and sixteen keys. Add clip selection, copy, move, swap, zoom, Follow and the piano roll. Offer keyboard and touch alternatives to dragging.
 - Draw dense note previews on Canvas. Keep selection, focus, step editing and labels accessible in HTML. Derive note positions and lengths from Strudel events.
@@ -109,7 +109,7 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 6. Complete the studio and publish a preview
 
-[Try shaping the sound](../README.md#shape-the-sound), [inspect the device controls](../src/devices/controls.ts) or [read the track tests](../test/tracks.test.ts).
+[Try shaping the sound](manual.md#shape-the-sound), [inspect the device controls](../src/devices/controls.ts) or [read the track tests](../test/tracks.test.ts).
 
 - Add the remaining devices, presets, mixer, Inspector and Browser. Start both side panels closed. Keep mute, solo, master level and loop local to monitoring.
 - Exercise the [desktop](mockup/images/studio.png) and [mobile](mockup/images/mobile.png) layouts with keyboard, pointer and touch. Check uninterrupted playback while switching views, hiding the tab and resizing.
@@ -117,7 +117,7 @@ Each milestone ends with something a contributor can try. The first three delive
 
 ### 7. Export audio and MIDI
 
-[Export a loop](../README.md#export-audio-and-midi), [inspect the offline render](../src/audio/render.ts) or [read the export tests](../test/browser/export.spec.ts).
+[Export a loop](manual.md#export-audio-and-midi), [inspect the offline render](../src/audio/render.ts) or [read the export tests](../test/browser/export.spec.ts).
 
 - Render the applied source offline through SuperDough, one beat at a time, so voices end and the polyphony limit behaves as in playback. Leave monitor mute, solo and level out of the file.
 - Write WAV (16-bit, 24-bit, 32-bit float), FLAC, MP3, Ogg Opus where the browser can encode it, and MIDI. Offer the mix, one track or zipped stems, a number of loops, a tail and peak normalization.
@@ -129,37 +129,37 @@ Each stage follows the same rule as the first six: Studio writes ordinary Strude
 
 ### 8. A synth device for every built-in source
 
-[Try Nova](../README.md#shape-the-sound), [inspect its modules](../src/devices/devices.ts) or [read the synth tests](../test/browser/synth.spec.ts).
+[Try Nova](manual.md#shape-the-sound), [inspect its modules](../src/devices/devices.ts) or [read the synth tests](../test/browser/synth.spec.ts).
 
 Add a device that chooses the oscillator and sets unison, detune, pulse width, FM, the filter envelope and LFO and the pitch envelope. It needs choice controls next to dials and a larger panel, and it owns `.s()`. Phaser, chorus, tremolo and a per-track compressor follow as small devices. There is no modulation matrix: only what SuperDough offers as controls.
 
 ### 9. Presets
 
-[Save a preset](../README.md#shape-the-sound), [inspect the preset store](../src/devices/presets.ts) or [read the preset tests](../test/browser/presets.spec.ts).
+[Save a preset](manual.md#shape-the-sound), [inspect the preset store](../src/devices/presets.ts) or [read the preset tests](../test/browser/presets.spec.ts).
 
 Keep instrument and device presets in one table, keyed by control name so a preset survives a device gaining a control. Save your own presets in this browser, export and import them, and find them in the Browser. Add instruments that start with Nova's modules on: Hyper Saw, FM Bell, Pulse Bass and Noise Hat.
 
 ### 10. A richer note model
 
-[Hold, stack and soften notes](../README.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the note tests](../test/notes.test.ts) and [velocity tests](../test/velocity.test.ts).
+[Hold, stack and soften notes](manual.md#arrange-and-edit-bars), [inspect the step grid](../src/project/grid.ts) or [read the note tests](../test/notes.test.ts) and [velocity tests](../test/velocity.test.ts).
 
 Add note lengths with holds, chords of up to four notes, a velocity for each note, projects from one to 32 bars and a grid of 32 steps. This touches the reader, the step grid, the piano roll, identities and undo, so it comes before any MIDI import.
 
 ### 11. MIDI import
 
-[Import a MIDI file](../README.md#save-and-reopen-projects), [inspect the MIDI reader](../src/import/midi.ts) or [read the import tests](../test/midi.test.ts).
+[Import a MIDI file](manual.md#save-and-reopen-projects), [inspect the MIDI reader](../src/import/midi.ts) or [read the import tests](../test/midi.test.ts).
 
 Turn the tracks of a MIDI file into Crust tracks with their tempo, and show what will be simplified before anything is written. The file opens as a new project, because its tempo and length belong to the whole project.
 
 ### 12. Mix
 
-[Mix a project](../README.md#mix), [inspect the master](../src/audio/master.ts) or [read the mix tests](../test/browser/mix.spec.ts).
+[Mix a project](manual.md#mix), [inspect the master](../src/audio/master.ts) or [read the mix tests](../test/browser/mix.spec.ts).
 
 Use what Strudel already offers: sidechain ducking between orbits and shared orbit reverb and delay as sends. SuperDough has no EQ bands and no master chain, so a master EQ and limiter can only exist locally in Crust. The audio export includes them by default, clearly labelled, with an option to render exactly what the Strudel file plays.
 
 ### 13. Network sounds
 
-[Load sampled instruments](../README.md#sampled-instruments), [inspect the loader](../src/audio/sounds.ts) or [read the sound tests](../test/browser/sounds.spec.ts).
+[Load sampled instruments](manual.md#sampled-instruments), [inspect the loader](../src/audio/sounds.ts) or [read the sound tests](../test/browser/sounds.spec.ts).
 
 Samples, drum kits, soundfonts and wavetables load files over the network. Crust bundles none of them. It loads the Strudel REPL's own maps from one host after the user allows it, and only from packs with a stated licence. The `.strudel` file keeps the REPL's names, so the pastry test compares the same events in both. Soundfonts and wavetables wait for a dependency and a licence.
 
