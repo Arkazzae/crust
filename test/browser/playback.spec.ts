@@ -104,3 +104,14 @@ test.describe('touch', () => {
     await check()
   })
 })
+
+test('both fonts load with the page, once each', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  const check = await open(page)
+  await page.evaluate(() => document.fonts.ready)
+  const fonts = await page.locator('head link[rel=preload][as=font]').evaluateAll(links => links.map(link => (link as HTMLLinkElement).href))
+  expect(fonts).toHaveLength(2)
+  for (const font of fonts) expect(requests.filter(url => url === font)).toHaveLength(1)
+  await check()
+})
