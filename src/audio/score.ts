@@ -1,6 +1,6 @@
 import { note, Pattern, stack } from '@strudel/core'
 import { mini } from '@strudel/mini'
-import { full, notesIn, readGrid, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
+import { full, notesIn, readGrid, velocitiesOf, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
 import { orbitOf, roomRest, sizing } from '../project/orbits.ts'
 import {
@@ -48,6 +48,16 @@ function toPattern(track: Sound) {
 /** A note of a track, in bars from the project's start. Taken marks one from a take that is still recording. */
 export type NoteEvent = { start: number, duration: number, note: string, velocity: number, taken?: boolean }
 
+/**
+ * The notes of one bar on the step grid, as Strudel plays them. The steps already say when each note starts and ends,
+ * so an edit does not have to query every bar of its track.
+ */
+function barEvents(index: number, tokens: readonly string[], values: readonly number[]): NoteEvent[] {
+  return notesIn(tokens).flatMap(({ step, length, pitches }) => pitches.map(note =>
+    ({ start: index + step / tokens.length, duration: length / tokens.length, note, velocity: values[step] })))
+}
+
+/** The notes of a rule, which only Strudel can work out. */
 function query(pattern: ReturnType<typeof toPattern>, length: number) {
   // A speed change can expand a short literal. Stop querying as soon as the track is over budget.
   const events: NoteEvent[] = []
@@ -93,12 +103,14 @@ function voice(track: Track & Identity, length: number, previous?: Voice, same =
     const sameNotes = same && previous?.notes === track.notes && previous.velocity?.text === track.velocity?.text &&
       previous.controls.fast?.value === track.controls.fast?.value &&
       previous.controls.slow?.value === track.controls.slow?.value
-    const events = sameNotes ? previous.events : query(pattern, length)
+    const grid = readGrid(track, length)
+    const events = sameNotes ? previous.events
+      : grid?.flatMap((bar, i) => barEvents(i, bar.steps.map(step => step.note), velocitiesOf(bar))) ?? query(pattern, length)
     if (events.length > limits.events || events.some(e => !/^[a-g][#b]?[0-8]$/.test(e.note)
       || !Number.isFinite(e.start) || !Number.isFinite(e.duration))) {
       throw new SourceError(`Use up to 4096 pitched notes per track over ${length} cycles.`, track.literal)
     }
-    return { ...track, pattern, events, grid: readGrid(track, length) }
+    return { ...track, pattern, events, grid }
   } catch (error) {
     if (error instanceof SourceError) throw error
     throw new SourceError('Check the pitches, groups and repeats inside note().', track.literal)

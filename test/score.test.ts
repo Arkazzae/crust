@@ -46,6 +46,27 @@ test('the demo reader rejects executable input and unknown or invalid controls',
   assert.throws(() => readProject(source.replace('c4 e4', 'c4*99999 e4')))
 })
 
+test('the notes read from the step grid are the ones Strudel plays', () => {
+  const rests = (count: number) => Array<string>(count).fill('~').join(' ')
+  const grid = (count: number) => `stack(
+    note("<[Db3 _ [g4,c4,e4] _ _ ~ a4 ${rests(count - 7)}] [${rests(count - 1)} [c5,b2]]>")
+      .velocity("<[0.5 0.9 0.25 ~ ~ ~ 0 ${rests(count - 7)}] [${rests(count - 1)} .75]>").s("sine").orbit(1),
+    note("<[${Array(count).fill('c4').join(' ')}] [${rests(count)}]>").s("sbd").orbit(2)
+  )`
+  for (const text of [source, grid(16), grid(32)]) {
+    const { tracks, length } = score(text)
+    for (const track of tracks) {
+      assert.ok(track.grid)
+      const played = track.pattern.queryArc(0, length).filter(hap => hap.hasOnset()).map(hap => ({
+        start: Number(hap.whole.begin), duration: Number(hap.duration),
+        note: String(hap.value.note).toLowerCase(), velocity: hap.value.velocity ?? 1,
+      }))
+      const order = (events: typeof played) => events.map(event => JSON.stringify(event)).sort()
+      assert.deepEqual(order(track.events as typeof played), order(played))
+    }
+  }
+})
+
 test('monitoring does not modify the source or the original pattern', () => {
   const project = score(source)
   const mix = monitorMix(project)
