@@ -106,6 +106,31 @@ test('a full mix dips from the first beat, even when the trigger comes before it
   check()
 })
 
+test('a muted track is not heard and still lowers its target while the project plays', async ({ page }) => {
+  const check = await open(page)
+  await importSource(page, 'Duck', ducked(1))
+  /** The quietest and the loudest the meter gets over two seconds, once the first notes have played. */
+  const range = () => page.evaluate(async () => {
+    const meter = document.querySelector<HTMLElement>('.meter i')!
+    const levels: number[] = []
+    const start = performance.now()
+    while (performance.now() - start < 2000) {
+      await new Promise(requestAnimationFrame)
+      levels.push(new DOMMatrix(getComputedStyle(meter).transform).a)
+    }
+    return [Math.min(...levels), Math.max(...levels)]
+  })
+  await page.getByRole('button', { name: 'Mute Kick' }).click()
+  await page.locator('#play').click()
+  await expect.poll(async () => (await range())[1]).toBeGreaterThan(0.6)
+  const [low, high] = await range()
+  expect(high - low).toBeGreaterThan(0.3)
+  // With both muted nothing is left to hear.
+  await page.getByRole('button', { name: 'Mute Pad' }).click()
+  await expect.poll(async () => (await range())[1]).toBeLessThan(0.05)
+  check()
+})
+
 test('a selected-track export keeps the dips from Pump on another track, without its sound', async ({ page }) => {
   const check = await open(page)
   await importSource(page, 'Duck', ducked(1))

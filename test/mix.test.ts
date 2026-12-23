@@ -127,6 +127,35 @@ test('playback names the default size of a reverb, so a bus lets go of one that 
   assert.equal(session.project.source.includes('roomsize'), false)
 })
 
+test('a muted track costs no voices, still dips with Pump and keeps the size of its bus', () => {
+  const session = createSession(source)
+  const mix = monitorMix(session.project)
+  const heard = () => mix.pattern(session.audibleTracks).queryArc(0, 2).filter(hap => hap.hasOnset()).map(hap => hap.value)
+  const sounds = () => [...new Set(heard().map(value => value.s))].sort()
+  assert.deepEqual(sounds(), ['sawtooth', 'sbd', 'sine', 'triangle'])
+  mix.channels[2].solo = true
+  assert.deepEqual(sounds(), ['triangle'])
+  assert.equal(heard().every(value => value.gain === 0.54), true)
+
+  // The drum lowers the bass. SuperDough makes a dip for a rest and builds no voice for it.
+  session.setControls(drum, { duckorbit: 1, duckdepth: 0.8, duckonset: 0.005, duckattack: 0.25 }, 'duckorbit')
+  mix.update(session.project)
+  const dips = heard().filter(value => value.duckorbit !== undefined)
+  assert.equal(dips.length, 4)
+  assert.deepEqual(dips[0], { note: 'c2', s: '~', orbit: 0, duckorbit: 1, duckdepth: 0.8, duckonset: 0.005, duckattack: 0.25 })
+  assert.deepEqual(sounds(), ['triangle', '~'])
+  mix.reset()
+  assert.deepEqual(sounds(), ['sawtooth', 'sbd', 'sine', 'triangle'])
+
+  const shared = monitorMix(createSession('stack(note("c4").s("sine").room(0.4).roomsize(6), note("e4").s("square").room(0.2))').project)
+  const sizes = () => shared.pattern().queryArc(0, 1).map(hap => [hap.value.s, hap.value.roomsize])
+  assert.deepEqual(sizes(), [['sine', 6], ['square', undefined]])
+  shared.channels[0].muted = true
+  assert.deepEqual(sizes(), [['square', 6]])
+  shared.channels[1].muted = true
+  assert.deepEqual(sizes(), [])
+})
+
 test('the master reads back from storage value by value and describes itself', () => {
   assert.deepEqual(readMaster(undefined), flatMaster)
   assert.deepEqual(readMaster({ gain: 2, low: 3.5, mid: -20, high: 'loud', limit: 'yes' }),

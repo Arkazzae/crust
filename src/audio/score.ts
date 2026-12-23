@@ -1,4 +1,4 @@
-import { note, Pattern, stack } from '@strudel/core'
+import { note, Pattern, stack, type Hap } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { full, notesIn, readGrid, velocitiesOf, velocityBar, velocityTokens, type Bar } from '../project/grid.ts'
 import { assignIdentities, identity, type Identity } from '../project/identity.ts'
@@ -157,6 +157,23 @@ export function atRest<T extends { room?: unknown, roomsize?: unknown }>(value: 
   return Number(value.room) > 0 && value.roomsize === undefined ? { ...value, roomsize: roomRest } : value
 }
 
+/**
+ * A track's pattern, with the size of reverb another track gives their bus when the track sets none. The two sound the
+ * same this way when only one of them plays.
+ */
+function onSharedBus(tracks: readonly Voice[], track: Voice, pattern: Pattern = track.pattern): Pattern {
+  const size = track.controls.roomsize ? undefined : sizing(tracks, orbitOf(track)).at(-1)?.controls.roomsize
+  return size ? pattern.roomsize(argument(size)) : pattern
+}
+
+/**
+ * What is left of a muted track that lowers another one with Pump. SuperDough makes the dip, then stops at the rest
+ * before it builds a voice.
+ */
+function dipOnly({ note, orbit, duckorbit, duckdepth, duckonset, duckattack }: Hap['value']) {
+  return { note, s: '~', orbit, duckorbit, duckdepth, duckonset, duckattack }
+}
+
 // Mute and solo change only what this tab plays. Track gain and pan are part of the Strudel source.
 export function monitorMix(project: Score) {
   const defaults = () => project.tracks.map(() => ({ muted: false, solo: false }))
@@ -179,10 +196,12 @@ export function monitorMix(project: Score) {
   // A track whose sampled instrument has not loaded stays out, so SuperDough never asks for it.
   function pattern(tracks = project.tracks, playable: (track: Voice) => boolean = () => true) {
     const playing = tracks.filter(playable)
+    const heard = tracks.filter((track, i) => playable(track) && audible(i))
     return stack(...tracks.flatMap((track, i) => {
       if (!playable(track)) return []
-      const heard = sizing(playing, orbitOf(track)).length ? track.pattern : track.pattern.withValue(atRest)
-      return [audible(i) ? heard : heard.gain(0)]
+      // At gain 0 a muted note would still cost as much as one that is heard, so it is not played at all.
+      if (!audible(i)) return track.controls.duckorbit ? [track.pattern.withValue(dipOnly)] : []
+      return [sizing(heard, orbitOf(track)).length ? track.pattern : onSharedBus(playing, track).withValue(atRest)]
     }))
   }
   return { channels, audible, pattern, reset, update }
@@ -257,8 +276,7 @@ export function stemPattern(tracks: readonly Voice[], index: number) {
     delete copy.duckorbit
     return copy
   }) : track.pattern
-  const size = track.controls.roomsize ? undefined : sizing(tracks, orbit).at(-1)?.controls.roomsize
-  const own = size ? alone.roomsize(argument(size)) : alone
+  const own = onSharedBus(tracks, track, alone)
   const triggers = tracks.filter((other, i) => i !== index && other.controls.duckorbit?.value === orbit)
   return triggers.length ? stack(own, ...triggers.map(other => other.pattern.gain(0).delay(0).room(0))) : own
 }
