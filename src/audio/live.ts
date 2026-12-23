@@ -1,5 +1,6 @@
 import { getAudioContext, getSound, registerSound, setMaxPolyphony, superdough } from '@strudel/webaudio'
 import { openDuckTarget } from './duck.ts'
+import { watchVoices } from './probe.ts'
 
 /** Voices SuperDough plays at once in the arrangement. Live notes add to this rather than take from it. */
 export const polyphony = 48
@@ -26,6 +27,9 @@ let registered = false
 // SuperDough frees a voice's slot only once its full length is over, which for a held note is the long hold. Until
 // then each one raises the limit, so a held note never makes room by cutting a note of the arrangement.
 let reserved = 0
+
+/** How many voices can play at once now, with the slots held for live notes. */
+export const voiceLimit = () => polyphony + reserved
 
 // An export takes SuperDough's context, and with it every voice. Timers from before it change nothing.
 let generation = 0
@@ -112,6 +116,7 @@ export function noteOn(value: Record<string, unknown>, cps: number, oneShot: boo
   if (!oneShot) reserve(length + Number(value.release ?? 0))
   else setMaxPolyphony(polyphony + reserved)
   openDuckTarget(value as Parameters<typeof openDuckTarget>[0])
+  watchVoices(String(value.s))
   return { id, time: start(id, value, length, cps, 0) }
 }
 

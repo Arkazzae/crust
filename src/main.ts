@@ -20,6 +20,7 @@ import { mountTrackMenu } from './studio/tracks.ts'
 import { mountBrowser } from './studio/browser.ts'
 import { mountExport } from './studio/export.ts'
 import { mountLength } from './studio/length.ts'
+import { mountLoad } from './studio/load.ts'
 import { mountPresets } from './studio/presets.ts'
 import { loadPresets, persistPresets } from './devices/presets.ts'
 import { mountCode } from './code/view.ts'
@@ -86,7 +87,8 @@ async function openStudio() {
   let sounds: ReturnType<typeof mountSounds> | undefined
   const audio = createOutput(session.project.cps,
     cycle => mix.pattern(cycle === undefined ? session.audibleTracks : recorder.heard(cycle), sounds?.playable),
-    report, () => sounds?.prepare() ?? Promise.resolve())
+    report, () => sounds?.prepare() ?? Promise.resolve(), load => monitor.update(load))
+  const monitor = mountLoad(session, index => timeline.select(index))
   const transport = createTransport(audio.engine, report, invalidate, () => session.project.length)
   // The master belongs to the project in this browser and stays out of undo.
   let master = flatMaster
@@ -709,6 +711,7 @@ async function openStudio() {
       if (typing) {
         if (!(target as HTMLInputElement).value) closeDrawer()
       } else if (settings.open) closeMenu()
+      else if (monitor.close()) event.preventDefault()
       else if (!closeDrawer() && !timeline.escapeRoll() && recorder.waiting) {
         // Escape stops a take before anything is recorded.
         event.preventDefault()

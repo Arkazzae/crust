@@ -8,6 +8,7 @@ import { openDuckTarget } from './duck.ts'
 import { polyphony } from './live.ts'
 import { createLookahead, wake } from './lookahead.ts'
 import { flatMaster, masterChain, type Master, type MasterChain } from './master.ts'
+import { createProbe, watchVoices, type Load } from './probe.ts'
 import { alongRoute } from './score.ts'
 import type { Engine } from './transport.ts'
 
@@ -23,7 +24,8 @@ const clickPattern = () => note(mini('c6 g5 g5 g5')).s('sine').decay(0.05).susta
 
 /** Before runs after the audio unlocks and before the first beat, for example to load sampled instruments. */
 export function createOutput(cps: number, mix: (cycle?: number) => Pattern, report: (error: unknown) => void,
-  before: () => Promise<unknown> = async () => {}) {
+  before: () => Promise<unknown> = async () => {}, measured: (load: Load) => void = () => {}) {
+  const probe = createProbe(measured)
   let context: AudioContext
   let clock: Cyclist | undefined
   const lookahead = createLookahead(latency)
@@ -94,6 +96,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
     // An export took over while the effects loaded. The next Play starts again.
     if (at !== closes) throw new Error('The audio closed while it started')
     registerSynthSounds()
+    void probe.attach(context)
     const cyclist = new Cyclist({
       interval, latency,
       // Only the clock that schedules runs ahead. It wakes more often than Strudel would wake it.
@@ -117,6 +120,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
         const click = (event.value as { click?: boolean }).click
         if (cycle < end && (click ? metronome || clicks === 'all' || cycle < begin : cycle >= begin)) {
           openDuckTarget(event.value)
+          watchVoices(event.value.s)
           void webaudioOutput(event, time, speed).catch(report)
         }
       },
@@ -239,6 +243,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
       origin = countIn ? at - 1 : at
       begin = countIn ? at : -Infinity
       anchor = undefined
+      probe.reset()
       refresh()
       void clock.start().catch(report)
     },
@@ -269,6 +274,7 @@ export function createOutput(cps: number, mix: (cycle?: number) => Pattern, repo
    */
   async function detach() {
     clock?.stop()
+    probe.detach()
     closes++
     const loading = ready
     clock = undefined

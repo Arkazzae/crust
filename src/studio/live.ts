@@ -125,7 +125,7 @@ export function mountLive(session: Session, actions: LiveActions) {
       const value = session.controlAt(index, key)
       if (value !== undefined) pattern = pattern[key](value)
     }
-    const value = { ...pattern.queryArc(0, 1)[0].value }
+    const value = { ...pattern.queryArc(0, 1)[0].value, crustTrack: track.id }
     return (sizing(session.audibleTracks, orbitOf(track)).length ? value : atRest(value)) as Record<string, unknown>
   }
 

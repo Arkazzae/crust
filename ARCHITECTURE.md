@@ -122,6 +122,12 @@ The transport counts cycles that only rise. Looping the whole project needs noth
 
 Once the Studio is drawn, the [output](src/audio/output.ts) loads SuperDough's effects and builds the output chain on a suspended context, so the first **Play** only has to resume it. A browser that lets a page play on its own would run that context from the start, so Crust suspends it itself. An export that begins meanwhile waits for the loading to finish, because SuperDough would hand the render the same unfinished load.
 
+### Audio load
+
+Browsers do not say how busy the audio thread is, so [a small worklet](src/audio/load.worklet.ts) works it out. It runs once for every block of 128 frames. A browser renders a few blocks in a row for each call of the sound card and then waits, so the time between two blocks of a row is what one block takes. Worklets have no `performance`, and `Date.now()` counts whole milliseconds, which evens out over the few hundred blocks of a report. [The estimate](src/audio/load.ts) learns the length of a row while the load is low. A card that asks for one block at a time leaves no such gap, and then the monitor shows voices instead. Chromium counts dropouts in `playbackStats`. In other browsers the audio clock falls behind the page's when the sound breaks up.
+
+[The probe](src/audio/probe.ts) listens to when SuperDough's sounds start and end a voice, and the mix names the track in each value as `crustTrack`, which SuperDough ignores. One thread renders every track, so its time cannot be split by measuring. The part of each track is an estimate from what each effect took in a measurement of 24 voices, and from the reverbs, which cost far more than voices and are shared by the tracks on a bus. The ratios differ between browsers, most of all for long reverbs.
+
 **Try it.** Switch views during a loop, resize the window and return to Studio. The playhead should stay in time with the audio.
 
 ## Rendering and export

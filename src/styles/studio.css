@@ -7,6 +7,7 @@
 @import './sides.css';
 @import './direct.css';
 @import './offline.css';
+@import './load.css';
 
 @font-face {
   font-family: Archivo;
@@ -253,6 +254,8 @@ dialog a { color: #ffa36d }
   .lcd > label { padding: 0 0.25rem }
   #bpm.long { font-size: 0.8125em }
   .master { width: 13vw }
+  /* Ten buttons share the footer. */
+  footer button { padding: 0 0.75rem }
 }
 /* Phones. This block is drawn for a 375px screen, and wider phones show it magnified. */
 @media (max-width: 540px) {
@@ -272,8 +275,7 @@ dialog a { color: #ffa36d }
   summary { padding-right: 0; gap: 0.25rem }
   summary [data-icon=down] { display: none }
   footer { height: 2.5rem }
-  /* Nine buttons share the footer. */
-  footer button { padding: 0 0.6875rem }
+  footer button { padding: 0 0.5rem }
   #credits { display: none }
 }
 /* The five switches and the display leave room for the mute button only. Phones have volume keys. */
@@ -281,18 +283,18 @@ dialog a { color: #ffa36d }
   .master { display: none }
 }
 /* About keeps the full Strudel credits when the footer has no room. */
-@media (max-width: 1023px) {
+@media (max-width: 1100px) {
   #credits span { display: none }
 }
-/* The footer's labels need about 880px, and a little more where fonts render wider. */
-@media (max-width: 940px) {
+/* The footer's labels need about 940px, and a little more where fonts render wider. */
+@media (max-width: 1000px) {
   footer [aria-controls] span { display: none }
 }
 @media (max-width: 374px) {
   header { padding: 0 0.375rem }
   .switches button { width: 1.875rem }
   #play { width: 2.4375rem }
-  footer button { padding: 0 0.5rem }
+  footer button { padding: 0 0.375rem }
 }
 @media (max-width: 354px) {
   .transport { gap: 0.25rem }

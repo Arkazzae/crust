@@ -286,6 +286,18 @@
     <div id="diagnostic" role="status" aria-live="polite"></div>
     <span class="spacer"></span>
     <span id="caret"></span>
+    <button id="load-toggle" aria-label="Audio load" aria-expanded="false" aria-controls="load" title="Audio load"><i class="load-bar"><i></i></i><b id="load-now">0%</b></button>
+    <section id="load" aria-labelledby="load-title" hidden>
+      <div class="sidehead"><h2 id="load-title">Audio load</h2><button id="load-close" aria-label="Hide Audio load" title="Hide Audio load"><i data-icon="close"></i></button></div>
+      <dl>
+        <dt>Processor</dt><dd id="load-cpu">0%</dd>
+        <dt>Voices</dt><dd id="load-voices">0 of 48</dd>
+        <dt>Dropouts</dt><dd id="load-dropouts">None</dd>
+      </dl>
+      <h3>Heaviest tracks, estimated</h3>
+      <div id="load-tracks"></div>
+      <p id="load-note" role="status"></p>
+    </section>
     <button id="credits">Strudel <span>(AGPLv3+)</span></button>
     <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts"><i data-icon="help"></i></button>
     <button id="browser-toggle" class="dock" aria-label="Browser" aria-pressed="false" aria-controls="browser"><i data-icon="search"></i><span>Browser</span></button>

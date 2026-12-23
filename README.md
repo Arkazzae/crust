@@ -246,6 +246,16 @@ A Pump preset changes the dip and keeps the target. A target with no track on it
 
 The **Master** strip shows the output level and adds **Gain**, a three-band EQ and a **Limiter** that holds peaks under −0.3 dBFS. **Low** shelves at 120 Hz, **Mid** peaks at 1 kHz and **High** shelves at 8 kHz, each by up to ±12 dB. Double-click a master fader to return it to 0 dB. The master is not part of the source, because SuperDough has no EQ or master chain. Crust keeps it with the project in this browser, outside undo, and the `.strudel` file plays without it.
 
+### See what a project costs
+
+The percentage in the footer is the **Audio load**: how much of its time the browser's audio thread spends on the sound. It turns orange from 75%, and red when the sound breaks up. Click it for the details.
+
+- **Voices** counts the notes that sound at once. Past 48, a new note cuts the oldest one.
+- **Dropouts** counts how often the sound broke up since you pressed Play.
+- **Heaviest tracks** estimates the part of each track and names what takes the most in it, such as reverb or unison. Click a track to select it. A muted track takes nothing.
+
+A reverb takes as much as dozens of plain notes, and each bus with **Space** has its own. Tracks that share a bus share its reverb. Some sound cards give the browser no way to measure the load, and then the footer counts voices.
+
 ## Sampled instruments
 
 **Sampled** in the Browser and the **+** menu adds recorded instruments: **Grand Piano**, **Marimba**, **Vibraphone**, **Kalimba**, **Bass Drum**, **Snare Drum**, **Hi-hat** and **Clap**. **Sound** in the Inspector and Nova's oscillator menu list more, such as harp, tenor sax and cowbell. The track gains `.s("piano")` or `.s("bassdrum1")`, the names the Strudel REPL loads by default, so the `.strudel` file plays there as it is.

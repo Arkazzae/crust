@@ -1,0 +1,45 @@
+/* The load of the audio thread: a small meter in the footer and its panel above it. */
+footer { position: relative }
+#load-toggle { gap: 0.5rem; padding: 0 0.75rem; border-left: 1px solid #141517 }
+#load-toggle[aria-expanded=true] { color: var(--ink); background: #323336 }
+.load-bar { width: 2.5rem; height: 0.3125rem; background: #434448; mask: repeating-linear-gradient(90deg, black 0 0.1875rem, transparent 0.1875rem 0.25rem) }
+.load-bar i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; background: #6bdfaf }
+#load-toggle[data-state=high] .load-bar i { background: var(--orange) }
+#load-toggle[data-state=broken] .load-bar i { background: #ff765e }
+#load-toggle[data-state=high] b { color: var(--orange) }
+#load-toggle[data-state=broken] b, #load[data-state=broken] #load-dropouts { color: #ffbaaa }
+#load-now { min-width: 2rem; font: 0.6875rem var(--mono); text-align: right }
+
+#load {
+  position: absolute; right: 0.5rem; bottom: calc(100% + 0.5rem); z-index: 9; width: min(18rem, calc(100vw - 1rem)); color: var(--ink);
+  background: #28292c; border: 1px solid #111; border-radius: 0.4375rem; box-shadow: 0 0.75rem 2rem #0008, inset 0 1px #ffffff22; overflow: hidden;
+}
+#load button { height: auto; border: 0 }
+#load .sidehead button { height: 1.875rem; padding: 0 }
+#load dl { display: grid; grid-template-columns: 1fr auto; gap: 0.375rem 0.75rem; padding: 0.75rem 0.875rem; font-size: 0.8125rem }
+#load dt { color: var(--soft) }
+#load dd { font: 0.75rem/1.5 var(--mono); text-align: right }
+#load h3 { padding: 0.625rem 0.875rem 0.25rem; border-top: 1px solid #ffffff14; font-size: 0.75rem; font-weight: 550; color: var(--soft) }
+#load-tracks button {
+  position: relative; display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; gap: 0.5rem; width: 100%; min-height: 2rem;
+  padding: 0.3125rem 0.875rem 0.5rem; border-radius: 0; font-size: 0.8125rem; text-align: left;
+}
+#load-tracks button::after { content: ''; position: absolute; inset: auto 0.875rem 0.1875rem; height: 0.125rem; background: var(--tint); transform: scaleX(var(--share)); transform-origin: left }
+#load-tracks span { overflow: hidden; text-overflow: ellipsis }
+#load-tracks small { font-size: 0.6875rem; font-weight: 450; color: var(--soft) }
+#load-tracks b { font: 0.75rem var(--mono) }
+#load-note { margin: 0; padding: 0.375rem 0.875rem 0.75rem; font-size: 0.75rem; line-height: 1.4; color: var(--soft) }
+#load-note:empty { padding: 0.375rem }
+
+/* The labels in the footer come first. The number says as much as the bar. */
+@media (max-width: 1120px) {
+  .load-bar { display: none }
+}
+@media (max-width: 540px) {
+  #load-toggle { padding: 0 0.375rem }
+  #load-now { min-width: 1.75rem; text-align: center }
+  #load-tracks button { min-height: 2.5rem }
+}
+@media (max-width: 650px) {
+  .coding #load-toggle { display: none }
+}

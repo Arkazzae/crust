@@ -201,7 +201,9 @@ export function monitorMix(project: Score) {
       if (!playable(track)) return []
       // At gain 0 a muted note would still cost as much as one that is heard, so it is not played at all.
       if (!audible(i)) return track.controls.duckorbit ? [track.pattern.withValue(dipOnly)] : []
-      return [sizing(heard, orbitOf(track)).length ? track.pattern : onSharedBus(playing, track).withValue(atRest)]
+      const music = sizing(heard, orbitOf(track)).length ? track.pattern : onSharedBus(playing, track).withValue(atRest)
+      // The load monitor tells voices apart by their track. SuperDough ignores the name.
+      return [music.withValue(value => ({ ...value, crustTrack: track.id }))]
     }))
   }
   return { channels, audible, pattern, reset, update }

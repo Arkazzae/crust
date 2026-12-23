@@ -105,17 +105,6 @@ test.describe('touch', () => {
   })
 })
 
-test('both fonts load with the page, once each', async ({ page }) => {
-  const requests: string[] = []
-  page.on('request', request => requests.push(request.url()))
-  const check = await open(page)
-  await page.evaluate(() => document.fonts.ready)
-  const fonts = await page.locator('head link[rel=preload][as=font]').evaluateAll(links => links.map(link => (link as HTMLLinkElement).href))
-  expect(fonts).toHaveLength(2)
-  for (const font of fonts) expect(requests.filter(url => url === font)).toHaveLength(1)
-  await check()
-})
-
 test('audio loads before the first Play and stays silent until then', async ({ page }) => {
   await page.addInitScript(() => {
     const Native = window.AudioContext
@@ -153,4 +142,15 @@ test('a page without audio opens quietly, and Play says what is wrong', async ({
   await check()
   await page.locator('#play').click()
   await expect(page.locator('#error')).toContainText('Playback failed')
+})
+
+test('both fonts load with the page, once each', async ({ page }) => {
+  const requests: string[] = []
+  page.on('request', request => requests.push(request.url()))
+  const check = await open(page)
+  await page.evaluate(() => document.fonts.ready)
+  const fonts = await page.locator('head link[rel=preload][as=font]').evaluateAll(links => links.map(link => (link as HTMLLinkElement).href))
+  expect(fonts).toHaveLength(2)
+  for (const font of fonts) expect(requests.filter(url => url === font)).toHaveLength(1)
+  await check()
 })
